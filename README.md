@@ -234,14 +234,26 @@ App den Abfluss am Aufnahmetag des Bildes – so wird die Wellengröße mit dem 
   (anteilig), und nur mit ≥ 5 km² und ≥ 2 % der Fläche. Abgleich: Ötztaler Ache glazial (Pegel Tumpen 9,3 %),
   Tollåga (3,3 km² Eis, 1,3 %), Sjoa, Koritnica, Lainioälven nival, Nahe Regen.
 
-## Idee: Lagerplätze vorschlagen (Konzept, noch nicht umgesetzt)
+## Zeltplatz-Filter (seit 30.11.2026)
 
-Machbarkeit gut, Aufwand ~1–2 Sitzungen, ohne Kosten. Je Uferabschnitt (beidseitig, alle ~50 m) bewerten:
-flach (Hangneigung < ~8 % aus dem Höhenmodell), 2–3 m über dem Wasserspiegel (hochwassersicher), ≤ 100 m zum Wasser,
-nicht in Sumpf, dichtem Wald, Siedlung oder an Straßen (OSM-Landbedeckung, Gebäude, Wege), optional offene Kiesbank/Wiese
-aus Sentinel-2 (geringer Vegetationsindex). Anzeige als grüne Uferbänder + je ~5 km ein Vorschlag (Zelt-Symbol, „nicht
-geprüft“), per Klick als eigene Stelle übernehmbar. Grenzen: 30-m-Höhenmodell (Mikrorelief, Blöcke), Privatgrund,
-Schutzgebiete, Mücken/Wind – Vorschlag, keine Garantie.
+Knopf **„Zeltplatz-Filter“** im Tour-Feld: legt mögliche Lagerflächen entlang aller Flussabschnitte und Verbindungswege
+der Tour als Fläche über die Karte (nochmal klicken = ausblenden). Die App schlägt bewusst **keine einzelnen Plätze** vor –
+Fläche anklicken → „Lagerplatz hier setzen“ legt eine eigene Stelle „Lagerplatz“ an (gespeichert, im GPX).
+
+| Kriterium | Umsetzung (`src/camp.ts`, `CAMP`) |
+|---|---|
+| ≤ 100 m zum Wasser | Abstand zu OSM-Wasserflächen, Flüssen, Bächen und zur Strecke selbst; Suchstreifen 150 m um Fluss/Weg |
+| eben | Hangneigung < 8 % aus dem Höhenmodell (auf ~20 m geglättet; Norwegen 1 m, sonst AWS Terrain) |
+| nicht in Wasser, Sumpf | OSM-Wasser (Inseln bleiben frei), Sentinel-2-Wasser (NDWI), OSM `wetland` |
+| kein Wald | OSM-Wald und Gebüsch (Lichtungen bleiben frei) **plus** Sentinel-2: dunkles Grün (< 430) bei dichter Vegetation (NDVI > 0,72) – Schwellen abgeglichen an OSM-Wald Soča, Sanna, Sjoa; erfasst nicht kartierte Baumgruppen |
+| Abstand | ≥ 30 m zu Straßen/Bahn (Pfade und Fahrwege zählen nicht), ≥ 50 m zu Gebäuden und Siedlungsflächen |
+| Platz für ≥ 5 Zelte | zusammenhängend ≥ 150 m², jede Teilfläche nimmt ein 12-m-Quadrat auf (keine schmalen Streifen) |
+| Hochwasser | **kein Ausschluss** (Nutzer entscheidet): gelb = weniger als 2 m über dem Wasser. Wasserspiegel am Fluss aus dem geglätteten Flussprofil (das Höhenmodell liegt in Schluchten oft zu hoch), sonst Höhenmodell |
+
+Daten: OpenFreeMap-Vektorkacheln Zoom 14 (Gebäude, Gebüsch), Sentinel-2 wie beim Flusslauf; Strecke in 3-km-Stücken.
+Grenzen: Blöcke, Wurzeln, Mikrorelief (außer Norwegen), Privatgrund, Schutzgebiete, Felder/Weiden werden nicht erkannt –
+immer im Luftbild nachsehen. ESA WorldCover (10 m, weltweit) wäre ideal, liefert aber keine CORS-Freigabe (im Browser nicht ladbar).
+Prüfen: `scripts/camp-eval.mts` (Soča Srpenica–Trnovo: 9 Flächen; Sjoa Playrun: ~40 Flächen), Screenshot `SHOT=camp`.
 
 ## Luftbild als Bezug für Pegel und Wasserstand
 

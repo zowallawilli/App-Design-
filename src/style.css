@@ -285,3 +285,6 @@ button.undo:disabled { opacity: 0.4; }
 .gauge-marker { display: inline-flex; align-items: center; gap: 3px; background: #0277bd; color: #fff; font: 700 11px system-ui; padding: 2px 7px 2px 5px; border-radius: 10px; border: 2px solid #fff; box-shadow: 0 1px 3px #0008; cursor: pointer; }
 .maplibregl-marker.gauge-marker { z-index: 3; }
 #export-panel[hidden] { display: none; }
+/* Zeltplatz-Filter */
+#camp-btn.on { background: #38b000; color: #fff; border-color: #38b000; box-shadow: 0 0 0 2px #38b000; }
+.camp-sw { display: inline-block; width: 10px; height: 10px; border-radius: 2px; vertical-align: middle; opacity: 0.8; }

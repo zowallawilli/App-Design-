@@ -9,7 +9,8 @@ import { loadOsmPlaces, OSM_KIND, osmPlaceText, type OsmPlace } from "./osmPlace
 import { icon, KIND_ICON, OSM_ICON_NAME } from "./icons";
 import { haversine, lineLength, locateOnLine, type LngLat } from "./geo";
 import { geocode, waterwaysInBbox } from "./osm";
-import { glacierAreaNearLines, hikeLayersInBbox, riversInBbox, waterInBbox } from "./vectorWater";
+import { campLayersInBbox, glacierAreaNearLines, hikeLayersInBbox, riversInBbox, waterInBbox } from "./vectorWater";
+import { CAMP, campZones } from "./camp";
 import { climb, dinHours, findHike, type HikeResult } from "./hike";
 import { PRESETS } from "./presets";
 import { renderHikeProfile, renderProfile } from "./profileChart";
@@ -85,6 +86,7 @@ const style: StyleSpecification = {
       attribution: "Höhen: AWS Terrain Tiles (SRTM, EU-DEM u. a.)",
     },
     river: { type: "geojson", data: empty },
+    camp: { type: "geojson", data: empty },
     tour: { type: "geojson", data: empty },
     tribs: { type: "geojson", data: empty },
     "ww-labels": { type: "geojson", data: empty },
@@ -101,6 +103,11 @@ const style: StyleSpecification = {
       source: k,
       layout: { visibility: (k === "esri" ? "visible" : "none") as "visible" | "none" },
     })),
+    // Zeltplatz-Filter: mögliche Lagerflächen (grün), knapp über dem Wasserspiegel (gelb)
+    {
+      id: "camp-fill", type: "fill", source: "camp", layout: { visibility: "none" },
+      paint: { "fill-color": ["case", ["get", "low"], "#ffd60a", "#38b000"], "fill-opacity": 0.5, "fill-antialias": false },
+    },
     { id: "river", type: "line", source: "river", paint: { "line-color": "#7fd3ff", "line-width": 3, "line-opacity": 0.85 } },
     // Nebenflüsse (anklicken = analysieren)
     { id: "tribs-hit", type: "line", source: "tribs", paint: { "line-color": "#000", "line-width": 14, "line-opacity": 0 } },
@@ -762,8 +769,96 @@ function renderTour() {
     const r = t.hike?.[t.sel ?? 0];
     if (r) { sumKm += r.lengthM; sumH += r.hours; }
   });
+  if (campOn) scheduleCamp();
   $("tour-sum").textContent = trip.length ? `Gesamt ${fmtKm(sumKm)}${sumH ? ` · Fußwege ~${fmtH(sumH)} (DIN 33466, ohne Pausen und Gepäckzuschlag)` : ""}` : "";
 }
+// ---------- Zeltplatz-Filter (Nutzer 30.11.2026): mögliche Lagerflächen als Fläche zum Drüberlegen ----------
+// Die App schlägt keine einzelnen Plätze vor – der Nutzer setzt seine Lagerplätze selbst (eigene Stelle „Lagerplatz“).
+let campOn = false;
+let campRun = 0;
+let campTimer = 0;
+/** berechnete Flächen je Linie (Schlüssel aus Länge, Anfang, Ende) */
+const campCache = new Map<string, GeoJSON.Feature[]>();
+const campKey = (l: LngLat[]) => `${l.length}:${l[0].map((v) => v.toFixed(5))}:${l[l.length - 1].map((v) => v.toFixed(5))}`;
+function campLines(): { line: LngLat[]; river: boolean; name: string; z?: number[] }[] {
+  return trip.flatMap((t, i): { line: LngLat[]; river: boolean; name: string; z?: number[] }[] => {
+    if (t.kind === "fluss" && t.cur) return [{ line: t.cur.analysis.profile.map((q) => q.p), z: t.cur.analysis.profile.map((q) => q.z), river: true, name: `${i + 1} ${t.cur.name}` }];
+    const r = t.hike?.[t.sel ?? 0];
+    return r ? [{ line: r.line, river: false, name: `${i + 1} Verbindungsweg` }] : [];
+  });
+}
+function scheduleCamp() {
+  clearTimeout(campTimer);
+  campTimer = window.setTimeout(() => void updateCamp(), 400);
+}
+async function updateCamp() {
+  const id = ++campRun;
+  const info = $("camp-info");
+  const lines = campLines();
+  const todo = lines.filter((l) => !campCache.has(campKey(l.line)));
+  let failed = 0;
+  for (const [k, l] of todo.entries()) {
+    try {
+      const f = await campZones(l.line, l.river, {
+        loader: compositeTileLoader(demSource()),
+        layers: (bb) => campLayersInBbox(bb),
+        s2: (g) => sentinelWater(g),
+        cancelled: () => id !== campRun || !campOn,
+        onProgress: (d, n) => { if (id === campRun) { info.hidden = false; info.textContent = `Zeltplatz-Filter: ${l.name} (${k + 1}/${todo.length}) … ${Math.round((d / n) * 100)} %`; } },
+      }, undefined, l.z);
+      if (id !== campRun || !campOn) return;
+      campCache.set(campKey(l.line), f);
+    } catch {
+      failed++;
+    }
+  }
+  if (id !== campRun || !campOn) return;
+  const features = lines.flatMap((l) => campCache.get(campKey(l.line)) ?? []);
+  src("camp").setData({ type: "FeatureCollection", features });
+  const n = new Set(features.map((f) => `${f.properties!.area}`)).size;
+  info.hidden = false;
+  info.innerHTML =
+    `<span class="camp-sw" style="background:#38b000"></span> mögliche Zeltfläche · <span class="camp-sw" style="background:#ffd60a"></span> knapp über dem Wasser (&lt; ${CAMP.lowM} m) – Hochwasser selbst prüfen<br>` +
+    (features.length ? `${n} Fläche${n === 1 ? "" : "n"} gefunden. ` : "Keine geeignete Fläche gefunden. ") +
+    `Eben (&lt; ${Math.round(CAMP.maxSlope * 100)} %), ≤ ${CAMP.maxWaterM} m zum Wasser, Platz für ≥ 5 Zelte, kein Wald/Gebüsch (OSM + Satellitenbild)/Sumpf, ≥ ${CAMP.roadM} m von Straßen und ${CAMP.buildingM} m von Gebäuden. ` +
+    `Aus Höhenmodell und OSM – nicht geprüft, im Luftbild nachsehen. Fläche anklicken → Lagerplatz setzen.` +
+    (failed ? ` <b>${failed} Abschnitt${failed === 1 ? "" : "e"} konnte${failed === 1 ? "" : "n"} nicht geladen werden.</b>` : "");
+}
+function setCamp(on: boolean) {
+  campOn = on;
+  $("camp-btn").classList.toggle("on", on);
+  map.setLayoutProperty("camp-fill", "visibility", on ? "visible" : "none");
+  if (on) void updateCamp();
+  else { campRun++; $("camp-info").hidden = true; }
+}
+$("camp-btn").addEventListener("click", () => setCamp(!campOn));
+map.on("click", "camp-fill", (e) => {
+  if (mode !== "idle" || busy || movingLabel) return;
+  // Strecke, Verbindungsweg, Nebenfluss haben Vorrang
+  const other = map.queryRenderedFeatures(e.point, { layers: ["section", "tour-river", "tour-hike", "tribs-hit"].filter((l) => map.getLayer(l)) });
+  if (other.length) return;
+  const pr = e.features?.[0]?.properties ?? {};
+  const p: LngLat = [e.lngLat.lng, e.lngLat.lat];
+  const box = document.createElement("div");
+  box.className = "ww-popup";
+  const h = typeof pr.h === "number" ? pr.h : null;
+  box.innerHTML =
+    `<b>Mögliche Zeltfläche</b><br><span class="hint">ca. ${fmtArea(pr.area)} eben · ${h === null ? "Höhe über Wasser unbekannt" : `ca. ${Math.max(0, h).toFixed(1).replace(".", ",")} m über dem Wasser`}${pr.low ? " – <b>Hochwasser prüfen</b>" : ""} (Höhenmodell, grob)</span>` +
+    `<div class="row"><button data-camp>${icon(KIND_ICON.lager, 14, "currentColor")} Lagerplatz hier setzen</button></div>`;
+  const pop = new maplibregl.Popup({ closeButton: true, maxWidth: "280px" }).setLngLat(e.lngLat).setDOMContent(box).addTo(map);
+  box.querySelector("button[data-camp]")!.addEventListener("click", () => {
+    pushUndo();
+    wwLabels.push({ p, schwall: false, kind: "lager", show: true, date: new Date().toISOString().slice(0, 10) });
+    afterLabelChange();
+    pop.remove();
+    setStatus("Lagerplatz gesetzt (eigene Stelle – anklicken zum Bearbeiten, im GPX enthalten).");
+  });
+  keepPopupVisible(pop);
+});
+map.on("mouseenter", "camp-fill", () => { if (mode === "idle") map.getCanvas().style.cursor = "pointer"; });
+map.on("mouseleave", "camp-fill", () => { if (mode === "idle") map.getCanvas().style.cursor = ""; });
+const fmtArea = (a: number) => (a >= 10000 ? `${(a / 10000).toFixed(1).replace(".", ",")} ha` : `${Math.round(a / 10) * 10} m²`);
+
 // ---------- Tour im Browser speichern und beim Neustart wiederherstellen ----------
 const TRIP_KEY = "packraft.trip";
 const r6 = (p: LngLat): LngLat => [Math.round(p[0] * 1e6) / 1e6, Math.round(p[1] * 1e6) / 1e6];

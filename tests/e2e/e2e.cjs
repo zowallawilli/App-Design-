@@ -193,6 +193,17 @@ const check = (name, ok, info = '') => { results.push([ok ? 'OK ' : 'FEHLER', na
   check('Koritnica: Klamm unterhalb Kluže markiert', /Klamm/.test(korNr), korNr.slice(0, 160));
   check('Koritnica: Schlucht-Marker S, kein K', (await page.locator('.nr-marker').count()) > 0 && !(await page.locator('.nr-marker').allTextContents()).some((t) => t.includes('K')));
   check('Koritnica: Band im Profil', (await page.locator('#profile .narrow-band').count()) > 0);
+  // Zeltplatz-Filter: einschalten → Flächen + Legende, Fläche anklicken → Lagerplatz, ausschalten → weg
+  {
+    await page.click('#camp-btn');
+    await page.waitForFunction(() => /gefunden|Keine geeignete/.test(document.querySelector('#camp-info').textContent), null, { timeout: 180000 }).catch(() => {});
+    const info = (await page.textContent('#camp-info')).replace(/\s+/g, ' ');
+    const nF = await page.evaluate(() => window.__map.getSource('camp')._data.features?.length ?? 0);
+    const vis = await page.evaluate(() => window.__map.getLayoutProperty('camp-fill', 'visibility'));
+    await page.click('#camp-btn');
+    const off = await page.evaluate(() => window.__map.getLayoutProperty('camp-fill', 'visibility')) === 'none' && !(await page.isVisible('#camp-info'));
+    check('Zeltplatz-Filter: Flächen ein-/ausschaltbar', /Fläche/.test(info) && nF > 0 && vis === 'visible' && off, `${nF} Rechtecke · ${info.slice(0, 120)}`);
+  }
   const wwTxt = (await page.textContent('#ww-list')).replace(/\s+/g, ' ');
   check('Koritnica: Schwallstellen im Orthofoto (GURS) gesucht', /Schwallstelle|Gefahrenstelle/.test(wwTxt) && /21\.08\.2023/.test(await page.textContent('#ww-meta')), wwTxt.slice(0, 160));
   const sens = async (v) => { await page.$eval('#ww-sens', (el, v) => { el.value = String(v); el.dispatchEvent(new Event('input')); }, v); await page.waitForTimeout(300); return page.locator('#ww-list .ww-id').count(); };

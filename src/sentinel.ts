@@ -128,6 +128,9 @@ export interface Indices {
   ndwi: Float32Array;
   /** (NIR − Rot) / (NIR + Rot): Vegetation > 0,4, Kies/Fels/Wasser < 0,2 */
   ndvi: Float32Array;
+  /** Grün-Reflexion (Sentinel-2 L2A, 0–10000) – dunkle, dichte Vegetation = Wald */
+  green?: Float32Array;
+  nir?: Float32Array;
 }
 
 /**
@@ -187,7 +190,8 @@ export async function indicesForGrid(g: Grid, scene: Scene): Promise<Indices> {
   const r0 = Math.max(0, Math.floor((maxN - oy) / ry) - 2), r1 = Math.min(H, Math.ceil((minN - oy) / ry) + 2);
   const ndwi = new Float32Array(g.w * g.h).fill(NaN);
   const ndvi = new Float32Array(g.w * g.h).fill(NaN);
-  if (c1 <= c0 || r1 <= r0) return { ndwi, ndvi };
+  const green = new Float32Array(g.w * g.h).fill(NaN), nir = new Float32Array(g.w * g.h).fill(NaN);
+  if (c1 <= c0 || r1 <= r0) return { ndwi, ndvi, green, nir };
   const { win, bands: [gb, rb, nb] } = await readBands(scene, [gi, ri, ni], [c0, r0, c1, r1]);
   const ww = win[2] - win[0], wh = win[3] - win[1];
   for (let y = 0; y < g.h; y++) {
@@ -203,9 +207,11 @@ export async function indicesForGrid(g: Grid, scene: Scene): Promise<Indices> {
       if (gv === 0 && nv === 0) continue; // NoData
       ndwi[y * g.w + x] = (gv - nv) / (gv + nv + 1e-6);
       ndvi[y * g.w + x] = (nv - rv) / (nv + rv + 1e-6);
+      green[y * g.w + x] = gv;
+      nir[y * g.w + x] = nv;
     }
   }
-  return { ndwi, ndvi };
+  return { ndwi, ndvi, green, nir };
 }
 
 /** Fertige Wasserquelle für traceRiver(): Szene suchen und NDWI auf das Raster legen. */
@@ -222,6 +228,8 @@ export async function sentinelWater(g: Grid): Promise<(Indices & { label: string
       if (Number.isNaN(out.ndwi[i]) && !Number.isNaN(p.ndwi[i])) {
         out.ndwi[i] = p.ndwi[i];
         out.ndvi[i] = p.ndvi[i];
+        if (out.green && p.green) out.green[i] = p.green[i];
+        if (out.nir && p.nir) out.nir[i] = p.nir[i];
       }
   const dates = [...new Set(scenes.map((sc) => sc.date))];
   return { ...out, label: dates.join(", ") };
