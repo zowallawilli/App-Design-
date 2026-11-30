@@ -34,17 +34,19 @@
           <span class="lbl">Eigene Strecke</span>
           <div class="modes" role="group" aria-label="Modus">
             <button data-mode="route" title="Ein- und Ausstieg anklicken – der Flusslauf dazwischen wird aus Satellitenbild, OSM und Höhenmodell nachgezogen">Ein-/Ausstieg</button>
-            <button data-mode="draw" title="Eigenen Track Punkt für Punkt setzen (gerade Teilstücke)">Wegpunkte setzen</button>
           </div>
         </section>
 
         <section class="block block-hike">
-          <h2 class="block-title"><span class="block-ico">⛰</span> Zu Fuß <span class="hint">(Verbindungsweg)</span></h2>
-          <button id="hike-btn" class="hike-main" title="Start- und Zielpunkt anklicken – die App sucht den Weg mit der kürzesten Gehzeit (Wege bevorzugt, Steilhänge, Sümpfe und Flussquerungen gemieden)">Verbindungsweg</button>
+          <h2 class="block-title"><span class="block-ico">⛰</span> Zu Fuß <span class="hint">(Verbindungsweg, Wandertrack)</span></h2>
+          <div class="row hike-row">
+            <button id="hike-btn" class="hike-main" title="Start- und Zielpunkt anklicken – die App sucht den Weg mit der kürzesten Gehzeit (Wege bevorzugt, Steilhänge, Sümpfe und Flussquerungen gemieden)">Verbindungsweg</button>
+            <button id="draw-btn" class="hike-main" title="Eigenen Wandertrack Punkt für Punkt setzen (wie in einer GPS-App)">Wegpunkte setzen</button>
+          </div>
+          <label id="edit-opts" class="check"><input type="checkbox" id="edit-trace" checked /> Beim Verschieben von Wegpunkten Weg neu suchen <span class="hint">(aus = gerade Linie)</span></label>
         </section>
 
         <section class="block block-tools">
-          <label id="edit-opts" class="check"><input type="checkbox" id="edit-trace" checked /> Beim Verschieben von Wegpunkten Weg neu suchen <span class="hint">(Fluss nachziehen bzw. Gehweg suchen; aus = gerade Linie)</span></label>
           <p id="mode-help" class="hint">Wähle einen Modus oder lade die Referenzstrecke.</p>
           <div class="row">
             <button id="finish-draw" hidden>Fertig</button>
@@ -94,33 +96,25 @@
           <span class="lbl" style="margin-top:10px">Flusslauf nachziehen (Modus Ein-/Ausstieg)</span>
           <label class="check"><input type="checkbox" id="opt-s2" checked /> Sentinel-2-Satellitenbild (Wasser &amp; Kiesbett)</label>
           <label class="check"><input type="checkbox" id="opt-osm" checked /> OpenStreetMap-Gewässer</label>
-          <span class="lbl" style="margin-top:10px">Pegel Norwegen (NVE)</span>
-          <label class="check" style="flex-direction:column;align-items:stretch">
-            <input id="nve-key" type="password" autocomplete="off" placeholder="NVE HydAPI-Schlüssel" />
-            <span class="hint">Kostenlos unter <a href="https://hydapi.nve.no/Users" target="_blank" rel="noopener">hydapi.nve.no/Users</a> erstellen. Der Schlüssel bleibt nur in diesem Browser gespeichert. Schweden, Finnland, Schweiz, Slowenien, Tirol und deutsche Bundeswasserstraßen funktionieren ohne Schlüssel.</span>
-          </label>
-          <span class="lbl" style="margin-top:10px">Engstellen &amp; Schluchten</span>
+          <span class="lbl" style="margin-top:10px">Schluchten</span>
           <label class="check"><input type="checkbox" id="opt-narrows" checked /> Schluchten (Talquerschnitt) und verdeckte Klammen analysieren</label>
-          <label class="check"><input type="checkbox" id="opt-width" /> Engstellen aus Sentinel-2-Flussbreite (10 m – nur grob, oft ungenau)</label>
           <span class="lbl" style="margin-top:10px">Stellen aus OpenStreetMap</span>
           <label class="check"><input type="checkbox" id="opt-osmplaces" checked /> Stromschnellen, Wehre, Wasserfälle, Ein-/Ausstiege und Umtragen aus OSM zeigen (weltweit, nicht geprüft)</label>
-          <span class="lbl" style="margin-top:10px">Schwallstellen-Erkennung <span class="exp-tag">experimentell</span></span>
-          <label class="check"><input type="checkbox" id="opt-ww" /> Weißwasser automatisch im offenen Orthofoto suchen</label>
-          <p class="hint">Nur wo offene Orthofotos vorliegen (Österreich, Slowenien, USA, Teile Islands), Trefferquote bisher ~70 %. Lädt viele Bildkacheln. Mit Erkennung zeigt die App zusätzlich Abbruchkanten als Gefahrenstellen.</p>
-          <label class="check" id="gh-token-wrap" style="flex-direction:column;align-items:stretch">
-            <input id="gh-token" type="password" autocomplete="off" placeholder="GitHub-Schlüssel zum Hochladen der Markierungen" />
-            <span class="hint">Optional, nur für den Repo-Inhaber: Mit einem persönlichen GitHub-Schlüssel lädt „Markierungen exportieren“ die Markierungen direkt nach <code>daten/markierungen/</code> im Repo hoch. Erstellen unter GitHub → Settings → Developer settings → Fine-grained tokens: nur das Repo App-Design-, Berechtigung „Contents: Read and write“. Bleibt nur in diesem Browser gespeichert.</span>
-          </label>
           <p class="hint">Das Höhenmodell wird immer genutzt. Ohne Satellit/OSM folgt die Linie nur dem Talboden und kann in engen Schluchten Kurven abschneiden.</p>
         </details>
+        <!-- eingefroren (Nutzer 30.11.2026): Schwallstellen-Erkennung, GitHub-Upload, Sentinel-Engstellen, NVE-Schlüssel – nicht sichtbar, Code bleibt -->
+        <div hidden>
+          <input type="checkbox" id="opt-ww" /><input type="checkbox" id="opt-width" />
+          <input id="gh-token" type="password" autocomplete="off" /><input id="nve-key" type="password" autocomplete="off" />
+        </div>
 
+        <div id="loading" class="loading" hidden><span class="spin" aria-hidden="true"></span> <span id="loading-text">Wird geladen …</span></div>
         <p id="status" class="status" role="status"></p>
 
         <section id="tour-panel" hidden>
           <h2>Tour</h2>
           <ol id="tour-list" class="tour-list"></ol>
           <p id="tour-sum" class="hint"></p>
-          <div class="row"><button id="tour-gpx" class="ghost" title="Alle Abschnitte und Verbindungswege als ein GPX">Tour als GPX</button></div>
         </section>
 
         <section id="own-panel" hidden>
@@ -205,16 +199,19 @@
           </details>
           </details>
           </div>
-          <h3>Engstellen &amp; Schluchten</h3>
+          <h3>Schluchten</h3>
           <ul class="legend">
-            <li><span class="dia" style="background:#8e44ad">S</span> Schlucht (enges, tiefes Tal oder Fluss verdeckt) · <span class="dia" style="background:#ff9f1c">E</span> Engstelle</li>
+            <li><span class="dia" style="background:#8e44ad">S</span> Schlucht (enges, tiefes Tal oder Fluss verdeckt)</li>
           </ul>
           <ol id="narrows-list" class="hotspots"></ol>
           <details class="more"><summary>Wie erkannt?</summary>
-            <p class="hint">Schlucht: Tal 20 m über dem Wasser schmal und tief (Höhenmodell) oder Fluss im Luftbild verdeckt zwischen steilen Hängen. Engstelle: Flussbett deutlich schmaler als sonst (Sentinel-2, optional).</p>
+            <p class="hint">Schlucht: Tal 20 m über dem Wasser schmal und tief (Höhenmodell) oder Fluss im Luftbild verdeckt zwischen steilen Hängen.</p>
             <p id="narrows-meta" class="hint"></p>
           </details>
-          <h3>Export &amp; Teilen</h3>
+        </section>
+
+        <section id="export-panel" hidden>
+          <h2>Export &amp; Teilen</h2>
           <div class="export-opts">
             <label class="check"><input type="checkbox" id="gpx-steep" checked /> Steile Abschnitte (ab 15 m/km) als eigene Tracks + Wegpunkt am Beginn</label>
             <label class="check"><input type="checkbox" id="gpx-split" /> Ganze Strecke nach Gefälle in Abschnitte teilen</label>
@@ -222,10 +219,9 @@
           </div>
           <div class="row exports">
             <button id="exp-share" hidden title="GPX über das Teilen-Menü des Geräts senden – an eine GPS-App (Gaia GPS, Garmin Explore …) oder an andere Personen">Teilen …</button>
-            <button id="exp-gpx" class="ghost">GPX</button>
+            <button id="exp-gpx" class="ghost" title="Ganze Tour als GPX (alle Flussabschnitte und Wege, eigene Stellen, Steilstrecken, Gefahren)">GPX</button>
             <button id="exp-csv" class="ghost">CSV</button>
             <button id="exp-geojson" class="ghost">GeoJSON</button>
-            <button id="tour-gpx-bottom" class="ghost" hidden title="Alle Abschnitte und Verbindungswege der Tour als ein GPX">Tour als GPX</button>
           </div>
         </section>
 
@@ -234,6 +230,7 @@
 
       <main id="main">
         <div id="map"></div>
+        <div id="map-loading" class="map-loading" hidden aria-hidden="true"></div>
         <div id="basemap" class="basemap" role="group" aria-label="Kartenhintergrund">
           <button data-base="esri" class="on" title="Hochauflösendes Luft-/Satellitenbild (Esri World Imagery, je nach Region 0,25–1 m)">Luftbild</button>
           <button data-base="s2">Sentinel-2</button>

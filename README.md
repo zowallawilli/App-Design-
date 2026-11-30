@@ -214,11 +214,18 @@ App den Abfluss am Aufnahmetag des Bildes – so wird die Wellengröße mit dem 
 
 ## Bedienung (Stand 30.11.2026)
 
-- Seitenleiste in zwei Blöcke getrennt: **Paddeln** (blau: Referenzstrecke, Ein-/Ausstieg, Wegpunkte setzen) und
-  **Zu Fuß** (orange: Verbindungsweg). Seitenleiste (‹ am linken Kartenrand) und Höhenprofil (Knopf mittig) einklappbar.
-- **Wegpunkte ohne eigenen Modus:** am angezeigten Fluss bzw. Verbindungsweg weiße Punkte ziehen = Strecke anpassen;
-  Linie anklicken → „Wegpunkt hier einfügen“; Punkt anklicken → „Wegpunkt löschen“. Häkchen „Beim Verschieben … Weg neu
-  suchen“: Fluss nachziehen bzw. Gehweg neu suchen, aus = gerade Linie. „Zeichnen“ heißt jetzt „Wegpunkte setzen“.
+- Seitenleiste in zwei Blöcke getrennt: **Paddeln** (blau: Referenzstrecke, Ein-/Ausstieg) und
+  **Zu Fuß** (grün: Verbindungsweg, Wegpunkte setzen). Seitenleiste (‹ am linken Kartenrand) und Höhenprofil (Knopf mittig) einklappbar.
+- **Wegpunkte nur zu Fuß:** „Wegpunkte setzen“ zeichnet einen eigenen Wandertrack Punkt für Punkt (Doppelklick/Fertig =
+  Ende) → Tour-Abschnitt „Eigener Wandertrack“ mit Höhenprofil, Gehzeit und GPX-Track „Wandern“. Am Verbindungsweg bzw.
+  Wandertrack weiße Punkte ziehen; Linie anklicken → „Wegpunkt hier einfügen“; Punkt anklicken → „Wegpunkt löschen“.
+  Häkchen „Beim Verschieben … Weg neu suchen“ (aus = gerade Linie). Am Fluss sind nur Ein-/Ausstieg ziehbar.
+- **Ladeanzeige:** animierter Balken über der Karte + Drehsymbol, solange analysiert oder Pegel/Luftbild/OSM geladen wird.
+- **Ein GPX-Knopf** (unten, „Export & Teilen“): ganze Tour – alle Flussabschnitte (mit Steilstrecken, Gefahren, Schluchten),
+  Verbindungswege/Wandertracks, eigene und OSM-Stellen. CSV/GeoJSON = aktueller Abschnitt.
+- **Pegel** erscheint als blaues Symbol mit Schild „Pegel“ (früher roter Punkt); Klick zeigt Name, Messwert, Link.
+- Aus den Analyse-Parametern entfernt (Code bleibt): NVE-Schlüssel, experimentelle Schwallstellen-Erkennung mit
+  GitHub-Schlüssel, Sentinel-Engstellen.
 - **Verbindungsweg** nur noch Punkt → Punkt; Sümpfe (OSM-Landbedeckung „wetland“) gemieden, Flüsse/Seen praktisch nur über
   Brücken/Wege (Hinweis, falls ohne Alternative gequert werden muss); „Nur die gewählte Route behalten“ löscht Alternativen.
 - **Zuflüsse:** nur benannte Gewässer mit insgesamt ≥ 10 km (Namensvarianten zusammengefasst) – z. B. Koritnica (Soča),
@@ -247,7 +254,7 @@ schneefrei). Die Kopfzeile nennt immer das gerade sichtbare Bild und warnt, wenn
 
 - **Tour-Liste:** Jede neu festgelegte Strecke wird ein weiterer Abschnitt; frühere bleiben blass auf der Karte und
   lassen sich per Klick (Liste oder Linie) wieder anzeigen – ohne neu zu rechnen. „Zurücksetzen“ löscht die ganze Tour,
-  ✕ einen Abschnitt. „Tour als GPX“: je Abschnitt und Verbindungsweg ein Track, höchster Punkt als Wegpunkt.
+  ✕ einen Abschnitt. GPX: je Abschnitt und Verbindungsweg ein Track (seit 30.11.2026 ein gemeinsamer GPX-Knopf).
 - **Gespeichert:** Die Tour bleibt im Browser (localStorage `packraft.trip`) und wird beim Neuladen wiederhergestellt;
   Flüsse werden dabei neu analysiert (Pegel aktuell), Verbindungswege direkt übernommen. Gelöscht wird nur bewusst:
   ✕ je Abschnitt, „Zurücksetzen“ (Rückfrage ab 2 Abschnitten); eigene Stellen über „Alle löschen“ (Rückfrage).
@@ -361,7 +368,7 @@ Nach der Gefälleanalyse werden entlang der Strecke drei Arten von Hinweisen ges
 
 | Zeichen | Hinweis | Verfahren |
 |---|---|---|
-| **E** (orange) | **Engstelle** (optional, standardmäßig aus) | Querprofil alle 25 m (±150 m, 5-m-Schritte) im Sentinel-2-Bild: Breite des zusammenhängenden Wasser-/Kiesbett-Streifens. Engstelle, wenn ≤ 50 % der typischen Breite (±1 km) und mindestens 15 m schmaler. Nur wo das Flussbett typischerweise 30–100 m breit ist: schmalere Flüsse löst der Satellit (10 m) nicht auf, breite Kiesebenen verengen sich natürlich. |
+| **E** (orange) | **Engstelle** (seit 30.11.2026 nicht mehr in der Oberfläche) | Querprofil alle 25 m (±150 m, 5-m-Schritte) im Sentinel-2-Bild: Breite des zusammenhängenden Wasser-/Kiesbett-Streifens. Engstelle, wenn ≤ 50 % der typischen Breite (±1 km) und mindestens 15 m schmaler. Nur wo das Flussbett typischerweise 30–100 m breit ist: schmalere Flüsse löst der Satellit (10 m) nicht auf, breite Kiesebenen verengen sich natürlich. |
 | **S** (violett) | **Schlucht** | Talquerschnitt alle 50 m aus dem Höhenmodell: Talbreite 5 m und 20 m über dem Wasserspiegel und Tiefe (Anstieg innerhalb 250 m, schwächere Seite). Schlucht, wenn das Tal 20 m über Wasser ≤ 90 m breit und ≥ 30 m tief ist (Kartverket 1 m), bzw. ≤ 140 m / ≥ 60 m mit dem groben globalen Modell. |
 | **S** (violett) | **Fluss verdeckt** (früher eigenes „K“) – wird als Schlucht gezeigt; ist der Abschnitt zusätzlich steil (≥ 30 m/km oder Stufe), erscheint er als **Gefahrenstelle „nicht einsehbar“** (rote Welle). Gibt es ein offenes Orthofoto, zählt nur der Teil, in dem auch das hochaufgelöste Bild kein Wasser zeigt (Sentinel-2 übersieht schmale Flüsse) | Der Fluss verschwindet im Satellitenbild über ≥ 75 m (Schatten, Bäume, zu schmal), ist davor und danach sichtbar, und die Hänge steigen beidseitig ≥ 25 m an. |
 

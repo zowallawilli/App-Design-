@@ -17,6 +17,7 @@ const P: Record<string, string> = {
   ausstieg: '<path d="M12 14V4"/><path d="M8 8l4-4 4 4"/><path d="M2 18c2.5-2 5-2 7.5 0s5 2 7.5 0 3.5-1.5 5-1"/>',
   notiz: '<path d="M4 4h16v11h-9l-4 4v-4H4z"/><path d="M8 8.5h8M8 11.5h5"/>',
   kreuz: '<path d="M6 6l12 12M18 6L6 18"/>',
+  pegel: '<path d="M9 3v18"/><path d="M9 6h5M9 10h3M9 14h5M9 18h3"/><path d="M3 20c2-1.5 4-1.5 6 0"/>',
 };
 
 export type IconName = keyof typeof P;
