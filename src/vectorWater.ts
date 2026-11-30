@@ -318,3 +318,61 @@ export async function glacierAreaNearLines(lines: LngLat[][], radiusKm = 3, fetc
   );
   return area;
 }
+
+const campTiles = new Map<string, Promise<import("./camp").CampLayers>>();
+/**
+ * Für den Zeltplatz-Filter: Gewässer, Sumpf, Wald/Gebüsch, Gebäude/Siedlung und Straßen/Bahn im Ausschnitt
+ * (Zoom 14 – Gebäude und Gebüsch fehlen in gröberen Kacheln). Kacheln werden zwischengespeichert.
+ */
+export async function campLayersInBbox(bbox: [number, number, number, number], fetchFn: typeof fetch = fetch): Promise<import("./camp").CampLayers> {
+  const tmpl = await template(fetchFn);
+  let z = 14;
+  const count = (zz: number) => (lon2tile(bbox[2], zz) - lon2tile(bbox[0], zz) + 1) * (lat2tile(bbox[1], zz) - lat2tile(bbox[3], zz) + 1);
+  while (z > 12 && count(z) > 64) z--;
+  // Pfade, Fahrwege und Steige stören nicht; Straßen, Bahn, Seilbahn schon
+  const NOT_ROAD = new Set(["path", "track", "ferry", "bridleway", "footway", "cycleway"]);
+  const BUILT = new Set(["residential", "commercial", "industrial", "retail", "railway", "garages", "cemetery", "military", "quarry", "farmyard", "suburb", "neighbourhood"]);
+  const jobs: Promise<import("./camp").CampLayers>[] = [];
+  for (let x = lon2tile(bbox[0], z); x <= lon2tile(bbox[2], z); x++)
+    for (let y = lat2tile(bbox[3], z); y <= lat2tile(bbox[1], z); y++) {
+      const key = `${z}/${x}/${y}`;
+      let t = campTiles.get(key);
+      if (!t) {
+        t = (async () => {
+          const out = { water: [] as LngLat[][], waterHoles: [] as LngLat[][], woodHoles: [] as LngLat[][], rivers: [] as LngLat[][], streams: [] as LngLat[][], wetland: [] as LngLat[][], wood: [] as LngLat[][], built: [] as LngLat[][], roads: [] as LngLat[][] };
+          const res = await fetchFn(tmpl.replace("{z}", String(z)).replace("{x}", String(x)).replace("{y}", String(y)));
+          if (res.status === 404 || res.status === 204) return out;
+          if (!res.ok) throw new Error(`Vektorkachel HTTP ${res.status}`);
+          const vt = new VectorTile(new Pbf(new Uint8Array(await res.arrayBuffer())));
+          const each = (name: string, fn: (props: Record<string, unknown>, g: GeoJSON.Geometry) => void) => {
+            const l = vt.layers[name];
+            if (l) for (let i = 0; i < l.length; i++) { const f = l.feature(i); fn(f.properties, (f.toGeoJSON(x, y, z) as GeoJSON.Feature).geometry); }
+          };
+          const lines = (g: GeoJSON.Geometry) => (g.type === "LineString" ? [g.coordinates] : g.type === "MultiLineString" ? g.coordinates : []) as LngLat[][];
+          const rings = (g: GeoJSON.Geometry) => (g.type === "Polygon" ? [g.coordinates[0]] : g.type === "MultiPolygon" ? g.coordinates.map((p) => p[0]) : []) as LngLat[][];
+          each("transportation", (p, g) => { if (!NOT_ROAD.has(String(p.class)) && p.brunnel !== "tunnel") out.roads.push(...lines(g)); });
+          each("waterway", (p, g) => {
+            if (p.brunnel === "tunnel") return;
+            (p.class === "river" || p.class === "canal" ? out.rivers : out.streams).push(...lines(g));
+          });
+          // innere Ringe: Inseln im Fluss, Lichtungen im Wald – gerade dort liegen oft Lagerplätze
+          const holes = (g: GeoJSON.Geometry) => (g.type === "Polygon" ? g.coordinates.slice(1) : g.type === "MultiPolygon" ? g.coordinates.flatMap((p) => p.slice(1)) : []) as LngLat[][];
+          each("water", (_p, g) => { out.water.push(...rings(g)); out.waterHoles.push(...holes(g)); });
+          each("landcover", (p, g) => {
+            if (p.class === "wetland") out.wetland.push(...rings(g));
+            else if (p.class === "wood" || p.subclass === "scrub") { out.wood.push(...rings(g)); out.woodHoles.push(...holes(g)); } // Wald, Gebüsch
+          });
+          each("landuse", (p, g) => { if (BUILT.has(String(p.class))) out.built.push(...rings(g)); });
+          each("building", (_p, g) => out.built.push(...rings(g)));
+          return out;
+        })();
+        t.catch(() => campTiles.delete(key));
+        campTiles.set(key, t);
+      }
+      jobs.push(t);
+    }
+  const parts = await Promise.all(jobs);
+  const all = { water: [], waterHoles: [], woodHoles: [], rivers: [], streams: [], wetland: [], wood: [], built: [], roads: [] } as Required<import("./camp").CampLayers>;
+  for (const p of parts) for (const k of Object.keys(all) as (keyof typeof all)[]) all[k].push(...(p[k] ?? []));
+  return all;
+}

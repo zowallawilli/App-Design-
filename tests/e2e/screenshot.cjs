@@ -56,7 +56,15 @@ const { chromium } = require('playwright');
   await page.evaluate((sel) => document.querySelector(sel).scrollIntoView(), process.env.SCROLL || '#res-title');
   await page.waitForTimeout(500);
   // SHOT=flow: nur die Abfluss-Tabelle (#flow-info) aufnehmen
-  if (process.env.SHOT === 'map') {
+  // SHOT=camp: Zeltplatz-Filter einschalten, Karte mit Flächen + Legende (CAMP_ZOOM, CAMP_CENTER='[lon,lat]' optional)
+  if (process.env.SHOT === 'camp') {
+    await page.click('#camp-btn');
+    await page.waitForFunction(() => /gefunden|Keine geeignete/.test(document.querySelector('#camp-info').textContent), null, { timeout: 300000 });
+    console.log('CAMP', await t('#camp-info'));
+    const cc = process.env.CAMP_CENTER ? JSON.parse(process.env.CAMP_CENTER) : center;
+    await page.evaluate(([c, z]) => window.__map.jumpTo({ center: c, zoom: z }), [cc, Number(process.env.CAMP_ZOOM || zoom)]); await page.waitForTimeout(5000);
+    await page.screenshot({ path: out });
+  } else if (process.env.SHOT === 'map') {
     // Karte auf die Strecke zurücksetzen (Bildabschnitte B1…, Einzugsgebiet gestrichelt)
     await page.evaluate(([c, z]) => window.__map.jumpTo({ center: c, zoom: z }), [center, zoom - 1.3]); await page.waitForTimeout(3000);
     await page.locator('#map').screenshot({ path: out });
