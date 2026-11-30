@@ -228,13 +228,13 @@ export async function glacierAreaAround(points: LngLat[], radiusKm = 8, fetchFn:
  * Für Verbindungswege zu Fuß: Wege (Ebene „transportation“: Pfade, Fahrwege, Straßen – ohne Autobahn/Bahn),
  * Flüsse/Bäche, Wasserflächen und Gletscher im Ausschnitt [W, S, O, N] (Zoom 13, bei großen Ausschnitten 12).
  */
-export async function hikeLayersInBbox(bbox: [number, number, number, number], fetchFn: typeof fetch = fetch): Promise<{ paths: LngLat[][]; rivers: LngLat[][]; streams: LngLat[][]; water: LngLat[][]; glacier: LngLat[][] }> {
+export async function hikeLayersInBbox(bbox: [number, number, number, number], fetchFn: typeof fetch = fetch): Promise<{ paths: LngLat[][]; rivers: LngLat[][]; streams: LngLat[][]; water: LngLat[][]; glacier: LngLat[][]; wetland: LngLat[][] }> {
   const tmpl = await template(fetchFn);
   let z = 13;
   const count = (zz: number) => (lon2tile(bbox[2], zz) - lon2tile(bbox[0], zz) + 1) * (lat2tile(bbox[1], zz) - lat2tile(bbox[3], zz) + 1);
   // Wege (Pfade, Steige) enthalten die Kacheln erst ab Zoom 13 → möglichst dort bleiben
   while (z > 12 && count(z) > 160) z--;
-  const out = { paths: [] as LngLat[][], rivers: [] as LngLat[][], streams: [] as LngLat[][], water: [] as LngLat[][], glacier: [] as LngLat[][] };
+  const out = { paths: [] as LngLat[][], rivers: [] as LngLat[][], streams: [] as LngLat[][], water: [] as LngLat[][], glacier: [] as LngLat[][], wetland: [] as LngLat[][] };
   const NO_WALK = new Set(["motorway", "trunk", "rail", "transit", "ferry", "aerialway", "busway"]);
   const jobs: Promise<void>[] = [];
   for (let x = lon2tile(bbox[0], z); x <= lon2tile(bbox[2], z); x++)
@@ -256,10 +256,65 @@ export async function hikeLayersInBbox(bbox: [number, number, number, number], f
             (p.class === "river" || p.class === "canal" ? out.rivers : out.streams).push(...lines(g));
           });
           each("water", (_p, g) => out.water.push(...rings(g)));
-          each("landcover", (p, g) => { if (p.class === "ice") out.glacier.push(...rings(g)); });
+          each("landcover", (p, g) => {
+            if (p.class === "ice") out.glacier.push(...rings(g));
+            else if (p.class === "wetland") out.wetland.push(...rings(g)); // Sumpf, Moor, Feuchtgebiet
+          });
         })().catch(() => undefined),
       );
   await Promise.all(jobs);
   return out;
 }
 
+
+/**
+ * Gletscherfläche (km²), die an den flussaufwärts verfolgten Flussläufen liegt: je Gletscher nur der Anteil seiner
+ * Randpunkte, die höchstens `radiusKm` von den Linien entfernt sind (ein großer Eisschild im Nachbartal, der nur mit
+ * einer Zunge heranreicht, zählt also nur anteilig).
+ */
+export async function glacierAreaNearLines(lines: LngLat[][], radiusKm = 3, fetchFn: typeof fetch = fetch): Promise<number> {
+  const all = lines.flat();
+  if (!all.length) return 0;
+  const step = Math.max(1, Math.floor(all.length / 200));
+  const pts = all.filter((_, i) => i % step === 0);
+  const z = 9;
+  const tmpl = await template(fetchFn);
+  const tiles = new Set<string>();
+  for (const p of pts) {
+    const dLat = radiusKm / 111.2, dLon = radiusKm / (111.2 * Math.cos((p[1] * Math.PI) / 180));
+    for (let x = lon2tile(p[0] - dLon, z); x <= lon2tile(p[0] + dLon, z); x++)
+      for (let y = lat2tile(p[1] + dLat, z); y <= lat2tile(p[1] - dLat, z); y++) tiles.add(`${x}/${y}`);
+  }
+  const near = (c: LngLat) => pts.some((p) => Math.hypot((c[0] - p[0]) * 111.2 * Math.cos((p[1] * Math.PI) / 180), (c[1] - p[1]) * 111.2) <= radiusKm);
+  const seen = new Set<string>();
+  let area = 0;
+  await Promise.all(
+    [...tiles].map(async (k) => {
+      const [x, y] = k.split("/").map(Number);
+      const res = await fetchFn(tmpl.replace("{z}", String(z)).replace("{x}", String(x)).replace("{y}", String(y))).catch(() => null);
+      if (!res?.ok) return;
+      const layer = new VectorTile(new Pbf(new Uint8Array(await res.arrayBuffer()))).layers.landcover;
+      if (!layer) return;
+      for (let i = 0; i < layer.length; i++) {
+        const f = layer.feature(i);
+        if (f.properties.class !== "ice") continue;
+        const g = (f.toGeoJSON(x, y, z) as GeoJSON.Feature).geometry;
+        const polys = g.type === "Polygon" ? [g.coordinates] : g.type === "MultiPolygon" ? g.coordinates : [];
+        for (const poly of polys) {
+          const ring = poly[0] as LngLat[];
+          const key = ring.slice(0, 3).map((p) => p.map((v) => v.toFixed(3)).join(",")).join(";");
+          if (seen.has(key)) continue;
+          seen.add(key);
+          const c0 = ring[0], kx = 111.2 * Math.cos((c0[1] * Math.PI) / 180);
+          let a = 0;
+          for (let j = 0; j + 1 < ring.length; j++) a += ((ring[j][0] - c0[0]) * kx) * ((ring[j + 1][1] - c0[1]) * 111.2) - ((ring[j + 1][0] - c0[0]) * kx) * ((ring[j][1] - c0[1]) * 111.2);
+          const rs = Math.max(1, Math.floor(ring.length / 60));
+          const sample = ring.filter((_, j) => j % rs === 0);
+          const share = sample.filter(near).length / sample.length;
+          area += (Math.abs(a) / 2) * share;
+        }
+      }
+    }),
+  );
+  return area;
+}

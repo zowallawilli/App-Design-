@@ -57,7 +57,7 @@ input, select, button {
 button { cursor: pointer; background: var(--accent); color: var(--accent-fg); border-color: transparent; font-weight: 600; }
 button.ghost { background: transparent; color: var(--fg); border-color: var(--line); }
 button:disabled { opacity: 0.5; cursor: default; }
-.modes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
+.modes { display: grid; grid-template-columns: repeat(2, 1fr); gap: 4px; }
 .modes button { background: var(--bg); color: var(--fg); border-color: var(--line); font-weight: 500; padding: 7px 4px; }
 .modes button.on { background: var(--accent); color: var(--accent-fg); }
 .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
@@ -90,7 +90,7 @@ button:disabled { opacity: 0.5; cursor: default; }
 .exports { margin-top: 12px; }
 .exports button { flex: 1; }
 
-.disclaimer { margin-top: auto; background: var(--warn-bg); color: var(--warn-fg); border-radius: 6px; padding: 9px 10px; font-size: 0.82rem; line-height: 1.35; }
+.disclaimer { margin-top: auto; color: var(--muted); font-size: 0.75rem; line-height: 1.35; border-top: 1px solid var(--line); padding-top: 6px; }
 
 .basemap {
   flex-wrap: wrap; max-width: calc(100% - 70px);
@@ -241,12 +241,33 @@ button.linkish { background: none; border: 0; padding: 0; color: inherit; font: 
 .maplibregl-marker.endpoint, .maplibregl-marker.edit-handle { z-index: 4; }
 /* Höhenprofil einklappbar */
 #profile-wrap { position: relative; }
-.profile-toggle { position: absolute; top: 3px; right: 8px; z-index: 2; padding: 1px 9px; font-size: 0.78rem; background: var(--panel); color: var(--fg); border: 1px solid var(--line); border-radius: 10px; }
-#profile-wrap.collapsed { height: 26px; }
+.profile-toggle { position: absolute; top: -17px; left: 50%; transform: translateX(-50%); z-index: 3; padding: 5px 22px; font-size: 0.9rem; font-weight: 600; background: var(--panel); color: var(--fg); border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 1px 4px #0003; min-width: 150px; }
+#profile-wrap.collapsed { height: 14px; }
 #profile-wrap.collapsed #profile { display: none; }
-#profile-wrap.collapsed .profile-toggle { top: 2px; }
-button.undo { font-size: 1.1rem; padding: 2px 10px; }
+#profile-wrap.collapsed .profile-toggle { top: -34px; }
+button.undo { font-weight: 700; display: inline-flex; align-items: center; gap: 4px; border-width: 2px; }
 button.undo:disabled { opacity: 0.4; }
 .own-del { padding: 2px 8px; }
 #own-list > li { display: grid; grid-template-columns: 1fr auto; gap: 4px; }
 .img-date.warn { color: #b45309; font-weight: 600; white-space: normal; }
+
+/* Blöcke Paddeln (Fluss, blau) und Zu Fuß (Verbindungsweg, orange) deutlich getrennt */
+.block { border-radius: 8px; padding: 10px 12px; border-left: 5px solid; }
+.block-title { font-size: 1rem; margin: 0 0 6px; display: flex; align-items: baseline; gap: 6px; }
+.block-ico { font-size: 1.1rem; }
+.block-river { border-left-color: #1f78b4; background: #1f78b412; }
+.block-river .modes button.on, .block-river #load-preset { background: #1f78b4; color: #fff; border-color: #1f78b4; }
+.block-hike { border-left-color: #e07a1f; background: #e07a1f14; }
+.hike-main { width: 100%; background: #fff; color: #9a4d0a; border: 2px solid #e07a1f; font-weight: 600; }
+#hike-btn.on { background: #e07a1f; color: #fff; border-color: #e07a1f; box-shadow: 0 0 0 2px #e07a1f; }
+.block-tools { padding: 0; border-left: none; background: none; }
+/* Seitenleiste einklappen */
+.sidebar-toggle { position: absolute; left: 0; top: 50%; transform: translateY(-50%); z-index: 4; width: 26px; height: 64px; padding: 0; font-size: 1.4rem; font-weight: 700; background: var(--panel); color: var(--fg); border: 1px solid var(--line); border-left: none; border-radius: 0 10px 10px 0; box-shadow: 1px 1px 4px #0003; }
+#app.sidebar-collapsed #panel { display: none; }
+/* Tour-Liste: Fluss blau, Weg orange */
+.tour-item.kind-fluss { border-left: 4px solid #1f78b4; }
+.tour-item.kind-weg { border-left: 4px solid #e07a1f; }
+.route-handle { width: 12px; height: 12px; border-radius: 50%; background: #fff; border: 3px solid #1f78b4; box-shadow: 0 1px 3px #0008; cursor: grab; }
+.route-handle.weg { border-color: #e07a1f; }
+.maplibregl-marker.route-handle { z-index: 4; }
+.keep-route { grid-column: 1 / -1; margin: 0 0 4px 10px; font-size: 0.82rem; font-weight: 600; border-color: #e07a1f; color: #9a4d0a; }

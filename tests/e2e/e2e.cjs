@@ -84,17 +84,20 @@ const check = (name, ok, info = '') => { results.push([ok ? 'OK ' : 'FEHLER', na
     await dragTo(page.locator('.endpoint', { hasText: 'Ausstieg' }), [13.5752, 46.3318]);
     const L1 = await len();
     check('Ausstieg verschieben → Strecke neu berechnet (kürzer)', L1 < L0 - 0.3 && /von Hand angepasst/.test(await stat('Flusslinie')), `${L0} → ${L1} km · ${await stat('Flusslinie')}`);
-    await page.click('#edit-btn');
+    // Wegpunkte direkt (ohne Modus): Linie anklicken → „Wegpunkt hier einfügen“, ziehen, Klick → löschen
     const mid = await page.evaluate(() => { const f = window.__map.querySourceFeatures('section').flatMap((x) => x.geometry.coordinates); return f[Math.floor(f.length / 2)]; });
     await clickLL(mid);
-    const h1 = await page.locator('.edit-handle').count();
-    await dragTo(page.locator('.edit-handle').first(), [mid[0] + 0.002, mid[1]]);
-    const h2 = await page.locator('.edit-handle').count();
+    await page.waitForSelector('.maplibregl-popup button[data-ins]', { timeout: 5000 }).catch(() => {});
+    await page.click('.maplibregl-popup button[data-ins]').catch(() => {});
+    await page.waitForTimeout(300);
+    const h1 = await page.locator('.route-handle').count();
+    await dragTo(page.locator('.route-handle').first(), [mid[0] + 0.002, mid[1]]);
+    const h2 = await page.locator('.route-handle').count();
     const L2 = await len();
-    await page.locator('.edit-handle').first().click(); await waitIdle();
-    const h3 = await page.locator('.edit-handle').count();
-    await page.keyboard.press('Escape');
-    check('Strecke bearbeiten: Zwischenpunkt einfügen, ziehen, löschen', h1 === 1 && h2 === 1 && h3 === 0 && (await resultsVisible()) && !(await page.locator('#edit-btn.on').count()), `Griffe ${h1}/${h2}/${h3} · ${L1} → ${L2} km`);
+    await page.locator('.route-handle').first().click(); await page.waitForTimeout(300);
+    await page.click('.maplibregl-popup button[data-del]').catch(() => {}); await waitIdle();
+    const h3 = await page.locator('.route-handle').count();
+    check('Wegpunkte ohne eigenen Modus: einfügen, ziehen, löschen', h1 === 1 && h2 === 1 && h3 === 0 && (await resultsVisible()) && (await page.locator('#edit-btn').count()) === 0, `Wegpunkte ${h1}/${h2}/${h3} · ${L1} → ${L2} km`);
   }
 
   // 8 Ein-/Ausstieg vertauscht → Linie trotzdem, Richtung korrigiert
@@ -172,6 +175,13 @@ const check = (name, ok, info = '') => { results.push([ok ? 'OK ' : 'FEHLER', na
     await page.click('#profile-toggle'); await page.waitForTimeout(400);
     const h1 = (await page.locator('#map').boundingBox()).height, ph = (await page.locator('#profile-wrap').boundingBox()).height;
     await page.click('#profile-toggle'); await page.waitForTimeout(400);
+    const w0 = (await page.locator('#map').boundingBox()).width;
+    await page.click('#sidebar-toggle'); await page.waitForTimeout(400);
+    const w1 = (await page.locator('#map').boundingBox()).width;
+    await page.click('#sidebar-toggle'); await page.waitForTimeout(400);
+    check('Seitenleiste einklappbar', w1 > w0 + 200 && await page.isVisible('#panel'), `Karte ${Math.round(w0)} → ${Math.round(w1)} px breit`);
+    const discH = (await page.locator('footer.disclaimer').boundingBox()).height;
+    check('Hinweise gekürzt (Gaia-/OSM-Hinweis weg, Gefälle-Hinweis kurz)', (await page.getByText('So kommt die Strecke in Gaia').count()) === 0 && (await page.getByText('Hinweis zu OSM').count()) === 0 && discH < 60, `Hinweis ${Math.round(discH)} px hoch`);
     check('Höhenprofil einklappbar (mehr Platz für die Karte)', h1 > h0 + 100 && ph < 40 && (await page.locator('#profile svg').count()) > 0, `Karte ${Math.round(h0)} → ${Math.round(h1)} px, Leiste ${Math.round(ph)} px`);
   }
   check('Regime (Gletscher/Schnee/Regen) statt Wetterdaten', /Abflussregime: (Gletscherfluss|Schneeschmelze|Regen)/.test(fi) && !/Open-Meteo|Wetterdaten|mm Regen/.test(fi), fi.slice(0, 200));
@@ -201,7 +211,7 @@ const check = (name, ok, info = '') => { results.push([ok ? 'OK ' : 'FEHLER', na
     // Klick auf Geokoordinate (das Auswahlfenster verschiebt die Karte, wenn es sonst unten abgeschnitten wäre)
     const clickGeo = async (ll, dx = 0, dy = 0) => { const q = await page.evaluate((ll) => window.__map.project(ll), ll); await page.mouse.click(cb.x + q.x + dx, cb.y + q.y + dy); };
     await page.mouse.click(px, py); await page.waitForSelector('.ww-popup');
-    await page.click('.ww-popup button[data-g="III"]'); await page.click('.ww-popup button[data-k="walze"]'); await page.waitForTimeout(400);
+    await page.click('.ww-popup button[data-g="III"]'); await page.click('.ww-popup button[data-k="schwall"]'); await page.waitForTimeout(400);
     const i1 = await info();
     await clickGeo(LL, 3, 2); await page.waitForSelector('.ww-popup');
     const head = await page.textContent('.ww-popup b');
@@ -249,7 +259,7 @@ const check = (name, ok, info = '') => { results.push([ok ? 'OK ' : 'FEHLER', na
     await page.keyboard.press('Escape'); await page.waitForTimeout(200);
     const escOut = !(await page.locator('#own-btn.on').count());
     check('Erkannte Stellen: Fenster schließt per Kartenklick, Löschen, Verschieben; Esc behält Analyse', closed && escOk && escOut && n1 === n0 - 1 && /Markiert: Stromschnelle/.test(movedHead) && ownInList, `zu: ${closed} · Marker ${n0} → ${n1} · ${movedHead} · eigene in Liste: ${ownInList}`);
-    check('Eigene Markierung: Art + Grad, Ändern ohne Doppelung, Löschen', /^2 eigene Markierungen \(1 Schwall, 1 kein Schwall; 2 mit Luftbild/.test(i1) && /Walze \/ Loch · WW III/.test(head) && /^2 eigene Markierungen \(0 Schwall, 2 kein Schwall/.test(i2) && /^1 eigene Markierung \(/.test(i3), `${i1.slice(0, 70)} | ${head} | ${i2.slice(0, 50)} | ${i3.slice(0, 30)}`);
+    check('Eigene Markierung: Art + Grad, Ändern ohne Doppelung, Löschen', /^2 eigene Markierungen \(1 Schwall, 1 kein Schwall; 2 mit Luftbild/.test(i1) && /Stromschnelle · WW III/.test(head) && /^2 eigene Markierungen \(0 Schwall, 2 kein Schwall/.test(i2) && /^1 eigene Markierung \(/.test(i3), `${i1.slice(0, 70)} | ${head} | ${i2.slice(0, 50)} | ${i3.slice(0, 30)}`);
   }
   // OSM-Stelle + Erkennung wieder aus: eigene Stellen bleiben, Schwallstellen-Abschnitt verschwindet
   {
@@ -281,6 +291,7 @@ const check = (name, ok, info = '') => { results.push([ok ? 'OK ' : 'FEHLER', na
     const cx = cb.x + cb.width / 2, cy = cb.y + cb.height / 2;
     await page.mouse.click(cx, cy); await page.waitForSelector('.ww-popup');
     const noLearn = !(await page.locator('.ww-popup button[data-k="kiesbank"]').count());
+    const noWalze = !(await page.locator('.ww-popup button[data-k="walze"]').count());
     await page.fill('.ww-popup .lbl-note', 'Sandbank links');
     await page.click('.ww-popup button[data-k="lager"]'); await page.waitForTimeout(400);
     const n1 = await page.locator('.own-marker').count();
@@ -321,7 +332,7 @@ const check = (name, ok, info = '') => { results.push([ok ? 'OK ' : 'FEHLER', na
     check('Eigene Stellen: Knopf aktiv hervorgehoben, Wehr unter Planung, „Verschieben“ per Kartenklick', moved && wehrInPlan && !/rgba\(0, 0, 0, 0\)|transparent/.test(activeBg), `${activeBg} · Wehr unter Planung: ${wehrInPlan} · verschoben: ${moved}`);
     const n2 = await page.locator('.own-marker').count();
     await page.click('#own-btn');
-    check('Eigene Stellen weltweit ohne Analyse: setzen (Lagerplatz + Notiz, Zelt-Symbol), verschieben, löschen; ohne Lern-Arten', noLearn && icoOk && n1 === n0 + 1 && l1 && l1.note === 'Sandbank links' && l1.show && !l1.feat && l2 && l2.p[0] !== l1.p[0] && /Markiert: Lagerplatz/.test(head) && n2 === n0, `${n0} → ${n1} → ${n2} · ${head}`);
+    check('Eigene Stellen weltweit ohne Analyse: setzen (Lagerplatz + Notiz, Zelt-Symbol), verschieben, löschen; ohne Lern-Arten und ohne Walze', noLearn && noWalze && icoOk && n1 === n0 + 1 && l1 && l1.note === 'Sandbank links' && l1.show && !l1.feat && l2 && l2.p[0] !== l1.p[0] && /Markiert: Lagerplatz/.test(head) && n2 === n0, `${n0} → ${n1} → ${n2} · ${head}`);
     await page.evaluate(() => { const c = document.querySelector('#opt-ww'); c.checked = true; c.dispatchEvent(new Event('change')); });
   }
   await page.selectOption('#preset', 'soca-trenta-kobarid');
@@ -407,11 +418,19 @@ const check = (name, ok, info = '') => { results.push([ok ? 'OK ' : 'FEHLER', na
     if (trib) { await view(trib.p, 13); await clickLL(trib.p); await waitIdle(); }
     const t1 = (await page.textContent('#tour-list')).replace(/\s+/g, ' ');
     check('Nebenfluss blau gestrichelt, Klick → zweiter Abschnitt der Tour', !!trib && (await page.locator('#tour-list > li').count()) === 2 && t1.includes(trib.name), `${trib?.name} · ${t1.slice(0, 140)}`);
-    await page.click('#hike-btn'); await page.check('#hike-points');
+    check('Verbindungsweg nur Punkt → Punkt (kein Fluss → Fluss), Blöcke Paddeln/Zu Fuß getrennt', (await page.locator('#hike-rivers').count()) === 0 && (await page.locator('.block-river').count()) === 1 && (await page.locator('.block-hike #hike-btn').count()) === 1);
+    await page.click('#hike-btn');
     await view([13.615, 46.345], 12);
     await clickLL([13.5863, 46.3612]); await clickLL([13.6456, 46.3326]); await waitIdle();
     const t2 = (await page.textContent('#tour-list')).replace(/\s+/g, ' ');
     check('Verbindungsweg Punkt → Punkt: Route mit Länge, Höhenmetern, Gehzeit, höchstem Punkt (nur Text, kein Kartenpunkt)', /Verbindungsweg/.test(t2) && /Beste Route: [\d.]+ km, ↑ \d+ m ↓ \d+ m, ~\d+:\d\d h, höchster Punkt/.test(t2) && (await page.locator('.pass-marker').count()) === 0, t2.slice(-220));
+    const wegHandles = await page.locator('.route-handle.weg').count();
+    let keepOk = true;
+    if (await page.locator('.keep-route').count()) {
+      await page.click('.keep-route'); await page.waitForTimeout(400);
+      keepOk = (await page.locator('.hike-alts li').count()) === 1;
+    }
+    check('Verbindungsweg: Start/Ziel als ziehbare Wegpunkte, „Nur die gewählte Route behalten“', wegHandles >= 2 && keepOk, `${wegHandles} Wegpunkte`);
     await page.waitForTimeout(500);
     const hikeAreas = await page.locator('#profile .hike-area').count();
     check('Verbindungsweg: Höhenprofil unten mit Steigung (farbig)', await page.isVisible('#profile-wrap') && hikeAreas > 3 && /km ab Start/.test(await page.textContent('#profile')), `${hikeAreas} Abschnitte im Profil`);

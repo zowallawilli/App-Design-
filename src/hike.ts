@@ -21,6 +21,8 @@ export interface HikeLayers {
   water: LngLat[][];
   /** Gletscher (äußere Ringe) */
   glacier: LngLat[][];
+  /** Sumpf/Moor (OSM-Landbedeckung „wetland“) */
+  wetland?: LngLat[][];
 }
 
 export const HIKE = {
@@ -34,10 +36,12 @@ export const HIKE = {
   relaxed: { maxSlope: 0.8, steepMax: 1.0 },
   /** Zeitfaktor weglos gegenüber Weg (Wege deutlich bevorzugen, auch wenn sie etwas länger sind) */
   offTrail: 2.5,
-  /** Zeitfaktor für Fluss/See (praktisch nur über Brücken/Furt-Wege) und Gletscher, Bach */
-  water: 150,
+  /** Zeitfaktor für Fluss/See: praktisch gesperrt – queren nur über Brücken/Wege, sonst nur ohne jede Alternative */
+  water: 2000,
   glacier: 3,
   stream: 3,
+  /** Sumpf/Moor meiden (weglos, statt `offTrail`) */
+  wetland: 6,
   /** Alternativen: Strafe für Zellen nahe bisheriger Wege, max. Mehrzeit gegenüber der besten Route */
   altPenalty: 5,
   altRadiusM: 500,
@@ -65,6 +69,8 @@ export interface HikeResult {
   steep?: boolean;
   /** keine OSM-Wege im Ausschnitt geladen */
   noPaths?: boolean;
+  /** quert Fluss/See ohne Weg (keine Brücke gefunden) */
+  crossesWater?: boolean;
 }
 
 /** Gehzeit nach DIN 33466: 4 km/h waagrecht, 300 Hm/h bergauf, 500 Hm/h bergab; größerer + halber kleinerer Wert */
@@ -177,7 +183,7 @@ export function steepFactor(t: number, steepMax = HIKE.steepMax): number {
 
 /**
  * Wegsuche im Raster: von allen Startzellen zur nächstgelegenen Zielzelle (Gehzeit in Sekunden).
- * `kind`: 0 weglos, 1 Weg, 2 Wasser, 3 Gletscher, 4 Bach; `penalty`: Faktor je Zelle (Alternativen).
+ * `kind`: 0 weglos, 1 Weg, 2 Wasser, 3 Gletscher, 4 Bach, 5 Sumpf; `penalty`: Faktor je Zelle (Alternativen).
  */
 export function hikeOnGrid(g: Grid, kind: Uint8Array, sources: Int32Array, targets: Int32Array, penalty?: Float32Array, relaxed = false, slope?: Float32Array): { path: number[]; seconds: number } | null {
   const tslope = slope ?? terrainSlope(g);
@@ -206,7 +212,7 @@ export function hikeOnGrid(g: Grid, kind: Uint8Array, sources: Int32Array, targe
   const factor = (i: number) =>
     isSource[i] || isTarget[i] || kind[i] === 1 ? 1
       : kind[i] === 2 ? HIKE.water
-      : (kind[i] === 3 ? HIKE.glacier : kind[i] === 4 ? HIKE.stream : HIKE.offTrail) *
+      : (kind[i] === 3 ? HIKE.glacier : kind[i] === 4 ? HIKE.stream : kind[i] === 5 ? HIKE.wetland : HIKE.offTrail) *
         (nearPath[i] || zone[i] ? Math.min(8, steepFactor(tslope[i], steepMax)) : steepFactor(tslope[i], steepMax));
   let hit = -1;
   while (heap.size > 0) {
@@ -249,9 +255,11 @@ export function describePath(g: Grid, kind: Uint8Array, path: number[], seconds:
   elev.forEach((z, i) => { if (z > elev[mi]) mi = i; });
   let off = 0;
   for (let i = 1; i < path.length; i++) if (kind[path[i]] !== 1) off += dist[i] - dist[i - 1];
+  // Wasserzellen ohne Weg mitten im Weg (nicht am Start/Ziel – dort liegt oft der Fluss selbst)
+  const crossesWater = path.slice(3, -3).some((i) => kind[i] === 2);
   return {
     line, elev, dist, lengthM, ascent, descent, maxElev: elev[mi], pass: line[mi],
-    hours: dinHours(lengthM, ascent, descent), offTrail: lengthM ? off / lengthM : 0, costHours: seconds / 3600,
+    hours: dinHours(lengthM, ascent, descent), offTrail: lengthM ? off / lengthM : 0, costHours: seconds / 3600, crossesWater,
   };
 }
 
@@ -323,7 +331,7 @@ function steepShare(g: Grid, kind: Uint8Array, slope: Float32Array, path: number
 function hikeCost(g: Grid, kind: Uint8Array, path: number[], slope: Float32Array, steepMax: number): number {
   const mid = pixelToLngLat(g.x0 + g.w / 2, g.y0 + g.h / 2, g.z);
   const cell = (156543.03 * Math.cos((mid[1] * Math.PI) / 180)) / 2 ** g.z;
-  const f = (i: number) => (kind[i] === 1 ? 1 : kind[i] === 2 ? HIKE.water : (kind[i] === 3 ? HIKE.glacier : kind[i] === 4 ? HIKE.stream : HIKE.offTrail) * Math.min(20, steepFactor(slope[i], steepMax)));
+  const f = (i: number) => (kind[i] === 1 ? 1 : kind[i] === 2 ? HIKE.water : (kind[i] === 3 ? HIKE.glacier : kind[i] === 4 ? HIKE.stream : kind[i] === 5 ? HIKE.wetland : HIKE.offTrail) * Math.min(20, steepFactor(slope[i], steepMax)));
   let s = 0;
   for (let i = 1; i < path.length; i++) {
     const a = path[i - 1], b = path[i];
@@ -379,6 +387,7 @@ export async function findHike(inp: HikeInput, a: LngLat, b: LngLat): Promise<Hi
     const L = await inp.layers(bb).catch(() => null);
     if (L) {
       rasterPolygons(g, L.glacier, kind, 3);
+      rasterPolygons(g, L.wetland ?? [], kind, 5);
       rasterLines(g, L.streams ?? [], kind, 4);
       rasterPolygons(g, L.water, kind, 2);
       rasterLines(g, L.rivers, kind, 2);
