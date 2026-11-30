@@ -56,6 +56,8 @@ export function overpass(query: string, fetchFn: typeof fetch = fetch, hedgeDela
 let queue: Promise<void> = Promise.resolve();
 /** Pause vor dem zweiten Versuch (ms) */
 export const RETRY_DELAY = 4000;
+/** Höchstens so lange auf alle Server zusammen warten (ms) – sonst hängt die Warteschlange (und die Ladeanzeige) */
+export const TOTAL_TIMEOUT = 45000;
 
 function overpassOnce(query: string, fetchFn: typeof fetch, hedgeDelay: number): Promise<OverpassElement[]> {
   return new Promise<OverpassElement[]>((resolve, reject) => {
@@ -63,6 +65,13 @@ function overpassOnce(query: string, fetchFn: typeof fetch, hedgeDelay: number):
     let next = 0, failed = 0, settled = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const errors: string[] = [];
+    const total = setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      controllers.forEach((c) => c.abort());
+      reject(new Error("OpenStreetMap antwortet nicht (Zeitüberschreitung)"));
+    }, TOTAL_TIMEOUT);
     const launch = () => {
       if (settled || next >= OVERPASS_URLS.length) return;
       const url = OVERPASS_URLS[next++];
@@ -78,6 +87,7 @@ function overpassOnce(query: string, fetchFn: typeof fetch, hedgeDelay: number):
           if (settled) return;
           settled = true;
           clearTimeout(timer);
+          clearTimeout(total);
           controllers.forEach((c) => c !== ctrl && c.abort());
           resolve(json.elements);
         })
@@ -87,6 +97,7 @@ function overpassOnce(query: string, fetchFn: typeof fetch, hedgeDelay: number):
           if (++failed === OVERPASS_URLS.length) {
             settled = true;
             clearTimeout(timer);
+            clearTimeout(total);
             reject(new Error(`OpenStreetMap nicht erreichbar (${errors.join("; ")})`));
           } else launch(); // sofort den nächsten Server fragen
         });

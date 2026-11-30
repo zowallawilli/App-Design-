@@ -39,7 +39,11 @@ const check = (name, ok, info = '') => { results.push([ok ? 'OK ' : 'FEHLER', na
   const resultsVisible = () => page.isVisible('#results');
 
   // 1 Referenzstrecke mit OSM
-  await page.click('#load-preset'); await waitIdle();
+  await page.click('#load-preset');
+  const loadSeen = await page.waitForSelector('#map-loading:not([hidden])', { timeout: 5000 }).then(() => true).catch(() => false);
+  await waitIdle();
+  check('Ladebalken während der Analyse', loadSeen);
+  check('Ballast entfernt: kein NVE-/GitHub-Schlüssel, keine Engstellen-/Schwallstellen-Option, ein GPX-Knopf', !(await page.isVisible('#nve-key')) && !(await page.isVisible('#gh-token')) && !(await page.isVisible('#opt-width')) && !(await page.isVisible('#opt-ww')) && (await page.locator('#tour-gpx, #tour-gpx-bottom').count()) === 0 && (await page.locator('#exp-gpx').count()) === 1);
   check('Referenz: Ergebnis mit OSM + Sentinel-2', await resultsVisible() && /OpenStreetMap/.test(await stat('Flusslinie')) && /Sentinel-2/.test(await stat('Flusslinie')), `${await stat('Flusslinie')} · ${await stat('Länge')} · ${await stat('Ø Gefälle')} · Literatur: ${await stat('Literatur')} · Status: ${await status()}`);
   check('Referenz: Name', (await page.textContent('#res-title')).includes('Na Logu'), await page.textContent('#res-title'));
   check('Schwallstellen-Erkennung standardmäßig aus (experimentell), Eigene Stellen + OSM-Abschnitt da', !(await page.isChecked('#opt-ww')) && !(await page.isVisible('#ww-section')) && await page.isVisible('#osm-list') && (await page.locator('.ww-marker').count()) === 0, (await page.textContent('#osm-list')).replace(/\s+/g, ' ').slice(0, 100));
@@ -84,20 +88,12 @@ const check = (name, ok, info = '') => { results.push([ok ? 'OK ' : 'FEHLER', na
     await dragTo(page.locator('.endpoint', { hasText: 'Ausstieg' }), [13.5752, 46.3318]);
     const L1 = await len();
     check('Ausstieg verschieben → Strecke neu berechnet (kürzer)', L1 < L0 - 0.3 && /von Hand angepasst/.test(await stat('Flusslinie')), `${L0} → ${L1} km · ${await stat('Flusslinie')}`);
-    // Wegpunkte direkt (ohne Modus): Linie anklicken → „Wegpunkt hier einfügen“, ziehen, Klick → löschen
+    // Fluss: keine Zwischen-Wegpunkte (Wegpunkte nur „Zu Fuß“), Linienklick zeigt nur das Gefälle
     const mid = await page.evaluate(() => { const f = window.__map.querySourceFeatures('section').flatMap((x) => x.geometry.coordinates); return f[Math.floor(f.length / 2)]; });
-    await clickLL(mid);
-    await page.waitForSelector('.maplibregl-popup button[data-ins]', { timeout: 5000 }).catch(() => {});
-    await page.click('.maplibregl-popup button[data-ins]').catch(() => {});
-    await page.waitForTimeout(300);
-    const h1 = await page.locator('.route-handle').count();
-    await dragTo(page.locator('.route-handle').first(), [mid[0] + 0.002, mid[1]]);
-    const h2 = await page.locator('.route-handle').count();
-    const L2 = await len();
-    await page.locator('.route-handle').first().click(); await page.waitForTimeout(300);
-    await page.click('.maplibregl-popup button[data-del]').catch(() => {}); await waitIdle();
-    const h3 = await page.locator('.route-handle').count();
-    check('Wegpunkte ohne eigenen Modus: einfügen, ziehen, löschen', h1 === 1 && h2 === 1 && h3 === 0 && (await resultsVisible()) && (await page.locator('#edit-btn').count()) === 0, `Wegpunkte ${h1}/${h2}/${h3} · ${L1} → ${L2} km`);
+    await clickLL(mid); await page.waitForTimeout(500);
+    const ins = await page.locator('.maplibregl-popup button[data-ins]').count();
+    if (await page.locator('.maplibregl-popup').count()) await page.keyboard.press('Escape');
+    check('Fluss: nur Ein-/Ausstieg ziehbar, keine Wegpunkte, „Wegpunkte setzen“ im Block Zu Fuß', ins === 0 && (await page.locator('.route-handle').count()) === 0 && (await page.locator('.block-hike #draw-btn').count()) === 1 && (await page.locator('[data-mode="draw"]').count()) === 0, `Einfügen-Knöpfe ${ins}`);
   }
 
   // 8 Ein-/Ausstieg vertauscht → Linie trotzdem, Richtung korrigiert
@@ -123,8 +119,8 @@ const check = (name, ok, info = '') => { results.push([ok ? 'OK ' : 'FEHLER', na
   await page.selectOption('#opt-dem', 'auto'); await waitIdle();
   await view([13.60, 46.33], 12);
 
-  // 9 Zeichnen mit Doppelklick
-  await page.click('[data-mode="draw"]');
+  // 9 Eigener Wandertrack (Wegpunkte setzen), Doppelklick beendet
+  await page.click('#draw-btn');
   const z0 = await page.evaluate(() => window.__map.getZoom());
   await clickLL([13.6239, 46.338]);
   await clickLL([13.6102, 46.3375]);
@@ -136,10 +132,15 @@ const check = (name, ok, info = '') => { results.push([ok ? 'OK ' : 'FEHLER', na
   await page.mouse.dblclick(box.x + pt.x, box.y + pt.y);
   await waitIdle();
   const z1 = await page.evaluate(() => window.__map.getZoom());
-  check('Zeichnen: Doppelklick beendet, kein Zoom', (await resultsVisible()) && Math.abs(z1 - z0) < 0.01, `${await stat('Länge')} · Zoom ${z0.toFixed(2)}→${z1.toFixed(2)} · ${await status()}`);
+  const tw = (await page.textContent('#tour-list')).replace(/\s+/g, ' ');
+  const twHandles = await page.locator('.route-handle.weg').count();
+  check('Wegpunkte setzen: eigener Wandertrack (zu Fuß), Doppelklick beendet, kein Zoom, Wegpunkte ziehbar', /Eigener Wandertrack/.test(tw) && twHandles >= 3 && Math.abs(z1 - z0) < 0.01, `${tw.slice(-120)} · ${twHandles} Wegpunkte · Zoom ${z0.toFixed(2)}→${z1.toFixed(2)} · ${await status()}`);
+  check('Wandertrack: Höhenprofil mit Steigung', (await page.locator('#profile .hike-area').count()) > 0);
+  await page.evaluate(() => { window.confirm = () => true; });
+  await page.click('#reset'); await waitIdle();
 
   // 10 Esc bricht ab
-  await page.click('[data-mode="draw"]');
+  await page.click('#draw-btn');
   await clickLL([13.6239, 46.338]);
   await page.keyboard.press('Escape');
   const draft = await page.evaluate(() => window.__map.getSource('draft')._data.features?.length ?? 0);
@@ -285,6 +286,7 @@ const check = (name, ok, info = '') => { results.push([ok ? 'OK ' : 'FEHLER', na
   // Nutzerregel: keine Gefahrenstelle nur aus dem Höhenmodell; Kluže-Ende ist im 0,25-m-Orthofoto sichtbar → keine
   check('Koritnica: keine Gefahrenstelle ohne Bildbefund, keine Steilstufen-Marker', (await page.locator('.hz-marker').count()) === 0 && (await page.locator('.st-marker').count()) === 0, (await page.textContent('#hz-list')).replace(/\s+/g, ' ').slice(0, 160));
   check('Wucht nur mit Pegel, sonst Hinweis', /kein Pegel/.test(fi) ? /braucht einen Abfluss/.test(await page.textContent('#rate-note')) : /Strömungsleistung/.test(await page.textContent('#rate-note')), await page.textContent('#rate-note'));
+  check('Pegel als blaues Symbol „Pegel“ (kein roter Punkt), sofern ein Pegel gefunden', (await page.locator('.gauge-marker').count()) <= 1 && (/gemessen|Pegel [A-ZÄÖÜ]/.test(fi) ? (await page.locator('.gauge-marker').count()) === 1 : true), `${await page.locator('.gauge-marker').count()} Pegel-Symbole · ${fi.slice(0, 120)}`);
   await page.selectOption('#q-src', 'own'); await page.fill('#q-own', '150'); await page.dispatchEvent('#q-own', 'change'); await page.waitForTimeout(500);
   check('Eigener Abfluss → schwerere Einstufung', /150 m³\/s/.test(await page.textContent('#rate-note')), (await page.textContent('#classes')).replace(/\s+/g, ' ').slice(0, 120));
   await page.selectOption('#q-src', 'today');
@@ -445,9 +447,9 @@ const check = (name, ok, info = '') => { results.push([ok ? 'OK ' : 'FEHLER', na
     await page.waitForTimeout(500);
     const hikeAreas = await page.locator('#profile .hike-area').count();
     check('Verbindungsweg: Höhenprofil unten mit Steigung (farbig)', await page.isVisible('#profile-wrap') && hikeAreas > 3 && /km ab Start/.test(await page.textContent('#profile')), `${hikeAreas} Abschnitte im Profil`);
-    const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#tour-gpx')]);
+    const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#exp-gpx')]);
     const g = fs.readFileSync(await dl.path(), 'utf8');
-    check('Tour-GPX: Flussabschnitte + Verbindungsweg', (g.match(/<trk>/g) || []).length === 3 && /<type>Wandern<\/type>/.test(g) && !/Höchster Punkt/.test(g) && /<name>Einstieg 1 /.test(g), `${(g.match(/<trk>/g) || []).length} Tracks`);
+    check('Tour-GPX: Flussabschnitte + Verbindungsweg', (g.match(/<trk>/g) || []).length >= 3 && /<name>[12] Verbindungsweg|<name>3 Verbindungsweg/.test(g) && /Steil km/.test(g) && /<type>Wandern<\/type>/.test(g) && !/Höchster Punkt/.test(g) && /<name>Einstieg 1 /.test(g), `${(g.match(/<trk>/g) || []).length} Tracks`);
     // Neuladen: Tour wird aus dem Browser wiederhergestellt
     await page.reload();
     await page.waitForFunction(() => window.__map && window.__map.loaded());

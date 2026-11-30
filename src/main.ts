@@ -4,7 +4,7 @@ import "./style.css";
 
 import { analyzeRiver, monotoneDecreasing, type Analysis } from "./analysis";
 import { compositeTileLoader, demStats, ElevationSampler, kartverketBreaker, nearNorway, TERRARIUM_URL, type DemSource } from "./dem";
-import { download, shareFile, toCsv, toGeoJson, toGpx, toTourGpx, type PlaceOut } from "./export";
+import { download, gpxParts, shareFile, toCsv, toFullTourGpx, toGeoJson, toGpx, type PlaceOut } from "./export";
 import { loadOsmPlaces, OSM_KIND, osmPlaceText, type OsmPlace } from "./osmPlaces";
 import { icon, KIND_ICON, OSM_ICON_NAME } from "./icons";
 import { haversine, lineLength, locateOnLine, type LngLat } from "./geo";
@@ -356,8 +356,26 @@ const progressFor = (id: number) => (m: string) => {
 };
 const isCancel = (e: unknown) => e instanceof Cancelled;
 
+/** laufende Hintergrund-Ladevorgänge (Pegel/Luftbild, OSM-Stellen, Zuflüsse) – für die Ladeanzeige */
+let pending = 0;
+function updateLoading() {
+  const on = busy || pending > 0;
+  $("loading").hidden = !on;
+  $("map-loading").hidden = !on;
+  $("loading-text").textContent = busy ? "Analyse läuft …" : "Pegel, Luftbild und OpenStreetMap werden geladen …";
+}
+const loadingNow = new Set<string>();
+if (import.meta.env.DEV) (window as unknown as { __loading: Set<string> }).__loading = loadingNow;
+function track<T>(p: Promise<T>, what = ""): Promise<T> {
+  pending++;
+  const key = `${what}#${pending}`;
+  loadingNow.add(key);
+  updateLoading();
+  return p.finally(() => { pending = Math.max(0, pending - 1); loadingNow.delete(key); updateLoading(); });
+}
 function setBusy(b: boolean) {
   busy = b;
+  updateLoading();
   $("cancel").hidden = !b;
   document.querySelectorAll<HTMLButtonElement>("#load-preset, .modes button, #finish-draw, #undo-draw").forEach((x) => (x.disabled = b));
   document.querySelectorAll<HTMLSelectElement>("#panel details select").forEach((x) => (x.disabled = b));
@@ -365,12 +383,12 @@ function setBusy(b: boolean) {
 }
 
 const MODE_HELP: Record<Mode, string> = {
-  idle: "Wähle einen Modus oder lade die Referenzstrecke. Weiße Wegpunkte ziehen = Strecke anpassen; Linie anklicken → „Wegpunkt hier einfügen“.",
+  idle: "Wähle einen Modus oder lade die Referenzstrecke. Ein-/Ausstieg-Schilder ziehen = Flussstrecke anpassen; zu Fuß: weiße Wegpunkte ziehen, Linie anklicken → „Wegpunkt hier einfügen“.",
   "route-in": "Klicke auf den Einstieg am Fluss.",
   "route-out": "Klicke auf den Ausstieg – der Flusslauf dazwischen wird automatisch nachgezogen und als weiterer Abschnitt der Tour angelegt (bisherige Flüsse bleiben erhalten).",
   "hike-a": "Verbindungsweg: Klicke auf den Startpunkt.",
   "hike-b": "Verbindungsweg: Klicke auf den Zielpunkt – die App sucht den Weg mit der kürzesten Gehzeit (Wege bevorzugt, Steilhänge, Sümpfe und Flussquerungen ohne Brücke gemieden).",
-  draw: "Wegpunkte setzen: flussabwärts Punkt für Punkt in die Karte klicken. Doppelklick oder „Fertig“ schließt ab, Esc bricht ab.",
+  draw: "Eigener Wandertrack: Punkt für Punkt in die Karte klicken. Doppelklick oder „Fertig“ schließt ab, Esc bricht ab.",
   "ww-label": "Eigene Stellen: Klick in die Karte setzt eine Stelle (Art, Grad, Notiz). Stelle anklicken = bearbeiten/löschen, ziehen = verschieben. Klick neben das Fenster schließt es. Gespeichert in diesem Browser, im GPX enthalten. Esc oder erneut „Eigene Stellen“ beendet.",
   wave: "Weit ins Luftbild zoomen und nacheinander die Kämme einer Wellenfolge anklicken (mind. 3) – quer zu den Kämmen, also in Fließrichtung. Doppelklick oder „Messung beenden“ wertet aus, Esc bricht ab.",
 };
@@ -391,6 +409,7 @@ function setMode(m: Mode) {
   $("finish-draw").textContent = m === "wave" ? "Messung beenden" : "Fertig";
   $("wave-btn").classList.toggle("on", m === "wave");
   $("hike-btn").classList.toggle("on", m.startsWith("hike"));
+  $("draw-btn").classList.toggle("on", m === "draw");
   renderEditHandles();
   $("own-btn").classList.toggle("on", m === "ww-label");
   // Doppelklick beendet im Zeichenmodus die Linie statt zu zoomen
@@ -455,7 +474,14 @@ async function partBetween(a: LngLat, b: LngLat, traced: boolean, id: number, ki
 }
 /** Verbindungsweg aus bearbeiteten Teilstücken neu beschreiben (Höhen, Länge, Auf-/Abstieg, Gehzeit) */
 async function hikeFromEdit(r: RouteEdit): Promise<HikeResult> {
-  const line = joinParts(r.parts);
+  // lange gerade Stücke (eigener Wandertrack, „gerade Linie“) alle ~30 m unterteilen, sonst Höhen nur an den Klickpunkten
+  const line: LngLat[] = [];
+  for (const p of joinParts(r.parts)) {
+    const q = line[line.length - 1];
+    const n = q ? Math.floor(haversine(q, p) / 30) : 0;
+    for (let k = 1; k <= n; k++) line.push([q[0] + ((p[0] - q[0]) * k) / (n + 1), q[1] + ((p[1] - q[1]) * k) / (n + 1)]);
+    line.push(p);
+  }
   const elev = (await new ElevationSampler(compositeTileLoader("global"), 13).elevations(line)).map((z) => (Number.isFinite(z) ? z : 0));
   const dist = [0];
   for (let i = 1; i < line.length; i++) dist.push(dist[i - 1] + haversine(line[i - 1], line[i]));
@@ -558,8 +584,9 @@ function renderEditHandles() {
   editMarkers.forEach((m) => m.remove());
   editMarkers = [];
   const r = routeEdit;
-  if (!r || (mode !== "idle" && mode !== "ww-label")) return;
-  const weg = r.kind === "weg";
+  // Wegpunkte nur beim Zu-Fuß-Teil (Verbindungsweg, eigener Wandertrack); Fluss: nur Ein-/Ausstieg-Schilder
+  if (!r || r.kind !== "weg" || (mode !== "idle" && mode !== "ww-label")) return;
+  const weg = true;
   r.anchors.forEach((a, i) => {
     const end = i === 0 || i === r.anchors.length - 1;
     if (end && !weg) return;
@@ -607,6 +634,8 @@ function resetAll(all = false) {
   src("section").setData(empty);
   src("narrows").setData(empty);
   src("gauge").setData(empty);
+  gaugeMarker?.remove();
+  gaugeMarker = null;
   clearImgMarkers();
   src("draft").setData(empty);
   src("cursor").setData(empty);
@@ -635,10 +664,12 @@ interface TourItem {
   hike?: HikeResult[];
   sel?: number;
   how?: string;
+  /** eigener Wandertrack (von Hand gesetzt) statt gesuchtem Verbindungsweg */
+  own?: boolean;
 }
 let trip: TourItem[] = [];
 let active = -1;
-const TOUR_COLORS = ["#e07a1f", "#9d4edd", "#2a9d8f", "#d62828"];
+const TOUR_COLORS = ["#2e7d32", "#8e44ad", "#0097a7", "#6d4c41"]; // zu Fuß: grün (Nutzer 30.11.2026), Alternativen violett/türkis/braun
 const fmtH = (h: number) => `${Math.floor(h)}:${String(Math.round((h % 1) * 60)).padStart(2, "0")} h`;
 const fmtElev = (m: number) => `${Math.round(m)} m`.replace(/\B(?=(\d{3})+(?!\d))/g, ".");
 function itemTitle(t: TourItem, i: number): { title: string; meta: string } {
@@ -648,7 +679,7 @@ function itemTitle(t: TourItem, i: number): { title: string; meta: string } {
   }
   if (t.kind === "fluss") return { title: `${i + 1} · ${t.last?.name ?? "Fluss"}`, meta: "noch nicht geladen – anklicken zum Analysieren" };
   const r = t.hike?.[t.sel ?? 0];
-  return { title: `${i + 1} · Verbindungsweg (zu Fuß)`, meta: r ? `${fmtKm(r.lengthM)} · ↑ ${Math.round(r.ascent)} m ↓ ${Math.round(r.descent)} m · ~${fmtH(r.hours)} · höchster Punkt ${fmtElev(r.maxElev)}` : "" };
+  return { title: `${i + 1} · ${t.own ? "Eigener Wandertrack" : "Verbindungsweg"} (zu Fuß)`, meta: r ? `${fmtKm(r.lengthM)} · ↑ ${Math.round(r.ascent)} m ↓ ${Math.round(r.descent)} m · ~${fmtH(r.hours)} · höchster Punkt ${fmtElev(r.maxElev)}` : "" };
 }
 /** Karte: inaktive Abschnitte blass in Gefällefarben, Verbindungswege gestrichelt orange */
 function renderTourLayer() {
@@ -675,11 +706,13 @@ function renderTourLayer() {
   });
 }
 let hikeMarkers: maplibregl.Marker[] = [];
+let gaugeMarker: maplibregl.Marker | null = null;
 function renderTour() {
   renderTourLayer();
   const panel = $("tour-panel");
   panel.hidden = trip.length === 0;
-  $("tour-gpx-bottom").hidden = trip.length === 0;
+  $("export-panel").hidden = trip.length === 0 && !current;
+  for (const id of ["exp-csv", "exp-geojson"]) $<HTMLButtonElement>(id).disabled = !current;
   saveTrip();
   const list = $("tour-list");
   list.innerHTML = "";
@@ -839,14 +872,14 @@ function saveTrip() {
       return [{ kind: "fluss", name: t.cur?.name ?? sec.name, source: sec.source, literature: sec.literature, line: sec.line.map(r6),
         edit: t.edit ? { anchors: t.edit.anchors.map(r6), parts: t.edit.parts.map((q) => q.map(r6)), traced: t.edit.traced } : null }];
     }
-    return [{ kind: "weg", sel: t.sel ?? 0, hike: (t.hike ?? []).map((h) => ({ ...h, line: h.line.map(r6), dist: [], elev: h.elev.map((z) => Math.round(z)) })),
+    return [{ kind: "weg", own: t.own, sel: t.sel ?? 0, hike: (t.hike ?? []).map((h) => ({ ...h, line: h.line.map(r6), dist: [], elev: h.elev.map((z) => Math.round(z)) })),
       edit: t.edit ? { kind: "weg", anchors: t.edit.anchors.map(r6), parts: t.edit.parts.map((q) => q.map(r6)), traced: t.edit.traced, offTrail: t.edit.offTrail } : null }];
   });
   try { localStorage.setItem(TRIP_KEY, JSON.stringify({ v: 1, active, items })); } catch { /* voll oder privater Modus */ }
 }
 /** gespeicherte Tour neu aufbauen: Flüsse neu analysieren (Höhen/Pegel aktuell), Verbindungswege direkt */
 async function restoreTrip() {
-  let saved: { active: number; items: ({ kind: "fluss"; name: string; source: string; literature?: string; line: LngLat[]; edit: RouteEdit | null } | { kind: "weg"; sel: number; hike: HikeResult[]; edit?: RouteEdit | null })[] } | null = null;
+  let saved: { active: number; items: ({ kind: "fluss"; name: string; source: string; literature?: string; line: LngLat[]; edit: RouteEdit | null } | { kind: "weg"; own?: boolean; sel: number; hike: HikeResult[]; edit?: RouteEdit | null })[] } | null = null;
   try { saved = JSON.parse(localStorage.getItem(TRIP_KEY) ?? "null"); } catch { saved = null; }
   if (!saved?.items?.length) return;
   restoring = true;
@@ -859,7 +892,7 @@ async function restoreTrip() {
           for (let i = 1; i < h.line.length; i++) dist.push(dist[i - 1] + haversine(h.line[i - 1], h.line[i]));
           return { ...h, dist };
         };
-        trip.push({ kind: "weg", sel: it.sel, hike: it.hike.map(withDist), edit: it.edit ?? undefined });
+        trip.push({ kind: "weg", own: it.own, sel: it.sel, hike: it.hike.map(withDist), edit: it.edit ?? undefined });
         continue;
       }
       resetAll();
@@ -878,7 +911,7 @@ async function restoreTrip() {
 }
 
 /** Abschnitt der Tour anzeigen (ohne neu zu rechnen) */
-function activate(i: number) {
+function activate(i: number, fit = true) {
   const t = trip[i];
   if (!t || busy) return;
   if (t.kind === "fluss" && !t.cur && t.last) {
@@ -905,9 +938,9 @@ function activate(i: number) {
     void updateImageDate();
     fitLine(line);
     renderTour();
-    if (!current.flow) void loadFlowInfo(current.analysis, runId);
-    if (!current.osm) void loadOsm(current.analysis, runId);
-    void loadTribs(current.analysis, runId);
+    if (!current.flow) void track(loadFlowInfo(current.analysis, runId), "loadFlowInfo");
+    if (!current.osm) void track(loadOsm(current.analysis, runId), "loadOsm");
+    void track(loadTribs(current.analysis, runId), "loadTribs");
     return;
   }
   current = null;
@@ -924,7 +957,7 @@ function activate(i: number) {
   // Höhenprofil des Verbindungswegs unten (wie bei Flussabschnitten)
   $("profile-wrap").hidden = !r;
   map.resize();
-  if (r) { fitLine(r.line); requestAnimationFrame(drawChart); }
+  if (r) { if (fit) fitLine(r.line); requestAnimationFrame(drawChart); }
   renderEditHandles();
   renderTour();
 }
@@ -1160,9 +1193,9 @@ async function runAnalysis(line: LngLat[], name: string, source: string, note = 
     selectedD = null;
     showResults();
     // Luftbild-Datum und Abfluss parallel laden (blockiert die übrige Analyse nicht)
-    void loadFlowInfo(a, id);
-    void loadOsm(a, id);
-    void loadTribs(a, id);
+    void track(loadFlowInfo(a, id), "loadFlowInfo");
+    void track(loadOsm(a, id), "loadOsm");
+    void track(loadTribs(a, id), "loadTribs");
     if ($<HTMLInputElement>("opt-narrows").checked) {
       // Querprofile: mit Kartverket fein (3 m), sonst 10 m
       const fine = kv > 0 && gl === 0;
@@ -1922,29 +1955,17 @@ function afterLabelChange() {
 
 $("own-export").addEventListener("click", () => $("ww-export").click());
 $("own-import").addEventListener("click", () => $("ww-import").click());
+$("draw-btn").addEventListener("click", () => {
+  if (busy) return;
+  if (mode === "draw") return setMode("idle");
+  drawPts = [];
+  src("draft").setData(empty);
+  setMode("draw");
+});
 $("hike-btn").addEventListener("click", () => {
   if (busy) return;
   hikeA = null;
   setMode(mode.startsWith("hike") ? "idle" : "hike-a");
-});
-$("tour-gpx").addEventListener("click", () => {
-  const items = trip.flatMap((t, i) => {
-    if (t.kind === "fluss" && t.cur) return [{ name: `${i + 1} ${t.cur.name}`, type: "Packrafting", pts: t.cur.analysis.profile.map((q) => ({ p: q.p, z: q.z })) }];
-    const r = t.hike?.[t.sel ?? 0];
-    return r ? [{ name: `${i + 1} Verbindungsweg`, type: "Wandern", pts: r.line.map((p, k) => ({ p, z: r.elev[k] })), desc: `${fmtKm(r.lengthM)}, Aufstieg ${Math.round(r.ascent)} m, Abstieg ${Math.round(r.descent)} m, ca. ${fmtH(r.hours)} (DIN 33466)` }] : [];
-  });
-  // Wegpunkte: alle eigenen Stellen (Planung) und die OSM-Stellen der Flussabschnitte
-  const allPts = trip.flatMap((t) => t.cur?.analysis.profile ?? []);
-  const zNear = (p: LngLat) => {
-    let best: { z: number; d: number } | null = null;
-    for (const q of allPts) { const d = haversine(q.p, p); if (d < 500 && (!best || d < best.d)) best = { z: q.z, d }; }
-    return best?.z;
-  };
-  const wpts = [
-    ...wwLabels.filter((l) => l.show).map((l) => ({ p: l.p, z: zNear(l.p), name: labelText(l), desc: `Eigene Stelle: ${labelText(l)}${l.note ? ` – ${l.note}` : ""}`, sym: OWN_SYM[l.kind ?? ""] ?? "Caution", type: "Eigene Stelle" })),
-    ...trip.flatMap((t) => (t.cur?.osm?.places ?? []).map((o) => ({ p: o.p, z: zNear(o.p), name: `${OSM_KIND[o.kind].text}${o.grade ? ` WW ${o.grade}` : ""} (OSM)`, desc: `${osmPlaceText(o)} – aus OpenStreetMap, nicht geprüft${o.note ? ` (${o.note})` : ""}. Vor Ort prüfen.`, sym: OSM_KIND[o.kind].sym, type: "OSM, nicht geprüft" }))),
-  ];
-  if (items.length) download(`tour-${new Date().toISOString().slice(0, 10)}.gpx`, toTourGpx(items, wpts), "application/gpx+xml");
 });
 map.on("click", "tribs-hit", (e) => {
   if (mode !== "idle" || busy) return;
@@ -2377,7 +2398,7 @@ function renderFlowInfo() {
       (gm.unverified ? ` <span class="stale">Flusszuordnung ungeprüft (Vergleichsdaten nicht abrufbar) – Gewässername prüfen.</span>` : "") +
       (!gm.latest ? " Dieser Pegel veröffentlicht keinen Abfluss (nur die Wasserstandsklasse) – für die Wucht-Bewertung bitte einen eigenen Wert eintragen." : "") +
       `${gm.others.length ? ` Weitere Pegel an der Strecke: ${gm.others.map((o, i) => `<a href="${o.url}" target="_blank" rel="noopener">${esc(o.name)}</a>${o.river && o.river !== gm.gauge.river ? ` (${esc(o.river)})` : ""} ${valueText(o, gm.othersLatest[i])}`).join(", ")}.` : ""}</p>`
-    : `<p class="hint">Kein offizieller Pegel mit Abfluss an dieser Strecke gefunden${!nveKey() && current.analysis.profile[0].p[1] > 57.8 && current.analysis.profile[0].p[0] < 31.5 && current.analysis.profile[0].p[0] > 4 ? " – für Norwegen bitte den kostenlosen NVE-Schlüssel unter „Analyse-Parameter“ eintragen" : ""}. Der Wasserstand lässt sich dann nur grob aus Jahreszeit und Regime einschätzen (Spalte „Hinweise“).</p>`;
+    : `<p class="hint">Kein offizieller Pegel mit Abfluss an dieser Strecke gefunden. Der Wasserstand lässt sich dann nur grob aus Jahreszeit und Regime einschätzen (Spalte „Hinweise“).</p>`;
   const links = (gm ? [] : officialGauges(current.analysis.profile[0].p))
     .map((g) => `<a href="${g.url}" target="_blank" rel="noopener">${g.label}</a>`)
     .join(" · ");
@@ -2392,7 +2413,7 @@ function renderFlowInfo() {
       ? `Pegel: <a href="${gm.gauge.url}" target="_blank" rel="noopener">${esc(gm.gauge.name)}</a>${gm.others.length ? ` + ${gm.others.length} weitere` : ""}` +
         (gm.unverified ? ` · <span class="stale">Flusszuordnung ungeprüft</span>` : "") +
         (!gm.latest ? " · veröffentlicht keinen Abfluss" : "")
-      : `Kein Pegel mit gemessenem Wert an diesem Fluss – Hinweise aus Jahreszeit, Aufnahmedatum und Regime${!nveKey() && current.analysis.profile[0].p[1] > 57.8 && current.analysis.profile[0].p[0] < 31.5 && current.analysis.profile[0].p[0] > 4 ? " (Norwegen: NVE-Schlüssel unter „Analyse-Parameter“ eintragen)" : ""}`}.</p>` +
+      : `Kein Pegel mit gemessenem Wert an diesem Fluss – Hinweise aus Jahreszeit, Aufnahmedatum und Regime`}.</p>` +
     `<details class="more"${f.catchOpen ? " open" : ""}><summary>Pegel &amp; Quellen</summary>` +
     cal +
     `<p class="hint">Luftbild: Datum und Hinweise beziehen sich auf das <b>Detailbild bei stärkster Vergrößerung</b>; beim Herauszoomen zeigt Esri teils andere Aufnahmen (z. B. mit Schnee) – die Kopfzeile warnt dann. ` +
@@ -2403,10 +2424,24 @@ function renderFlowInfo() {
   // Abschnittskarten anklicken → Abschnitt auf der Karte zeigen
   el.querySelectorAll<HTMLElement>(".day[data-sec]").forEach((d) => d.addEventListener("click", () => focusImageStretch(Number(d.dataset.sec))));
   drawImageStretches();
-  src("gauge").setData({
-    type: "FeatureCollection",
-    features: gm ? [{ type: "Feature" as const, properties: { kind: "gauge", name: gm.gauge.name }, geometry: { type: "Point" as const, coordinates: [gm.gauge.lon, gm.gauge.lat] } }] : [],
-  });
+  // Pegel als eigenes Symbol (Messlatte + „Pegel“), nicht mehr als großer roter Punkt (wirkte wie eine Warnung)
+  gaugeMarker?.remove();
+  gaugeMarker = null;
+  if (gm) {
+    const el = document.createElement("button");
+    el.className = "gauge-marker";
+    el.innerHTML = `${icon("pegel", 13, "#fff")}<span>Pegel</span>`;
+    el.title = `Offizieller Pegel ${gm.gauge.name}${gm.latest ? ` – ${fmtQ(gm.latest.q)} m³/s` : ""}`;
+    el.addEventListener("click", (ev) => {
+      ev.stopPropagation();
+      new maplibregl.Popup({ closeButton: true }).setLngLat([gm.gauge.lon, gm.gauge.lat])
+        .setHTML(`<strong>Pegel ${esc(gm.gauge.name)}</strong>${gm.gauge.river ? `<br>${esc(gm.gauge.river)}` : ""}<br>${valueText(gm.gauge, gm.latest, true)}<br><a href="${gm.gauge.url}" target="_blank" rel="noopener">beim Anbieter ansehen ↗</a>`)
+        .addTo(map);
+    });
+    // unterhalb des Punkts, damit Ein-/Ausstieg-Schilder (oberhalb) das Symbol nicht verdecken
+    gaugeMarker = new maplibregl.Marker({ element: el, anchor: "top", offset: [0, 6] }).setLngLat([gm.gauge.lon, gm.gauge.lat]).addTo(map);
+  }
+  src("gauge").setData(empty);
 }
 
 /** Farben der Bildabschnitte B1, B2 … (Karte und Panel) */
@@ -2504,7 +2539,7 @@ new ResizeObserver(() => drawChart()).observe($("profile-wrap"));
 // Parameter geändert → neu rechnen
 // automatische Schwallstellen-Erkennung ist experimentell: standardmäßig aus, Wahl bleibt in diesem Browser
 const WWAUTO_KEY = "packraft.wwAuto";
-try { $<HTMLInputElement>("opt-ww").checked = localStorage.getItem(WWAUTO_KEY) === "1"; } catch { /* privater Modus */ }
+$<HTMLInputElement>("opt-ww").checked = false; // eingefroren und ausgeblendet (Nutzer 30.11.2026)
 $("opt-ww").addEventListener("change", (e) => {
   try { localStorage.setItem(WWAUTO_KEY, (e.target as HTMLInputElement).checked ? "1" : "0"); } catch { /* privater Modus */ }
 });
@@ -2520,12 +2555,14 @@ map.on("click", "section", (e) => {
   const f = e.features?.[0];
   if (!f) return;
   const p = f.properties as Record<string, number | string | boolean>;
-  insertPopup(
-    e.lngLat,
-    `<strong>${Number(p.gradient).toFixed(1)} m/km</strong><br>${p.label}<br>` +
-      `km ${(Number(p.d0) / 1000).toFixed(1)}–${(Number(p.d1) / 1000).toFixed(1)} · ${Number(p.z0).toFixed(0)} → ${Number(p.z1).toFixed(0)} m` +
-      (p.confined === true || p.confined === "true" ? "<br>Talenge" : ""),
-  );
+  new maplibregl.Popup({ closeButton: true })
+    .setLngLat(e.lngLat)
+    .setHTML(
+      `<strong>${Number(p.gradient).toFixed(1)} m/km</strong><br>${p.label}<br>` +
+        `km ${(Number(p.d0) / 1000).toFixed(1)}–${(Number(p.d1) / 1000).toFixed(1)} · ${Number(p.z0).toFixed(0)} → ${Number(p.z1).toFixed(0)} m` +
+        (p.confined === true || p.confined === "true" ? "<br>Talenge" : ""),
+    )
+    .addTo(map);
 });
 map.on("mouseenter", "section", () => mode === "idle" && (map.getCanvas().style.cursor = "pointer"));
 map.on("mouseleave", "section", () => mode === "idle" && (map.getCanvas().style.cursor = ""));
@@ -2637,8 +2674,20 @@ async function finishDraw() {
   setMode("idle");
   drawPts = [];
   src("draft").setData(empty);
-  setRouteEdit(line, line.slice(1).map((p, i) => [line[i], p]), line.slice(1).map(() => false));
-  await runAnalysis(line, "Gezeichnete Strecke", "Eigene Linie + Höhenmodell");
+  // eigener Wandertrack (zu Fuß): gerade Teilstücke, Höhen aus dem Höhenmodell, danach Wegpunkte wie beim Verbindungsweg
+  const edit: RouteEdit = { kind: "weg", anchors: line, parts: line.slice(1).map((p, i) => [line[i], p]), traced: line.slice(1).map(() => false), offTrail: line.slice(1).map(() => 1) };
+  setBusy(true);
+  try {
+    const res = await hikeFromEdit(edit);
+    setBusy(false);
+    resetAll();
+    trip.push({ kind: "weg", hike: [res], sel: 0, edit, own: true });
+    activate(trip.length - 1, false); // gezeichnet wird im sichtbaren Ausschnitt – nicht springen
+    setStatus("Eigener Wandertrack angelegt – Wegpunkte ziehen, Linie anklicken = Wegpunkt einfügen.");
+  } catch (e) {
+    setBusy(false);
+    setStatus(`Wandertrack: ${(e as Error).message}`, true);
+  }
 }
 $("finish-draw").addEventListener("click", () => void finishDraw());
 $("undo-draw").addEventListener("click", () => {
@@ -2725,7 +2774,7 @@ map.on("click", async (e) => {
     case "hike-a":
       hikeA = p;
       clearMarkers();
-      endpointMarker(p, "A", "#e07a1f");
+      endpointMarker(p, "A", "#2e7d32");
       setMode("hike-b");
       break;
     case "hike-b": {
@@ -2733,7 +2782,7 @@ map.on("click", async (e) => {
       const from = hikeA;
       hikeA = null;
       setMode("idle");
-      endpointMarker(p, "B", "#e07a1f");
+      endpointMarker(p, "B", "#2e7d32");
       await runHike(from, p);
       break;
     }
@@ -2773,7 +2822,6 @@ function setSidebarCollapsed(c: boolean) {
 }
 $("sidebar-toggle").addEventListener("click", () => setSidebarCollapsed(!$("app").classList.contains("sidebar-collapsed")));
 try { if (localStorage.getItem(SIDEBAR_KEY) === "1") setSidebarCollapsed(true); } catch { /* privater Modus */ }
-$("tour-gpx-bottom").addEventListener("click", () => $("tour-gpx").click());
 
 // Höhenprofil einklappen (mehr Platz für die Karte), Wahl bleibt im Browser
 const PROFILE_KEY = "packraft.profileCollapsed";
@@ -2862,17 +2910,38 @@ for (const id of ["gpx-steep", "gpx-split", "gpx-km"]) {
   } catch { /* ohne Speicher: Standard */ }
   box.addEventListener("change", () => { try { localStorage.setItem(`packraft.${id}`, box.checked ? "1" : "0"); } catch { /* egal */ } });
 }
-const gpxText = () => (current ? toGpx(current.analysis, current.name, current.narrows, current.ww?.spots.filter((s) => !s.own), hazards(), gpxOpts(), exportPlaces()) : "");
-$("exp-gpx").addEventListener("click", () => current && download(`${fileBase()}.gpx`, gpxText(), "application/gpx+xml"));
+/** Ein GPX für die ganze Tour: Flussabschnitte mit allen Details (Steilstrecken, Gefahren, Schluchten, Stellen an der
+ *  Strecke), Wanderwege/-tracks, übrige eigene Stellen. Ohne Tour: nur der angezeigte Abschnitt. */
+function gpxText(): string {
+  if (!trip.length) return current ? toGpx(current.analysis, current.name, current.narrows, current.ww?.spots.filter((s) => !s.own), hazards(), gpxOpts(), exportPlaces()) : "";
+  const save = current;
+  const used = new Set<WhitewaterLabel>();
+  const rivers: { parts: ReturnType<typeof gpxParts> }[] = [];
+  trip.forEach((t, i) => {
+    if (t.kind !== "fluss" || !t.cur) return;
+    current = t.cur; // hazards()/exportPlaces()/ownOnRoute() beziehen sich auf `current`
+    ownOnRoute().forEach((x) => used.add(x.l));
+    rivers.push({ parts: gpxParts(t.cur.analysis, `${i + 1} ${t.cur.name}`, t.cur.narrows, t.cur.ww?.spots.filter((s) => !s.own), hazards(), gpxOpts(), exportPlaces()) });
+  });
+  current = save;
+  const hikes = trip.flatMap((t, i) => {
+    const r = t.kind === "weg" ? t.hike?.[t.sel ?? 0] : undefined;
+    return r ? [{ name: `${i + 1} ${t.own ? "Wandertrack" : "Verbindungsweg"}`, pts: r.line.map((p, k) => ({ p, z: r.elev[k] })), desc: `${fmtKm(r.lengthM)}, Aufstieg ${Math.round(r.ascent)} m, Abstieg ${Math.round(r.descent)} m, ca. ${fmtH(r.hours)} (DIN 33466)` }] : [];
+  });
+  const rest = wwLabels.filter((l) => l.show && !used.has(l)).map((l) => ({ p: l.p, name: labelText(l), desc: `Eigene Stelle: ${labelText(l)}${l.note ? ` – ${l.note}` : ""}`, sym: OWN_SYM[l.kind ?? ""] ?? "Caution", type: "Eigene Stelle" }));
+  return toFullTourGpx(rivers, hikes, rest, trip.length > 1 ? "Tour" : current?.name ?? "Tour");
+}
+const gpxFile = () => (trip.length > 1 || !current ? `tour-${new Date().toISOString().slice(0, 10)}` : fileBase());
+$("exp-gpx").addEventListener("click", () => { const g = gpxText(); if (g) download(`${gpxFile()}.gpx`, g, "application/gpx+xml"); });
 // Teilen-Menü (Handy, teils Desktop): an GPS-Apps (Gaia GPS, Garmin Explore …), Messenger oder Mail;
 // ohne Teilen-Funktion wird die Datei heruntergeladen.
 $("exp-share").hidden = false;
 $("exp-share").addEventListener("click", async () => {
   if (!current) return;
   try {
-    const ok = await shareFile(`${fileBase()}.gpx`, gpxText(), "application/gpx+xml", current.name);
+    const ok = await shareFile(`${gpxFile()}.gpx`, gpxText(), "application/gpx+xml", current?.name ?? "Tour");
     if (!ok) {
-      download(`${fileBase()}.gpx`, gpxText(), "application/gpx+xml");
+      download(`${gpxFile()}.gpx`, gpxText(), "application/gpx+xml");
       setStatus("Teilen wird in diesem Browser nicht unterstützt – GPX wurde heruntergeladen (in der GPS-App über „Importieren“ öffnen).");
     }
   } catch (e) {

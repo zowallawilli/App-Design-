@@ -84,6 +84,23 @@ const wwShort = (hint: string) => /WW [IV+–]+/.exec(hint)?.[0] ?? hint.split("
  *  Gefahren-, Schwallstellen und Schluchten als Wegpunkte (mit Höhe, km und Beschreibung). Steile Abschnitte
  *  zusätzlich als eigene, benannte Tracks + Wegpunkt am Beginn – Farben lesen nicht alle Apps (Gaia nicht). */
 export function toGpx(a: Analysis, name: string, narrows?: NarrowsResult, whitewater: WhitewaterSpot[] = [], hazards: HazardOut[] = [], opt: GpxOptions = {}, places: PlaceOut[] = []): string {
+  const p = gpxParts(a, name, narrows, whitewater, hazards, opt, places);
+  return gpxDoc(name, p.desc, p.wpts, p.trks);
+}
+
+const gpxDoc = (name: string, desc: string, wpts: string[], trks: string[]) => `<?xml version="1.0" encoding="UTF-8"?>
+<gpx version="1.1" creator="Packraft-Planer" xmlns="http://www.topografix.com/GPX/1/1"
+  xmlns:gpxx="http://www.garmin.com/xmlschemas/GpxExtensions/v3"
+  xmlns:gpx_style="http://www.topografix.com/GPX/gpx_style/0/2"
+  xmlns:osmand="https://osmand.net">
+  <metadata><name>${esc(name)}</name><desc>${esc(desc)}</desc></metadata>
+${wpts.join("\n")}
+${trks.join("\n")}
+</gpx>
+`;
+
+/** Bausteine eines Flussabschnitts (Wegpunkte, Tracks, Beschreibung) – für Einzel- und Tour-GPX */
+export function gpxParts(a: Analysis, name: string, narrows?: NarrowsResult, whitewater: WhitewaterSpot[] = [], hazards: HazardOut[] = [], opt: GpxOptions = {}, places: PlaceOut[] = []): { wpts: string[]; trks: string[]; desc: string } {
   const o = { steep: true, steepFrom: 15, split: false, kmMarks: false, ...opt };
   const zAt = (d: number) => a.profile.reduce((b, q) => (Math.abs(q.d - d) < Math.abs(b.d - d) ? q : b)).z;
   const pAt = (d: number) => a.profile.reduce((b, q) => (Math.abs(q.d - d) < Math.abs(b.d - d) ? q : b)).p;
@@ -125,16 +142,22 @@ export function toGpx(a: Analysis, name: string, narrows?: NarrowsResult, whitew
         trk(`${name} · km ${kmDe(s.d0)}–${kmDe(s.d1)} · ${Math.round(s.gradient)} m/km`, `${s.label}: ${s.hint}. Indikator aus dem Höhenprofil.`, "Packrafting", s.color, ptsIn(s.d0, s.d1)))
     : [trk(name, desc, "Packrafting", "#1f78b4", a.profile)];
   const steepTrks = o.steep && !o.split ? steep.map((s) => trk(steepName(s), steepDesc(s), "Steilstrecke", s.color, ptsIn(s.d0, s.d1))) : [];
-  return `<?xml version="1.0" encoding="UTF-8"?>
-<gpx version="1.1" creator="Packraft-Planer" xmlns="http://www.topografix.com/GPX/1/1"
-  xmlns:gpxx="http://www.garmin.com/xmlschemas/GpxExtensions/v3"
-  xmlns:gpx_style="http://www.topografix.com/GPX/gpx_style/0/2"
-  xmlns:osmand="https://osmand.net">
-  <metadata><name>${esc(name)}</name><desc>${esc(desc)}</desc></metadata>
-${[...ends, ...steepWpts, ...nrWpts, ...bkWpts, ...wwWpts, ...plWpts, ...kmWpts].join("\n")}
-${[...main, ...steepTrks].join("\n")}
-</gpx>
-`;
+  return { wpts: [...ends, ...steepWpts, ...nrWpts, ...bkWpts, ...wwWpts, ...plWpts, ...kmWpts], trks: [...main, ...steepTrks], desc };
+}
+
+/** Ganze Tour als ein GPX: Flussabschnitte mit allen Details (wie Einzel-Export), Wanderwege als Tracks, übrige Stellen */
+export function toFullTourGpx(
+  rivers: { parts: { wpts: string[]; trks: string[] } }[],
+  hikes: { name: string; pts: { p: LngLat; z: number }[]; desc?: string }[],
+  places: { p: LngLat; z?: number; name: string; desc: string; sym: string; type: string }[] = [],
+  title = "Tour",
+): string {
+  const hikeDoc = toTourGpx(hikes.map((h) => ({ ...h, type: "Wandern" })), places);
+  // Wegpunkte/Tracks der Wanderwege und übrigen Stellen aus dem Tour-Gerüst übernehmen
+  const body = hikeDoc.slice(hikeDoc.indexOf("</metadata>") + "</metadata>".length, hikeDoc.lastIndexOf("</gpx>")).trim();
+  const wpts = rivers.flatMap((r) => r.parts.wpts), trks = rivers.flatMap((r) => r.parts.trks);
+  const names = [...rivers.map((_, i) => `Fluss ${i + 1}`), ...hikes.map((h) => h.name)].join(" · ");
+  return gpxDoc(title, `${names}. Erstellt mit Packraft-Planer – Indikator, vor Ort prüfen.`, [...wpts, ...(body ? [`  ${body}`] : [])], trks);
 }
 
 /** Gesamte Tour als GPX: je Flussabschnitt und Verbindungsweg ein Track, höchster Punkt der Wege als Wegpunkt */
@@ -152,7 +175,7 @@ export function toTourGpx(
     return (m / 1000).toFixed(1).replace(".", ",");
   };
   const trk = (it: (typeof items)[number]) =>
-    `  <trk>\n    <name>${esc(it.name)}</name>\n    <desc>${esc(`${it.type === "Wandern" ? "Verbindungsweg zu Fuß" : "Flussabschnitt"}, ${it.desc ?? `${lenKm(it.pts)} km`}. Erstellt mit Packraft-Planer – Indikator, vor Ort prüfen.`)}</desc>\n    <type>${esc(it.type)}</type>\n${colorExt(it.type === "Wandern" ? "#e07a1f" : "#1f78b4")}    <trkseg>\n` +
+    `  <trk>\n    <name>${esc(it.name)}</name>\n    <desc>${esc(`${it.type === "Wandern" ? "Verbindungsweg zu Fuß" : "Flussabschnitt"}, ${it.desc ?? `${lenKm(it.pts)} km`}. Erstellt mit Packraft-Planer – Indikator, vor Ort prüfen.`)}</desc>\n    <type>${esc(it.type)}</type>\n${colorExt(it.type === "Wandern" ? "#2e7d32" : "#1f78b4")}    <trkseg>\n` +
     it.pts.map((q) => `      <trkpt lat="${q.p[1].toFixed(6)}" lon="${q.p[0].toFixed(6)}"><ele>${q.z.toFixed(1)}</ele></trkpt>`).join("\n") + `\n    </trkseg>\n  </trk>`;
   const wpt = (p: LngLat, z: number | undefined, name: string, desc: string, sym: string, type: string) =>
     `  <wpt lat="${p[1].toFixed(6)}" lon="${p[0].toFixed(6)}">\n${z !== undefined ? `    <ele>${z.toFixed(1)}</ele>\n` : ""}    <name>${esc(name)}</name>\n    <desc>${esc(desc)}</desc>\n    <sym>${sym}</sym>\n    <type>${esc(type)}</type>\n  </wpt>`;

@@ -138,6 +138,11 @@ nicht zu leicht eingestuft werden – deshalb „kombiniert“ (schwierigere aus
   Sumpf (Art 5) meiden, Wasser ×2000, „Nur die gewählte Route behalten“; Zuflüsse benannt ≥ 10 km (`baseName`);
   Walze im Auswahlfenster ausgeblendet; Hinweise gekürzt (Gaia/OSM/Tour-Text weg); Tour-GPX auch unten.
   Regime: `glacierAreaNearLines` (5 km, anteilig) + `isGlacial` ≥ 2 % und ≥ 5 km².
+- Nutzer 30.11.2026 (2): „Wegpunkte setzen“ gehört zu **Zu Fuß** (`#draw-btn`, eigener Wandertrack `own: true`, Teilstücke gerade);
+  am Fluss **nur Ein-/Ausstieg ziehbar** (keine Zwischen-Wegpunkte). Zu Fuß **grün** (#2e7d32) statt orange. Aus der Oberfläche
+  entfernt (Code bleibt, Eingaben versteckt): NVE-Schlüssel, Schwallstellen-Erkennung + GitHub-Schlüssel, Engstellen (`opt-width`).
+  Ladeanzeige (`#map-loading`, `#loading`, Zähler `track()`). **Ein GPX-Knopf** unten (`#export-panel`, `gpxText()` = ganze Tour).
+  Pegel = blaues Symbol „Pegel“ (`.gauge-marker`), kein roter Punkt mehr.
 - Nutzer 30.11.2026 (2): **Zeltplatz-Filter** (`#camp-btn`, `src/camp.ts`) = nur Fläche zum Drüberlegen, ein-/ausschaltbar,
   keine Einzelvorschläge – finale Plätze setzt der Nutzer (Fläche anklicken → eigene Stelle „Lagerplatz“). Hochwasser nie
   ausschließen, nur gelb markieren (< 2 m über Wasser). Wald bestmöglich ausschließen (OSM + Sentinel-2), Straßen/Gebäude
