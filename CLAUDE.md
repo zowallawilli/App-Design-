@@ -142,6 +142,7 @@ nicht zu leicht eingestuft werden – deshalb „kombiniert“ (schwierigere aus
   keine Einzelvorschläge – finale Plätze setzt der Nutzer (Fläche anklicken → eigene Stelle „Lagerplatz“). Hochwasser nie
   ausschließen, nur gelb markieren (< 2 m über Wasser). Wald bestmöglich ausschließen (OSM + Sentinel-2), Straßen/Gebäude
   ausschließen, Hang bis 8 %, Platz für ≥ 5 Zelte. Gilt auch für Verbindungswege (Wasser = jedes Gewässer ≤ 100 m).
+  Felder/Wiesen (Landwirtschaft) bleiben angezeigt (Nutzer 30.11.2026).
 
 ## Eigene Stellen / OSM (Nutzerentscheidung 26.11.2026)
 - Automatische Schwallstellen-Erkennung **eingefroren**: Standard aus (`opt-ww`, localStorage `packraft.wwAuto`), nur unter
