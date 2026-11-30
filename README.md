@@ -212,6 +212,30 @@ Wasser; allgemein v = √(g·λ/2π · tanh(2πh/λ)). Weil die Tiefe h im Luftb
 flachem Wasser eher langsamer“. Die Kämme quer zu ihrer Ausrichtung (in Fließrichtung) anklicken. Dazu zeigt die
 App den Abfluss am Aufnahmetag des Bildes – so wird die Wellengröße mit dem heutigen Wasserstand vergleichbar.
 
+## Bedienung (Stand 30.11.2026)
+
+- Seitenleiste in zwei Blöcke getrennt: **Paddeln** (blau: Referenzstrecke, Ein-/Ausstieg, Wegpunkte setzen) und
+  **Zu Fuß** (orange: Verbindungsweg). Seitenleiste (‹ am linken Kartenrand) und Höhenprofil (Knopf mittig) einklappbar.
+- **Wegpunkte ohne eigenen Modus:** am angezeigten Fluss bzw. Verbindungsweg weiße Punkte ziehen = Strecke anpassen;
+  Linie anklicken → „Wegpunkt hier einfügen“; Punkt anklicken → „Wegpunkt löschen“. Häkchen „Beim Verschieben … Weg neu
+  suchen“: Fluss nachziehen bzw. Gehweg neu suchen, aus = gerade Linie. „Zeichnen“ heißt jetzt „Wegpunkte setzen“.
+- **Verbindungsweg** nur noch Punkt → Punkt; Sümpfe (OSM-Landbedeckung „wetland“) gemieden, Flüsse/Seen praktisch nur über
+  Brücken/Wege (Hinweis, falls ohne Alternative gequert werden muss); „Nur die gewählte Route behalten“ löscht Alternativen.
+- **Zuflüsse:** nur benannte Gewässer mit insgesamt ≥ 10 km (Namensvarianten zusammengefasst) – z. B. Koritnica (Soča),
+  Hahnenbach (Nahe bei Kirn).
+- **Abflussregime:** Gletscher zählen nur, soweit sie bis 5 km an den flussaufwärts verfolgten Flussläufen liegen
+  (anteilig), und nur mit ≥ 5 km² und ≥ 2 % der Fläche. Abgleich: Ötztaler Ache glazial (Pegel Tumpen 9,3 %),
+  Tollåga (3,3 km² Eis, 1,3 %), Sjoa, Koritnica, Lainioälven nival, Nahe Regen.
+
+## Idee: Lagerplätze vorschlagen (Konzept, noch nicht umgesetzt)
+
+Machbarkeit gut, Aufwand ~1–2 Sitzungen, ohne Kosten. Je Uferabschnitt (beidseitig, alle ~50 m) bewerten:
+flach (Hangneigung < ~8 % aus dem Höhenmodell), 2–3 m über dem Wasserspiegel (hochwassersicher), ≤ 100 m zum Wasser,
+nicht in Sumpf, dichtem Wald, Siedlung oder an Straßen (OSM-Landbedeckung, Gebäude, Wege), optional offene Kiesbank/Wiese
+aus Sentinel-2 (geringer Vegetationsindex). Anzeige als grüne Uferbänder + je ~5 km ein Vorschlag (Zelt-Symbol, „nicht
+geprüft“), per Klick als eigene Stelle übernehmbar. Grenzen: 30-m-Höhenmodell (Mikrorelief, Blöcke), Privatgrund,
+Schutzgebiete, Mücken/Wind – Vorschlag, keine Garantie.
+
 ## Luftbild als Bezug für Pegel und Wasserstand
 
 Aufnahmedatum, Pegelwert am Aufnahmetag und Wasserstand-Tendenz beziehen sich auf das **Detailbild der feinsten

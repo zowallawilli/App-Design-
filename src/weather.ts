@@ -100,8 +100,11 @@ export interface Glacier {
   pct?: number;
   areaKm2?: number;
 }
-/** Gletscherfluss? (≥ 2 % vergletschert laut Pegel, sonst ≥ 5 km² Gletscher im Umkreis von 20 km) */
-export const isGlacial = (g?: Glacier | null) => !!g && ((g.pct ?? 0) >= 2 || (g.pct === undefined && (g.areaKm2 ?? 0) >= 5));
+/** Gletscherfluss? ≥ 2 % vergletschert (Pegel-Stammdaten bzw. Gletscher an den Flussläufen oberhalb im Verhältnis zur
+ *  geschätzten Fläche) und – wenn die Eisfläche bekannt ist – mindestens 5 km² Eis (bis 5 km neben den Flussläufen);
+ *  ohne Anteil ≥ 5 km². Abgleich 30.11.2026: Ötztaler Ache glazial, Tollåga/Koritnica/Sjoa/Lainioälven nival, Nahe Regen. */
+export const isGlacial = (g?: Glacier | null) =>
+  !!g && (g.pct !== undefined ? g.pct >= 2 && (g.areaKm2 === undefined || g.areaKm2 >= 5) : (g.areaKm2 ?? 0) >= 5);
 
 /** Abflussregime: was den Fluss im Jahreslauf prägt */
 export type RegimeKind = "gletscher" | "schnee" | "regen";

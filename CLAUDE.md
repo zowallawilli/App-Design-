@@ -131,6 +131,13 @@ nicht zu leicht eingestuft werden – deshalb „kombiniert“ (schwierigere aus
   Nutzer immer stark vergrößert prüft. Kopfzeile fragt die gerade sichtbare Stufe ab (alle Metadaten-Ebenen bis 150 m) und
   warnt „anderes Bild als die Detailansicht“ (Tollåga: grobes Bild mit Schnee, Detailbild 06.08.2024 ohne).
 
+- Nutzer 30.11.2026: Blöcke Paddeln (blau) / Zu Fuß (orange); Seitenleiste + Höhenprofil einklappbar (Knöpfe groß/mittig);
+  „Strecke bearbeiten“ entfernt → Wegpunkte immer direkt (`renderEditHandles`, Popup „Wegpunkt hier einfügen/löschen“,
+  `routeEdit.kind` fluss/weg, Weg: `hikeFromEdit`); „Zeichnen“ = „Wegpunkte setzen“; Verbindungsweg nur Punkt → Punkt,
+  Sumpf (Art 5) meiden, Wasser ×2000, „Nur die gewählte Route behalten“; Zuflüsse benannt ≥ 10 km (`baseName`);
+  Walze im Auswahlfenster ausgeblendet; Hinweise gekürzt (Gaia/OSM/Tour-Text weg); Tour-GPX auch unten.
+  Regime: `glacierAreaNearLines` (5 km, anteilig) + `isGlacial` ≥ 2 % und ≥ 5 km². Lagerplätze: nur Konzept (README).
+
 ## Eigene Stellen / OSM (Nutzerentscheidung 26.11.2026)
 - Automatische Schwallstellen-Erkennung **eingefroren**: Standard aus (`opt-ww`, localStorage `packraft.wwAuto`), nur unter
   „Analyse-Parameter“ als experimentell; Regler/Grad/Lernen eingeklappt (`#ww-tune`). Code nicht löschen.

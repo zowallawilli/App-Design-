@@ -115,3 +115,13 @@ describe("Regime: Gletscher-, Schneeschmelze oder Regen", async () => {
     expect(seasonHint([11, 47.8], "2026-05-10", false, "regen")).toBeNull(); // Voralpenfluss: keine Schneeschmelze
   });
 });
+
+describe("Gletscherfluss nur mit nennenswertem Eis an den Flussläufen", async () => {
+  const { isGlacial } = await import("../src/weather");
+  it("kleiner Gletscher in einem kleinen Gebiet (Tollåga) ist kein Gletscherfluss", () => {
+    expect(isGlacial({ pct: 22, areaKm2: 2.5 })).toBe(false);
+    expect(isGlacial({ pct: 8, areaKm2: 25 })).toBe(true); // Ötztaler Ache
+    expect(isGlacial({ pct: 9.3 })).toBe(true); // Pegel-Stammdaten
+    expect(isGlacial({ pct: 1, areaKm2: 30 })).toBe(false);
+  });
+});

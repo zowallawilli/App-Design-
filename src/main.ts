@@ -9,8 +9,8 @@ import { loadOsmPlaces, OSM_KIND, osmPlaceText, type OsmPlace } from "./osmPlace
 import { icon, KIND_ICON, OSM_ICON_NAME } from "./icons";
 import { haversine, lineLength, locateOnLine, type LngLat } from "./geo";
 import { geocode, waterwaysInBbox } from "./osm";
-import { glacierAreaAround, hikeLayersInBbox, riversInBbox, waterInBbox } from "./vectorWater";
-import { findHike, type HikeResult } from "./hike";
+import { glacierAreaNearLines, hikeLayersInBbox, riversInBbox, waterInBbox } from "./vectorWater";
+import { climb, dinHours, findHike, type HikeResult } from "./hike";
 import { PRESETS } from "./presets";
 import { renderHikeProfile, renderProfile } from "./profileChart";
 import { loadEsriTile } from "./esriTiles";
@@ -255,7 +255,7 @@ map.on("moveend", () => void updateImageDate());
 map.on("load", () => void updateImageDate());
 
 // ---------- Zustand ----------
-type Mode = "idle" | "edit" | "hike-a" | "hike-b" | "route-in" | "route-out" | "draw" | "wave" | "ww-label";
+type Mode = "idle" | "hike-a" | "hike-b" | "route-in" | "route-out" | "draw" | "wave" | "ww-label";
 let mode: Mode = "idle";
 let putIn: LngLat | null = null;
 let drawPts: LngLat[] = [];
@@ -358,13 +358,12 @@ function setBusy(b: boolean) {
 }
 
 const MODE_HELP: Record<Mode, string> = {
-  idle: "Wähle einen Modus oder lade die Referenzstrecke.",
+  idle: "Wähle einen Modus oder lade die Referenzstrecke. Weiße Wegpunkte ziehen = Strecke anpassen; Linie anklicken → „Wegpunkt hier einfügen“.",
   "route-in": "Klicke auf den Einstieg am Fluss.",
   "route-out": "Klicke auf den Ausstieg – der Flusslauf dazwischen wird automatisch nachgezogen und als weiterer Abschnitt der Tour angelegt (bisherige Flüsse bleiben erhalten).",
-  edit: "Strecke bearbeiten: Punkte ziehen = Strecke anpassen (Ein-/Ausstieg, Zwischenpunkte). Klick auf die Strecke fügt einen Zwischenpunkt ein, Klick auf einen Punkt löscht ihn. Esc oder erneut „Strecke bearbeiten“ beendet.",
-  "hike-a": "Verbindungsweg: Klicke auf Fluss A (bzw. den Startpunkt).",
-  "hike-b": "Verbindungsweg: Klicke auf Fluss B (bzw. den Zielpunkt) – die App sucht den Weg mit der kürzesten Gehzeit.",
-  draw: "Klicke flussabwärts Punkte entlang des Flusses. Doppelklick oder „Zeichnen beenden“ schließt ab, Esc bricht ab.",
+  "hike-a": "Verbindungsweg: Klicke auf den Startpunkt.",
+  "hike-b": "Verbindungsweg: Klicke auf den Zielpunkt – die App sucht den Weg mit der kürzesten Gehzeit (Wege bevorzugt, Steilhänge, Sümpfe und Flussquerungen ohne Brücke gemieden).",
+  draw: "Wegpunkte setzen: flussabwärts Punkt für Punkt in die Karte klicken. Doppelklick oder „Fertig“ schließt ab, Esc bricht ab.",
   "ww-label": "Eigene Stellen: Klick in die Karte setzt eine Stelle (Art, Grad, Notiz). Stelle anklicken = bearbeiten/löschen, ziehen = verschieben. Klick neben das Fenster schließt es. Gespeichert in diesem Browser, im GPX enthalten. Esc oder erneut „Eigene Stellen“ beendet.",
   wave: "Weit ins Luftbild zoomen und nacheinander die Kämme einer Wellenfolge anklicken (mind. 3) – quer zu den Kämmen, also in Fließrichtung. Doppelklick oder „Messung beenden“ wertet aus, Esc bricht ab.",
 };
@@ -382,12 +381,9 @@ function setMode(m: Mode) {
   document.querySelectorAll<HTMLButtonElement>(".modes button").forEach((b) => b.classList.toggle("on", b.dataset.mode === group));
   $("finish-draw").hidden = m !== "draw" && m !== "wave";
   $("undo-draw").hidden = m !== "draw" && m !== "wave";
-  $("finish-draw").textContent = m === "wave" ? "Messung beenden" : "Zeichnen beenden";
+  $("finish-draw").textContent = m === "wave" ? "Messung beenden" : "Fertig";
   $("wave-btn").classList.toggle("on", m === "wave");
-  $("edit-btn").classList.toggle("on", m === "edit");
-  $("edit-opts").hidden = m !== "edit";
   $("hike-btn").classList.toggle("on", m.startsWith("hike"));
-  $("hike-opts").hidden = !m.startsWith("hike");
   renderEditHandles();
   $("own-btn").classList.toggle("on", m === "ww-label");
   // Doppelklick beendet im Zeichenmodus die Linie statt zu zoomen
@@ -421,12 +417,16 @@ function endpointMarker(p: LngLat, label: string, color: string, draggable = fal
 // ---------- Strecke bearbeiten: Ankerpunkte und Teilstücke ----------
 /** Bearbeitbare Strecke: Ankerpunkte (Ein-/Ausstieg, Zwischenpunkte) und die Teilstücke dazwischen
  *  (am Fluss nachgezogen oder gerade). */
-interface RouteEdit { anchors: LngLat[]; parts: LngLat[][]; traced: boolean[] }
+interface RouteEdit { anchors: LngLat[]; parts: LngLat[][]; traced: boolean[]; kind?: "fluss" | "weg"; offTrail?: number[] }
 let routeEdit: RouteEdit | null = null;
 let editMarkers: maplibregl.Marker[] = [];
 const joinParts = (parts: LngLat[][]) => parts.flatMap((q, i) => (i ? q.slice(1) : q));
 function setRouteEdit(anchors: LngLat[], parts: LngLat[][], traced: boolean[]) {
-  routeEdit = { anchors: anchors.map((a) => [a[0], a[1]] as LngLat), parts: parts.map((q) => q.slice()), traced: traced.slice() };
+  routeEdit = { kind: "fluss", anchors: anchors.map((a) => [a[0], a[1]] as LngLat), parts: parts.map((q) => q.slice()), traced: traced.slice() };
+}
+/** bearbeitbare Wegpunkte eines Verbindungswegs (Start, Ziel; Zwischenpunkte kommen beim Bearbeiten dazu) */
+function hikeEditOf(r: HikeResult): RouteEdit {
+  return { kind: "weg", anchors: [r.line[0], r.line[r.line.length - 1]], parts: [r.line.slice()], traced: [true], offTrail: [r.offTrail] };
 }
 function nearestAnchor(p: LngLat): number {
   if (!routeEdit) return -1;
@@ -435,23 +435,58 @@ function nearestAnchor(p: LngLat): number {
   return best;
 }
 const editTrace = () => $<HTMLInputElement>("edit-trace").checked;
-async function partBetween(a: LngLat, b: LngLat, traced: boolean, id: number): Promise<LngLat[]> {
-  if (!traced || haversine(a, b) < 30) return [a, b];
+async function partBetween(a: LngLat, b: LngLat, traced: boolean, id: number, kind: "fluss" | "weg" = "fluss"): Promise<{ line: LngLat[]; offTrail: number }> {
+  if (!traced || haversine(a, b) < 30) return { line: [a, b], offTrail: 1 };
+  if (kind === "weg") {
+    // Verbindungsweg: zwischen den beiden Punkten erneut den Weg mit der kürzesten Gehzeit suchen
+    const [r] = await findHike({ from: [[a]], to: [[b]], loader: compositeTileLoader("global"), layers: (bbox) => hikeLayersInBbox(bbox), alternatives: 0, onProgress: progressFor(id) }, a, b);
+    return { line: [a, ...r.line, b], offTrail: r.offTrail };
+  }
   const sec = await traceSection(a, b, id);
   // nachgezogene Linie an die gewählten Punkte anschließen (Snapping auf den Fluss)
-  return [a, ...sec.line, b];
+  return { line: [a, ...sec.line, b], offTrail: 0 };
+}
+/** Verbindungsweg aus bearbeiteten Teilstücken neu beschreiben (Höhen, Länge, Auf-/Abstieg, Gehzeit) */
+async function hikeFromEdit(r: RouteEdit): Promise<HikeResult> {
+  const line = joinParts(r.parts);
+  const elev = (await new ElevationSampler(compositeTileLoader("global"), 13).elevations(line)).map((z) => (Number.isFinite(z) ? z : 0));
+  const dist = [0];
+  for (let i = 1; i < line.length; i++) dist.push(dist[i - 1] + haversine(line[i - 1], line[i]));
+  const lengthM = dist[dist.length - 1];
+  const { ascent, descent } = climb(elev);
+  let mi = 0;
+  elev.forEach((z, i) => { if (z > elev[mi]) mi = i; });
+  const partLen = r.parts.map((q) => q.reduce((a2, p, i) => (i ? a2 + haversine(q[i - 1], p) : 0), 0));
+  const off = partLen.reduce((a2, l, k) => a2 + l * (r.offTrail?.[k] ?? 1), 0) / Math.max(1, partLen.reduce((a2, l) => a2 + l, 0));
+  const hours = dinHours(lengthM, ascent, descent);
+  return { line, elev, dist, lengthM, ascent, descent, maxElev: elev[mi], pass: line[mi], hours, offTrail: off, costHours: hours };
 }
 /** Neu rechnen nach einer Änderung der Ankerpunkte (Teilstücke `changed` neu bestimmen) */
 async function applyEdit(r: RouteEdit, changed: number[]) {
   if (busy) return;
-  const before = { anchors: r.anchors.slice(), parts: r.parts.slice(), traced: r.traced.slice() };
+  const before = { anchors: r.anchors.slice(), parts: r.parts.slice(), traced: r.traced.slice(), offTrail: r.offTrail?.slice() };
   const id = ++runId;
   setBusy(true);
   try {
     for (const k of changed) {
       if (k < 0 || k >= r.parts.length) continue;
       r.traced[k] = editTrace();
-      r.parts[k] = await partBetween(r.anchors[k], r.anchors[k + 1], r.traced[k], id);
+      const part = await partBetween(r.anchors[k], r.anchors[k + 1], r.traced[k], id, r.kind ?? "fluss");
+      r.parts[k] = part.line;
+      (r.offTrail ??= r.parts.map(() => 1))[k] = part.offTrail;
+    }
+    if (r.kind === "weg") {
+      // Verbindungsweg: neue Linie übernehmen (Alternativen entfallen nach dem Bearbeiten), kein Neuanalysieren
+      const res = await hikeFromEdit(r);
+      if (id !== runId) return;
+      setBusy(false);
+      const t = trip[active];
+      if (t?.kind === "weg") { t.hike = [res]; t.sel = 0; t.edit = r; }
+      renderTour();
+      renderEditHandles();
+      requestAnimationFrame(drawChart);
+      setStatus("Verbindungsweg angepasst.");
+      return;
     }
   } catch (e) {
     Object.assign(r, before);
@@ -472,7 +507,7 @@ async function applyEdit(r: RouteEdit, changed: number[]) {
 async function moveAnchor(i: number, p: LngLat) {
   const r = routeEdit;
   if (!r || i < 0) return;
-  if (busy) { if (current) showResults(); return; }
+  if (busy) { if (current) showResults(); renderEditHandles(); return; }
   pushUndo();
   r.anchors[i] = p;
   await applyEdit(r, [i - 1, i]);
@@ -495,8 +530,10 @@ function insertAnchor(p: LngLat) {
   const cut = j < 0 ? q.length - 1 : j;
   r.parts.splice(best.k, 1, [...q.slice(0, cut), best.point], [best.point, ...q.slice(cut)]);
   r.traced.splice(best.k, 1, r.traced[best.k], r.traced[best.k]);
+  if (r.offTrail) r.offTrail.splice(best.k, 1, r.offTrail[best.k], r.offTrail[best.k]);
   r.anchors.splice(best.k + 1, 0, best.point);
   renderEditHandles();
+  setStatus("Wegpunkt eingefügt – jetzt ziehen, um die Strecke anzupassen.");
 }
 async function deleteAnchor(i: number) {
   const r = routeEdit;
@@ -505,25 +542,46 @@ async function deleteAnchor(i: number) {
   r.anchors.splice(i, 1);
   r.parts.splice(i - 1, 2, [r.anchors[i - 1], r.anchors[i]]);
   r.traced.splice(i - 1, 2, editTrace());
+  if (r.offTrail) r.offTrail.splice(i - 1, 2, 1);
   await applyEdit(r, [i - 1]);
 }
-/** Zwischenpunkte als ziehbare Griffe (nur im Modus „Strecke bearbeiten“) */
+/** Wegpunkte als ziehbare Punkte – immer am angezeigten Abschnitt (Fluss: Zwischenpunkte, Ein-/Ausstieg haben eigene
+ *  Schilder; Verbindungsweg: alle Punkte). Ziehen = verschieben, Klick = Menü „Wegpunkt löschen“. */
 function renderEditHandles() {
   editMarkers.forEach((m) => m.remove());
   editMarkers = [];
-  if (mode !== "edit" || !routeEdit) return;
-  routeEdit.anchors.forEach((a, i) => {
-    if (i === 0 || i === routeEdit!.anchors.length - 1) return; // Ein-/Ausstieg haben eigene Schilder
+  const r = routeEdit;
+  if (!r || (mode !== "idle" && mode !== "ww-label")) return;
+  const weg = r.kind === "weg";
+  r.anchors.forEach((a, i) => {
+    const end = i === 0 || i === r.anchors.length - 1;
+    if (end && !weg) return;
     const el = document.createElement("div");
-    el.className = "edit-handle";
-    el.title = "Zwischenpunkt: ziehen = verschieben, Klick = löschen";
+    el.className = `route-handle${weg ? " weg" : ""}`;
+    el.title = end ? (i === 0 ? "Start: ziehen = verschieben" : "Ziel: ziehen = verschieben") : "Wegpunkt: ziehen = verschieben, Klick = löschen";
     const mk = new maplibregl.Marker({ element: el, draggable: true }).setLngLat(a).addTo(map);
     let dragged = false;
     mk.on("dragstart", () => (dragged = true));
     mk.on("dragend", () => { lastDragEnd = Date.now(); void moveAnchor(i, [mk.getLngLat().lng, mk.getLngLat().lat]); });
-    el.addEventListener("click", (ev) => { ev.stopPropagation(); if (dragged) { dragged = false; return; } void deleteAnchor(i); });
+    el.addEventListener("click", (ev) => {
+      ev.stopPropagation();
+      if (dragged) { dragged = false; return; }
+      if (end) return;
+      const box = document.createElement("div");
+      box.className = "ww-popup";
+      box.innerHTML = `<button class="ghost danger" data-del>Wegpunkt löschen</button>`;
+      const pop = new maplibregl.Popup({ closeButton: true, maxWidth: "220px" }).setLngLat(a).setDOMContent(box).addTo(map);
+      box.querySelector("button")!.addEventListener("click", () => { pop.remove(); void deleteAnchor(i); });
+    });
     editMarkers.push(mk);
   });
+}
+/** Klick auf die Linie: Info und „Wegpunkt hier einfügen“ */
+function insertPopup(at: maplibregl.LngLat, html: string) {
+  const box = document.createElement("div");
+  box.innerHTML = `${html}<div class="row" style="margin-top:6px"><button class="ghost" data-ins>Wegpunkt hier einfügen</button></div>`;
+  const pop = new maplibregl.Popup({ closeButton: true, maxWidth: "260px" }).setLngLat(at).setDOMContent(box).addTo(map);
+  box.querySelector("button[data-ins]")!.addEventListener("click", () => { pop.remove(); insertAnchor([at.lng, at.lat]); });
 }
 
 /** Aktuelle Strecke verwerfen. `all` = auch die Tour (alle Abschnitte und Verbindungswege) löschen. */
@@ -583,7 +641,7 @@ function itemTitle(t: TourItem, i: number): { title: string; meta: string } {
   }
   if (t.kind === "fluss") return { title: `${i + 1} · ${t.last?.name ?? "Fluss"}`, meta: "noch nicht geladen – anklicken zum Analysieren" };
   const r = t.hike?.[t.sel ?? 0];
-  return { title: `${i + 1} · ⇄ Verbindungsweg${t.how ? ` (${t.how})` : ""}`, meta: r ? `${fmtKm(r.lengthM)} · ↑ ${Math.round(r.ascent)} m ↓ ${Math.round(r.descent)} m · ~${fmtH(r.hours)} · höchster Punkt ${fmtElev(r.maxElev)}` : "" };
+  return { title: `${i + 1} · Verbindungsweg (zu Fuß)`, meta: r ? `${fmtKm(r.lengthM)} · ↑ ${Math.round(r.ascent)} m ↓ ${Math.round(r.descent)} m · ~${fmtH(r.hours)} · höchster Punkt ${fmtElev(r.maxElev)}` : "" };
 }
 /** Karte: inaktive Abschnitte blass in Gefällefarben, Verbindungswege gestrichelt orange */
 function renderTourLayer() {
@@ -614,6 +672,7 @@ function renderTour() {
   renderTourLayer();
   const panel = $("tour-panel");
   panel.hidden = trip.length === 0;
+  $("tour-gpx-bottom").hidden = trip.length === 0;
   saveTrip();
   const list = $("tour-list");
   list.innerHTML = "";
@@ -623,7 +682,7 @@ function renderTour() {
     li.className = i === active ? "active" : "";
     const { title, meta } = itemTitle(t, i);
     const b = document.createElement("button");
-    b.className = "tour-item ghost";
+    b.className = `tour-item ghost kind-${t.kind}`;
     b.innerHTML = `<span><b>${title}</b></span><span class="meta">${meta}</span>`;
     b.addEventListener("click", () => activate(i));
     const del = document.createElement("button");
@@ -638,13 +697,32 @@ function renderTour() {
       t.hike.forEach((r, k) => {
         const ab = document.createElement("button");
         ab.className = `ghost${k === (t.sel ?? 0) ? " sel" : ""}`;
-        ab.innerHTML = `<span class="sw" style="background:${TOUR_COLORS[k % TOUR_COLORS.length]}"></span> ${k ? `Alternative ${k}` : "Beste Route"}: ${fmtKm(r.lengthM)}, ↑ ${Math.round(r.ascent)} m ↓ ${Math.round(r.descent)} m, ~${fmtH(r.hours)}, höchster Punkt ${fmtElev(r.maxElev)}, ${Math.round(r.offTrail * 100)} % weglos${r.steep ? " · <b>nur über Steilgelände (> 33°) möglich</b>" : ""}${r.noPaths ? " · keine OSM-Wege im Ausschnitt" : ""}`;
-        ab.addEventListener("click", () => { t.sel = k; renderTour(); requestAnimationFrame(drawChart); });
+        ab.innerHTML = `<span class="sw" style="background:${TOUR_COLORS[k % TOUR_COLORS.length]}"></span> ${k ? `Alternative ${k}` : "Beste Route"}: ${fmtKm(r.lengthM)}, ↑ ${Math.round(r.ascent)} m ↓ ${Math.round(r.descent)} m, ~${fmtH(r.hours)}, höchster Punkt ${fmtElev(r.maxElev)}, ${Math.round(r.offTrail * 100)} % weglos${r.steep ? " · <b>nur über Steilgelände (> 33°) möglich</b>" : ""}${r.noPaths ? " · keine OSM-Wege im Ausschnitt" : ""}${r.crossesWater ? " · <b>quert Fluss/See ohne Brücke</b> (keine Alternative gefunden)" : ""}`;
+        ab.addEventListener("click", () => { t.sel = k; t.edit = hikeEditOf(r); routeEdit = t.edit; renderTour(); renderEditHandles(); requestAnimationFrame(drawChart); });
         const al = document.createElement("li");
         al.appendChild(ab);
         alts.appendChild(al);
       });
       li.appendChild(alts);
+      if (t.hike.length > 1) {
+        const keep = document.createElement("button");
+        keep.className = "ghost keep-route";
+        keep.textContent = "Nur die gewählte Route behalten";
+        keep.title = "Alternativen löschen – nur der ausgewählte Verbindungsweg bleibt (rückgängig mit „Zurück“)";
+        keep.addEventListener("click", () => {
+          pushUndo();
+          const r = t.hike![t.sel ?? 0];
+          t.hike = [r];
+          t.sel = 0;
+          t.edit = hikeEditOf(r);
+          routeEdit = t.edit;
+          renderTour();
+          renderEditHandles();
+          requestAnimationFrame(drawChart);
+          setStatus("Alternativen gelöscht – nur die gewählte Route bleibt.");
+        });
+        li.appendChild(keep);
+      }
     }
     list.appendChild(li);
     if (t.kind === "fluss" && t.cur) sumKm += t.cur.analysis.length;
@@ -666,13 +744,14 @@ function saveTrip() {
       return [{ kind: "fluss", name: t.cur?.name ?? sec.name, source: sec.source, literature: sec.literature, line: sec.line.map(r6),
         edit: t.edit ? { anchors: t.edit.anchors.map(r6), parts: t.edit.parts.map((q) => q.map(r6)), traced: t.edit.traced } : null }];
     }
-    return [{ kind: "weg", how: t.how, sel: t.sel ?? 0, hike: (t.hike ?? []).map((h) => ({ ...h, line: h.line.map(r6), dist: [], elev: h.elev.map((z) => Math.round(z)) })) }];
+    return [{ kind: "weg", sel: t.sel ?? 0, hike: (t.hike ?? []).map((h) => ({ ...h, line: h.line.map(r6), dist: [], elev: h.elev.map((z) => Math.round(z)) })),
+      edit: t.edit ? { kind: "weg", anchors: t.edit.anchors.map(r6), parts: t.edit.parts.map((q) => q.map(r6)), traced: t.edit.traced, offTrail: t.edit.offTrail } : null }];
   });
   try { localStorage.setItem(TRIP_KEY, JSON.stringify({ v: 1, active, items })); } catch { /* voll oder privater Modus */ }
 }
 /** gespeicherte Tour neu aufbauen: Flüsse neu analysieren (Höhen/Pegel aktuell), Verbindungswege direkt */
 async function restoreTrip() {
-  let saved: { active: number; items: ({ kind: "fluss"; name: string; source: string; literature?: string; line: LngLat[]; edit: RouteEdit | null } | { kind: "weg"; how?: string; sel: number; hike: HikeResult[] })[] } | null = null;
+  let saved: { active: number; items: ({ kind: "fluss"; name: string; source: string; literature?: string; line: LngLat[]; edit: RouteEdit | null } | { kind: "weg"; sel: number; hike: HikeResult[]; edit?: RouteEdit | null })[] } | null = null;
   try { saved = JSON.parse(localStorage.getItem(TRIP_KEY) ?? "null"); } catch { saved = null; }
   if (!saved?.items?.length) return;
   restoring = true;
@@ -685,7 +764,7 @@ async function restoreTrip() {
           for (let i = 1; i < h.line.length; i++) dist.push(dist[i - 1] + haversine(h.line[i - 1], h.line[i]));
           return { ...h, dist };
         };
-        trip.push({ kind: "weg", how: it.how, sel: it.sel, hike: it.hike.map(withDist) });
+        trip.push({ kind: "weg", sel: it.sel, hike: it.hike.map(withDist), edit: it.edit ?? undefined });
         continue;
       }
       resetAll();
@@ -737,8 +816,12 @@ function activate(i: number) {
     return;
   }
   current = null;
-  routeEdit = null;
   lastSection = null;
+  {
+    const rr = t.hike?.[t.sel ?? 0];
+    if (rr && !t.edit) t.edit = hikeEditOf(rr);
+    routeEdit = t.edit ?? null;
+  }
   for (const id of ["river", "section", "narrows", "gauge", "tribs", "cursor"]) src(id).setData(empty);
   clearImgMarkers();
   $("results").hidden = true;
@@ -747,6 +830,7 @@ function activate(i: number) {
   $("profile-wrap").hidden = !r;
   map.resize();
   if (r) { fitLine(r.line); requestAnimationFrame(drawChart); }
+  renderEditHandles();
   renderTour();
 }
 function removeItem(i: number) {
@@ -785,7 +869,7 @@ function undo() {
   const keep = s.trip;
   resetAll(true);
   trip = keep;
-  if (mode === "edit" || mode.startsWith("hike") || mode.startsWith("route") || mode === "draw") setMode("idle");
+  if (mode.startsWith("hike") || mode.startsWith("route") || mode === "draw") setMode("idle");
   renderOwnMarkers();
   renderOwnList();
   const a = Math.min(s.active, trip.length - 1);
@@ -805,8 +889,16 @@ async function loadTribs(a: Analysis, id: number) {
   // möglichst feine Kacheln (Bäche enthalten die Kacheln erst ab Zoom 13), höchstens ~300 kleine Kacheln
   const tiles = (z: number) => { const n = 2 ** z; return (Math.floor(((bb[2] + 180) / 360) * n) - Math.floor(((bb[0] + 180) / 360) * n) + 1) * (latTile(bb[1], z) - latTile(bb[3], z) + 1); };
   const zoom = tiles(13) <= 300 ? 13 : tiles(12) <= 160 ? 12 : 11;
-  const raw = await riversInBbox(bb, fetch, zoom, true).then((r) => r.rivers).catch(() => []);
+  // Länge je Name in einem größeren Ausschnitt (Zuflüsse reichen weit über den Streckenausschnitt hinaus)
+  const big: [number, number, number, number] = [bb[0] - 0.35, bb[1] - 0.22, bb[2] + 0.35, bb[3] + 0.22];
+  const [raw, wide] = await Promise.all([
+    riversInBbox(bb, fetch, zoom, true).then((r) => r.rivers).catch(() => []),
+    riversInBbox(big, fetch, 10).then((r) => r.rivers).catch(() => []),
+  ]);
   const rivers = raw;
+  const kmOf = (l: LngLat[]) => l.reduce((acc, p, i) => (i ? acc + haversine(l[i - 1], p) : 0), 0) / 1000;
+  const nameKm = new Map<string, number>();
+  for (const r of wide) if (r.name) nameKm.set(baseName(r.name), (nameKm.get(baseName(r.name)) ?? 0) + kmOf(r.coords));
   const owner = current?.analysis === a ? current : trip.find((t) => t.cur?.analysis === a)?.cur;
   if (!owner) return;
   const step = Math.max(1, Math.floor(line.length / 400));
@@ -823,47 +915,34 @@ async function loadTribs(a: Analysis, id: number) {
     renderTour();
   }
   if (id !== runId || current !== owner) return;
-  src("tribs").setData({ type: "FeatureCollection", features: tribFeatures(line, rivers, main, near) });
+  src("tribs").setData({ type: "FeatureCollection", features: tribFeatures(line, rivers, main, near, nameKm) });
 }
 /** Zuflüsse (benannt oder ohne Namen), die die Strecke berühren (≤ 500 m), als Kartenlinien mit Mündungspunkt */
-/** Nur Zuflüsse relevanter Größe (Nutzer 27.11.2026): OSM-Klasse „river“/„canal“; „stream“ (Bach) nur, wenn benannt und
- *  im Ausschnitt ≥ 4 km lang; unbenannte Bäche nie. */
-const TRIB_STREAM_MIN_KM = 4;
-function tribFeatures(line: LngLat[], rivers: { name: string; kind?: string; coords: LngLat[] }[], main: string | undefined, near: (p: LngLat, m: number) => boolean): GeoJSON.Feature[] {
-  const isRiver = (k?: string) => k === "river" || k === "canal";
-  const riverNames = new Set(rivers.filter((r) => r.name && isRiver(r.kind)).map((r) => r.name));
+/** Nur paddelbare Zuflüsse (Nutzer 30.11.2026): **benannt** und insgesamt ≥ 10 km lang (Beispiele: Koritnica, Trollåga,
+ *  Hahnenbach); unbenannte Gewässer nie. Länge = größerer Wert aus dem Streckenausschnitt und dem weiten Ausschnitt. */
+const TRIB_MIN_KM = 10;
+/** Namensvarianten zusammenfassen: „Stallogropelva - Stálloråggejåhkå“ / „Nadiža / Natisone“ → erster Teil */
+const baseName = (n: string) => n.split(/\s+[-–\/]\s+|\s*\/\s*/)[0].trim();
+function tribFeatures(line: LngLat[], rivers: { name: string; kind?: string; coords: LngLat[] }[], main: string | undefined, near: (p: LngLat, m: number) => boolean, nameKm = new Map<string, number>()): GeoJSON.Feature[] {
   const byName = new Map<string, LngLat[][]>();
   const lenKm = (l: LngLat[]) => l.reduce((a, p, i) => (i ? a + haversine(l[i - 1], p) : 0), 0) / 1000;
-  const noName: LngLat[][] = [];
+  const label = new Map<string, string>();
   for (const r of rivers) {
-    if (r.name && r.name === main) continue;
+    if (!r.name || (main && baseName(r.name) === baseName(main))) continue;
     // Nebenarme/Ufer-Linien entlang der Strecke sind keine Zuflüsse
     if (r.coords.filter((p) => near(p, 80)).length > r.coords.length * 0.5) continue;
-    if (r.name) byName.set(r.name, [...(byName.get(r.name) ?? []), r.coords]);
-    else if (isRiver(r.kind)) noName.push(r.coords); // unbenannte Bäche nicht
+    const key = baseName(r.name);
+    byName.set(key, [...(byName.get(key) ?? []), r.coords]);
+    if ((label.get(key)?.length ?? 0) < r.name.length) label.set(key, r.name); // ausführlichster Name zur Anzeige
   }
-  // benannte Bäche: nur ab TRIB_STREAM_MIN_KM (Flussklasse zählt immer)
-  for (const [n, parts] of [...byName]) if (!riverNames.has(n) && parts.reduce((a, q) => a + lenKm(q), 0) < TRIB_STREAM_MIN_KM) byName.delete(n);
-  // unbenannte Zuflüsse: Stücke an der Strecke, plus angrenzende Stücke (Kacheln zerschneiden die Linien) – ab ~1,5 km
-  const used = new Set<number>();
-  let unnamed = 0;
-  const touches = (a: LngLat[], b: LngLat[]) => [b[0], b[b.length - 1]].some((e) => a.some((p) => Math.abs(p[0] - e[0]) < 1.2e-3 && Math.abs(p[1] - e[1]) < 6e-4 && haversine(p, e) < 60));
-  noName.forEach((l, i) => {
-    if (used.has(i) || !l.some((p) => locateOnLine(line, p).offset < TRIB_CONTACT_M)) return;
-    const group = [i];
-    used.add(i);
-    for (let k = 0; k < group.length && group.length < 40; k++)
-      noName.forEach((m, j) => { if (!used.has(j) && (touches(noName[group[k]], m) || touches(m, noName[group[k]]))) { used.add(j); group.push(j); } });
-    const parts = group.map((j) => noName[j]);
-    if (parts.reduce((a, q) => a + lenKm(q), 0) >= 1.5) byName.set(`Zufluss ohne Namen ${++unnamed}`, parts); // kurze Rinnsale weglassen
-  });
+  for (const [n, parts] of [...byName]) if (Math.max(nameKm.get(n) ?? 0, parts.reduce((a, q) => a + lenKm(q), 0)) < TRIB_MIN_KM) byName.delete(n);
   const features: GeoJSON.Feature[] = [];
   for (const [name, parts] of byName) {
     // berührt die Strecke? (Mündung bzw. Zusammenfluss – auch über einen kurzen See/Mündungsbereich)
     let contact: LngLat | null = null, best = Infinity;
     for (const l of parts) for (const p of l) { const at = locateOnLine(line, p); if (at.offset < best) { best = at.offset; contact = at.point; } }
     if (!contact || best > TRIB_CONTACT_M) continue;
-    for (const l of parts) features.push({ type: "Feature", properties: { name, cx: contact[0], cy: contact[1] }, geometry: { type: "LineString", coordinates: l } });
+    for (const l of parts) features.push({ type: "Feature", properties: { name: label.get(name) ?? name, cx: contact[0], cy: contact[1] }, geometry: { type: "LineString", coordinates: l } });
   }
   return features;
 }
@@ -892,39 +971,17 @@ async function analyzeTrib(name: string, at: LngLat, contact: LngLat) {
 
 // ---------- Verbindungswege zu Fuß ----------
 let hikeA: LngLat | null = null;
-const hikeHow = () => ($<HTMLInputElement>("hike-rivers").checked ? "rivers" : "points");
-/** benannter Fluss nächst dem Klick (alle Teilstücke mit diesem Namen im Ausschnitt) */
-async function riverAt(p: LngLat, bb: [number, number, number, number]): Promise<{ name: string; lines: LngLat[][] } | null> {
-  const { rivers } = await riversInBbox(bb, fetch, 11);
-  let best: { name: string; d: number } | null = null;
-  for (const r of rivers) {
-    const d = locateOnLine(r.coords, p).offset;
-    if (d < 1000 && (!best || d < best.d)) best = { name: r.name, d };
-  }
-  return best ? { name: best.name, lines: rivers.filter((r) => r.name === best!.name).map((r) => r.coords) } : null;
-}
 async function runHike(a: LngLat, b: LngLat) {
   const id = ++runId;
   setBusy(true);
   const progress = progressFor(id);
   try {
-    const { hikeBbox } = await import("./hike");
-    const bb = hikeBbox(a, b);
-    let from: LngLat[][] = [[a]], to: LngLat[][] = [[b]], how = "Punkt → Punkt";
-    if (hikeHow() === "rivers") {
-      progress("Verbindungsweg: Flüsse an den Klickpunkten suchen …");
-      const [ra, rb] = await Promise.all([riverAt(a, bb).catch(() => null), riverAt(b, bb).catch(() => null)]);
-      if (ra) from = ra.lines;
-      if (rb) to = rb.lines;
-      how = `${ra?.name ?? "Punkt"} → ${rb?.name ?? "Punkt"}`;
-      if (ra && rb && ra.name === rb.name) throw new Error(`Beide Klicks liegen am selben Fluss (${ra.name}) – bitte zwei verschiedene Flüsse wählen.`);
-    }
-    const res = await findHike({ from, to, loader: compositeTileLoader("global"), layers: (bbox) => hikeLayersInBbox(bbox), onProgress: progress }, a, b);
+    const res = await findHike({ from: [[a]], to: [[b]], loader: compositeTileLoader("global"), layers: (bbox) => hikeLayersInBbox(bbox), onProgress: progress }, a, b);
     if (id !== runId) return;
     setBusy(false);
     pushUndo();
     resetAll();
-    trip.push({ kind: "weg", hike: res, sel: 0, how });
+    trip.push({ kind: "weg", hike: res, sel: 0, edit: hikeEditOf(res[0]) });
     activate(trip.length - 1);
     setStatus(`Verbindungsweg: ${res.length} Route${res.length > 1 ? "n" : ""} gefunden – Indikator aus Höhenmodell und OSM-Wegen, vor Ort prüfen.`);
   } catch (e) {
@@ -1673,7 +1730,7 @@ function addLabelAt(p: LngLat, opts: { detected?: boolean; edit?: WhitewaterLabe
   box.innerHTML =
     `<b>${old ? `Markiert: ${labelText(old)} – ändern` : "Eigene Stelle: Was ist hier?"}</b>` +
     `<div class="lbl-sec">Wildwasser · Grad <span class="lbl-grades">${GRADES.map((g) => `<button data-g="${g}" class="g${grade === g ? " sel" : ""}">${g}</button>`).join("")}</span></div>` +
-    `<div class="row wrap">${LABEL_KINDS.filter((k) => k.schwall && isGraded(k.id)).map(btn).join("")}</div>` +
+    `<div class="row wrap">${LABEL_KINDS.filter((k) => k.schwall && isGraded(k.id) && k.id !== "walze").map(btn).join("")}</div>` + // „Walze / Loch“ ausgeblendet (Nutzer 30.11.2026), alte Markierungen bleiben lesbar
     `<div class="lbl-sec">Planung <span class="hint">(ohne Grad)</span></div><div class="row wrap lbl-plan">${LABEL_KINDS.filter((k) => k.plan || (k.schwall && !isGraded(k.id))).map(btn).join("")}</div>` +
     (auto
       ? `<div class="lbl-sec">kein Schwall <span class="hint">(zum Lernen der Erkennung)</span></div><div class="row wrap">${learnKinds.map(btn).join("")}</div>` +
@@ -1779,7 +1836,7 @@ $("tour-gpx").addEventListener("click", () => {
   const items = trip.flatMap((t, i) => {
     if (t.kind === "fluss" && t.cur) return [{ name: `${i + 1} ${t.cur.name}`, type: "Packrafting", pts: t.cur.analysis.profile.map((q) => ({ p: q.p, z: q.z })) }];
     const r = t.hike?.[t.sel ?? 0];
-    return r ? [{ name: `${i + 1} Verbindungsweg${t.how ? ` ${t.how}` : ""}`, type: "Wandern", pts: r.line.map((p, k) => ({ p, z: r.elev[k] })), desc: `${fmtKm(r.lengthM)}, Aufstieg ${Math.round(r.ascent)} m, Abstieg ${Math.round(r.descent)} m, ca. ${fmtH(r.hours)} (DIN 33466)` }] : [];
+    return r ? [{ name: `${i + 1} Verbindungsweg`, type: "Wandern", pts: r.line.map((p, k) => ({ p, z: r.elev[k] })), desc: `${fmtKm(r.lengthM)}, Aufstieg ${Math.round(r.ascent)} m, Abstieg ${Math.round(r.descent)} m, ca. ${fmtH(r.hours)} (DIN 33466)` }] : [];
   });
   // Wegpunkte: alle eigenen Stellen (Planung) und die OSM-Stellen der Flussabschnitte
   const allPts = trip.flatMap((t) => t.cur?.analysis.profile ?? []);
@@ -1817,13 +1874,13 @@ map.on("click", "tour-hike", (e) => {
   if (mode !== "idle" || busy) return;
   const pr = e.features?.[0]?.properties as { i?: number; k?: number } | undefined;
   if (pr?.i === undefined) return;
-  trip[pr.i].sel = pr.k ?? 0;
+  // angezeigter Weg, gewählte Route: Wegpunkt einfügen; sonst Weg/Alternative auswählen
+  if (pr.i === active && (pr.k ?? 0) === (trip[pr.i].sel ?? 0)) return insertPopup(e.lngLat, "<strong>Verbindungsweg</strong>");
+  const t = trip[pr.i];
+  t.sel = pr.k ?? 0;
+  const r = t.hike?.[t.sel];
+  if (r) t.edit = hikeEditOf(r);
   activate(pr.i);
-});
-$("edit-btn").addEventListener("click", () => {
-  if (busy) return;
-  if (!routeEdit) return setStatus("Erst eine Strecke festlegen (Ein-/Ausstieg, Zeichnen oder Referenzstrecke).", true);
-  setMode(mode === "edit" ? "idle" : "edit");
 });
 $("own-btn").addEventListener("click", () => setMode(mode === "ww-label" ? "idle" : "ww-label"));
 const SENS_TEXT = (v: number) => (v <= 2 ? "nur große Schwälle" : v <= 4 ? "eher große" : v === 5 ? "Standard" : v <= 7 ? "auch kleinere" : "auch kleine");
@@ -2032,7 +2089,8 @@ async function loadFlowInfo(a: Analysis, _id: number) {
     // (Einzugsgebiet-Anzeige auf Nutzerwunsch 27.11.2026 entfernt – Regime grob aus Gletschern und Höhe oberhalb.)
     const [{ match: gauge0, errors: gaugeErrors }, iceKm2, maxElev] = await Promise.all([
       matchGauge(line, series, dates).catch((e) => ({ match: null, errors: [String(e)] })),
-      glacierAreaAround(catchment.points, 8).catch(() => undefined),
+      // nur Gletscher an den flussaufwärts verfolgten Flussläufen (nicht im Umkreis – sonst zählen Nachbartäler mit)
+      catchment.fallback ? Promise.resolve(0) : glacierAreaNearLines([...catchment.lines, line.slice(0, 1)], 5).catch(() => undefined),
       catchmentMaxElevation(line, catchment).catch(() => undefined),
     ]);
     // Pegel nur mit gemessenem Wert am selben Fluss – keine Schätzungen aus Nachbarpegeln
@@ -2040,7 +2098,11 @@ async function loadFlowInfo(a: Analysis, _id: number) {
     const gauge = gauge0 && !gauge0.gauge.estimate && !(gauge0.unverified && !sameRiver(gauge0.gauge.river)) ? gauge0 : null;
     // Gletschereinfluss: Stammdaten des Pegels (Tirol: vergletscherter Anteil), sonst Gletscher im Gebiet
     const pct = gauge?.gauge.glacierPct ?? gauge?.others.find((o) => o.glacierPct !== undefined)?.glacierPct;
-    const glacier: Glacier = pct !== undefined ? { pct } : { areaKm2: iceKm2 };
+    const glacier: Glacier = pct !== undefined
+      ? { pct }
+      : iceKm2 !== undefined && !catchment.fallback && catchment.areaKm2 > 0
+        ? { pct: (iceKm2 / catchment.areaKm2) * 100, areaKm2: iceKm2 }
+        : { areaKm2: iceKm2 };
     // Fläche: Pegel-Stammdaten, sonst aus der Flusslänge geschätzt; Speicher/Ausleitungen oberhalb
     const regulated = [...catchment.reservoirs, ...(gauge?.gauge.note && /Kraftwerksausleitung|Restwasser/.test(gauge.gauge.note) ? ["Ausleitung"] : [])];
     const basin: Basin = { areaKm2: gauge?.gauge.areaKm2 ?? (catchment.fallback ? undefined : catchment.areaKm2), regulated };
@@ -2363,14 +2425,12 @@ map.on("click", "section", (e) => {
   const f = e.features?.[0];
   if (!f) return;
   const p = f.properties as Record<string, number | string | boolean>;
-  new maplibregl.Popup({ closeButton: true })
-    .setLngLat(e.lngLat)
-    .setHTML(
-      `<strong>${Number(p.gradient).toFixed(1)} m/km</strong><br>${p.label}<br>` +
-        `km ${(Number(p.d0) / 1000).toFixed(1)}–${(Number(p.d1) / 1000).toFixed(1)} · ${Number(p.z0).toFixed(0)} → ${Number(p.z1).toFixed(0)} m` +
-        (p.confined === true || p.confined === "true" ? "<br>Talenge" : ""),
-    )
-    .addTo(map);
+  insertPopup(
+    e.lngLat,
+    `<strong>${Number(p.gradient).toFixed(1)} m/km</strong><br>${p.label}<br>` +
+      `km ${(Number(p.d0) / 1000).toFixed(1)}–${(Number(p.d1) / 1000).toFixed(1)} · ${Number(p.z0).toFixed(0)} → ${Number(p.z1).toFixed(0)} m` +
+      (p.confined === true || p.confined === "true" ? "<br>Talenge" : ""),
+  );
 });
 map.on("mouseenter", "section", () => mode === "idle" && (map.getCanvas().style.cursor = "pointer"));
 map.on("mouseleave", "section", () => mode === "idle" && (map.getCanvas().style.cursor = ""));
@@ -2512,7 +2572,7 @@ document.addEventListener("keydown", (e) => {
     drawPts = [];
     src("draft").setData(empty);
     setMode("idle");
-  } else if (e.key === "Escape" && (mode === "edit" || mode.startsWith("hike"))) {
+  } else if (e.key === "Escape" && mode.startsWith("hike")) {
     hikeA = null;
     setMode("idle");
     if (current) showResults();
@@ -2582,10 +2642,6 @@ map.on("click", async (e) => {
       await runHike(from, p);
       break;
     }
-    case "edit":
-      if (Date.now() - lastDragEnd < 400) break;
-      insertAnchor(p);
-      break;
     case "ww-label":
       // Klick neben ein offenes Auswahlfenster schließt es nur (nicht direkt nach dem Ziehen eines Symbols)
       if (Date.now() - lastDragEnd < 400) break;
@@ -2610,11 +2666,25 @@ const showPresetDesc = () => {
 presetSel.addEventListener("change", showPresetDesc);
 showPresetDesc();
 
+// Seitenleiste einklappen (mehr Platz für die Karte), Wahl bleibt im Browser
+const SIDEBAR_KEY = "packraft.sidebarCollapsed";
+function setSidebarCollapsed(c: boolean) {
+  $("app").classList.toggle("sidebar-collapsed", c);
+  $("sidebar-toggle").textContent = c ? "›" : "‹";
+  $("sidebar-toggle").setAttribute("aria-expanded", String(!c));
+  try { localStorage.setItem(SIDEBAR_KEY, c ? "1" : "0"); } catch { /* privater Modus */ }
+  map.resize();
+  requestAnimationFrame(drawChart);
+}
+$("sidebar-toggle").addEventListener("click", () => setSidebarCollapsed(!$("app").classList.contains("sidebar-collapsed")));
+try { if (localStorage.getItem(SIDEBAR_KEY) === "1") setSidebarCollapsed(true); } catch { /* privater Modus */ }
+$("tour-gpx-bottom").addEventListener("click", () => $("tour-gpx").click());
+
 // Höhenprofil einklappen (mehr Platz für die Karte), Wahl bleibt im Browser
 const PROFILE_KEY = "packraft.profileCollapsed";
 function setProfileCollapsed(c: boolean) {
   $("profile-wrap").classList.toggle("collapsed", c);
-  $("profile-toggle").textContent = c ? "▴ Höhenprofil" : "▾ Profil";
+  $("profile-toggle").textContent = c ? "▴ Höhenprofil" : "▾ Höhenprofil";
   $("profile-toggle").setAttribute("aria-expanded", String(!c));
   try { localStorage.setItem(PROFILE_KEY, c ? "1" : "0"); } catch { /* privater Modus */ }
   map.resize();

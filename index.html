@@ -23,37 +23,39 @@
           <ul id="search-results" class="results"></ul>
         </section>
 
-        <section>
+        <section class="block block-river">
+          <h2 class="block-title"><span class="block-ico">〰</span> Paddeln <span class="hint">(Fluss analysieren)</span></h2>
           <label class="lbl" for="preset">Referenzstrecke</label>
           <div class="row">
             <select id="preset"></select>
             <button id="load-preset">Laden</button>
           </div>
           <p id="preset-desc" class="hint"></p>
-        </section>
-
-        <section>
-          <span class="lbl">Eigene Strecke festlegen</span>
+          <span class="lbl">Eigene Strecke</span>
           <div class="modes" role="group" aria-label="Modus">
             <button data-mode="route" title="Ein- und Ausstieg anklicken – der Flusslauf dazwischen wird aus Satellitenbild, OSM und Höhenmodell nachgezogen">Ein-/Ausstieg</button>
-            <button data-mode="draw" title="Strecke flussabwärts Punkt für Punkt zeichnen">Zeichnen</button>
+            <button data-mode="draw" title="Eigenen Track Punkt für Punkt setzen (gerade Teilstücke)">Wegpunkte setzen</button>
           </div>
-          <div id="hike-opts" class="row" hidden>
-            <label class="check"><input type="radio" name="hike-how" id="hike-rivers" checked /> Fluss → Fluss <span class="hint">(beste Stelle zum Aus-/Einsteigen wird gesucht)</span></label>
-            <label class="check"><input type="radio" name="hike-how" id="hike-points" /> Punkt → Punkt</label>
-          </div>
-          <label id="edit-opts" class="check" hidden><input type="checkbox" id="edit-trace" checked /> geänderte Teilstücke am Fluss nachziehen <span class="hint">(aus = gerade Linie, z. B. für eigene Linien)</span></label>
+        </section>
+
+        <section class="block block-hike">
+          <h2 class="block-title"><span class="block-ico">⛰</span> Zu Fuß <span class="hint">(Verbindungsweg)</span></h2>
+          <button id="hike-btn" class="hike-main" title="Start- und Zielpunkt anklicken – die App sucht den Weg mit der kürzesten Gehzeit (Wege bevorzugt, Steilhänge, Sümpfe und Flussquerungen gemieden)">Verbindungsweg</button>
+        </section>
+
+        <section class="block block-tools">
+          <label id="edit-opts" class="check"><input type="checkbox" id="edit-trace" checked /> Beim Verschieben von Wegpunkten Weg neu suchen <span class="hint">(Fluss nachziehen bzw. Gehweg suchen; aus = gerade Linie)</span></label>
           <p id="mode-help" class="hint">Wähle einen Modus oder lade die Referenzstrecke.</p>
           <div class="row">
-            <button id="finish-draw" hidden>Zeichnen beenden</button>
+            <button id="finish-draw" hidden>Fertig</button>
             <button id="undo-draw" class="ghost" hidden>Letzten Punkt löschen</button>
-            <button id="undo" class="ghost undo" title="Letzten Schritt rückgängig machen (Strg/⌘ + Z)" disabled>↶</button>
-            <button id="reset" class="ghost" title="Karte komplett leeren: alle Flussabschnitte, Verbindungswege und eigenen Stellen (mit Rückfrage, rückgängig mit ↶)">Zurücksetzen</button>
-            <button id="wave-btn" class="ghost" title="Kämme einer Wellenfolge im Luftbild anklicken → Wellenabstand und Fließgeschwindigkeit">Wellen messen</button>
-            <button id="hike-btn" class="ghost" title="Wanderverbindung zwischen zwei Flusstälern (oder zwei Punkten) mit der kürzesten Gehzeit">Verbindungsweg</button>
-            <button id="edit-btn" class="ghost" title="Strecke anpassen: Ein-/Ausstieg und Zwischenpunkte ziehen, Punkte einfügen oder löschen">Strecke bearbeiten</button>
-            <button id="own-btn" class="ghost" title="Eigene Stellen setzen, verschieben, löschen (Stromschnelle, Gefahr, Umtragen, Lager …) – weltweit, gespeichert in diesem Browser, im GPX">Eigene Stellen</button>
             <button id="cancel" class="danger" hidden>Berechnung abbrechen</button>
+          </div>
+          <div class="row">
+            <button id="undo" class="ghost undo" title="Letzten Schritt rückgängig machen (Strg/⌘ + Z)" disabled><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></svg> Zurück</button>
+            <button id="own-btn" class="ghost" title="Eigene Stellen setzen, verschieben, löschen (Stromschnelle, Gefahr, Umtragen, Lager …) – weltweit, gespeichert in diesem Browser, im GPX">Eigene Stellen</button>
+            <button id="wave-btn" class="ghost" title="Kämme einer Wellenfolge im Luftbild anklicken → Wellenabstand und Fließgeschwindigkeit">Wellen messen</button>
+            <button id="reset" class="ghost" title="Karte komplett leeren: alle Flussabschnitte, Verbindungswege und eigenen Stellen (mit Rückfrage, rückgängig mit Zurück)">Zurücksetzen</button>
           </div>
         </section>
 
@@ -116,7 +118,6 @@
 
         <section id="tour-panel" hidden>
           <h2>Tour</h2>
-          <p class="hint">Jeder neue Fluss (Ein-/Ausstieg, Zeichnen, Nebenfluss anklicken) und jeder Verbindungsweg wird ein weiterer Abschnitt; alle bleiben auf der Karte und im Browser gespeichert (auch nach Neuladen). Klick zeigt die Details, ✕ entfernt einen Abschnitt, „Zurücksetzen“ löscht die ganze Tour.</p>
           <ol id="tour-list" class="tour-list"></ol>
           <p id="tour-sum" class="hint"></p>
           <div class="row"><button id="tour-gpx" class="ghost" title="Alle Abschnitte und Verbindungswege als ein GPX">Tour als GPX</button></div>
@@ -172,7 +173,6 @@
           <ol id="hz-list" class="hotspots"></ol>
           <h3>Aus OpenStreetMap <span class="hint">(nicht geprüft)</span></h3>
           <ol id="osm-list" class="hotspots"></ol>
-          <details class="more"><summary>Hinweis zu OSM</summary><p class="hint">Von Freiwilligen in OpenStreetMap eingetragen (whitewater=*, waterway=waterfall/weir/dam). Lage, Grad und Vollständigkeit sind nicht geprüft – wo nichts eingetragen ist, kann trotzdem eine Stromschnelle, ein Wehr oder ein Wasserfall sein. © OpenStreetMap-Mitwirkende (ODbL).</p></details>
           <div id="ww-section" hidden>
           <h3>Schwallstellen <span class="hint">(experimentell – Weißwasser im Luftbild)</span></h3>
           <ul class="legend">
@@ -225,23 +225,11 @@
             <button id="exp-gpx" class="ghost">GPX</button>
             <button id="exp-csv" class="ghost">CSV</button>
             <button id="exp-geojson" class="ghost">GeoJSON</button>
+            <button id="tour-gpx-bottom" class="ghost" hidden title="Alle Abschnitte und Verbindungswege der Tour als ein GPX">Tour als GPX</button>
           </div>
-          <details class="more">
-            <summary>So kommt die Strecke in Gaia GPS oder Garmin Explore</summary>
-            <ul class="small">
-              <li><b>Gaia GPS:</b> „Teilen …“ → Gaia GPS (ggf. unter „Mehr“). Erscheint Gaia nicht: „In Dateien sichern“, dann in Gaia über Importieren die Datei wählen – oder am Rechner auf gaiagps.com importieren. Gaia übernimmt keine Linienfarben; die steilen Abschnitte erkennt man an Namen und Wegpunkten („Steil km 2,0–2,8 · 35 m/km“) und kann sie in Gaia selbst einfärben.</li>
-              <li><b>Garmin Explore:</b> Datei sichern, in „Dateien“ antippen → Teilen → Explore, oder auf explore.garmin.com importieren. Garmin liest die Farben teilweise (benannte Farben).</li>
-              <li><b>OsmAnd, Locus:</b> zeigen die Farben der Abschnitte.</li>
-              <li>Inhalt: Strecke mit Höhen (Höhenprofil in der App), Ein-/Ausstieg, Gefahrenstellen, eigene Stellen, OSM-Stellen (nicht geprüft) und Schluchten als Wegpunkte. „Teilen …“ geht genauso an Messenger oder Mail.</li>
-            </ul>
-          </details>
         </section>
 
-        <footer class="disclaimer">
-          Das Gefälle ist ein <strong>Indikator</strong>, keine Schwierigkeitsbewertung. Siphons, Holz, Verblockung,
-          Wasserstand und Engstellen unter der Auflösung des Höhenmodells (ca. 10–30 m) sind nicht erfasst. Vor Ort besichtigen.
-          <br /><span class="credits">Daten: © Kartverket (CC BY 4.0), Copernicus Sentinel-2 (ESA), © OpenStreetMap-Mitwirkende, AWS Terrain Tiles.</span>
-        </footer>
+        <footer class="disclaimer">Gefälle = Indikator, keine Schwierigkeitsbewertung – vor Ort prüfen. <span class="credits">Daten: © OpenStreetMap-Mitwirkende, Copernicus Sentinel-2 (ESA), AWS Terrain Tiles, Kartverket (CC BY 4.0).</span></footer>
       </aside>
 
       <main id="main">
@@ -262,8 +250,9 @@
             Schärfer ↗ <a id="ext-gmaps" target="_blank" rel="noopener">Google Maps</a> · <a id="ext-gearth" target="_blank" rel="noopener">Google Earth</a> · <a id="ext-apple" target="_blank" rel="noopener">Apple</a>
           </span>
         </div>
+        <button id="sidebar-toggle" class="sidebar-toggle" title="Seitenleiste ein-/ausklappen (mehr Platz für die Karte)" aria-expanded="true">‹</button>
         <div id="profile-wrap" hidden>
-          <button id="profile-toggle" class="profile-toggle" title="Höhenprofil ein-/ausklappen (mehr Platz für die Karte)" aria-expanded="true">▾ Profil</button>
+          <button id="profile-toggle" class="profile-toggle" title="Höhenprofil ein-/ausklappen (mehr Platz für die Karte)" aria-expanded="true">▾ Höhenprofil</button>
           <div id="profile"></div>
         </div>
       </main>

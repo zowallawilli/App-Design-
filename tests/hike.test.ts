@@ -87,3 +87,25 @@ describe("Verbindungswege: Flüsse und Steilhänge", async () => {
     expect(r.steep).toBeFalsy();
   });
 });
+
+describe("Verbindungswege: Sümpfe und Flüsse ohne Brücke", async () => {
+  const { dilate, hikeRoutes: routes } = await import("../src/hike");
+  it("umgeht einen Sumpf, wenn der Umweg zumutbar ist", () => {
+    const g = terrain();
+    g.elev.fill(500);
+    const kind = new Uint8Array(g.w * g.h);
+    for (let y = 30; y < 90; y++) for (let x = 40; x < 80; x++) kind[y * g.w + x] = 5; // Sumpf mittig
+    const r = routes(g, kind, Int32Array.of(60 * g.w + 20), Int32Array.of(60 * g.w + 100), 0)[0];
+    const inSwamp = r.line.filter((p) => { const [px, py] = lngLatToPixel(p, g.z); const i = Math.floor(py - g.y0) * g.w + Math.floor(px - g.x0); return kind[i] === 5; }).length;
+    expect(inSwamp).toBe(0);
+  });
+  it("quert einen Fluss ohne Brücke nur, wenn es keine Alternative gibt – und meldet es", () => {
+    const g = terrain();
+    g.elev.fill(500);
+    const kind = new Uint8Array(g.w * g.h);
+    for (let y = 0; y < g.h; y++) kind[y * g.w + 60] = 2; // Fluss über die ganze Karte, keine Brücke
+    dilate(g, kind, 2, 1);
+    const r = routes(g, kind, Int32Array.of(60 * g.w + 30), Int32Array.of(60 * g.w + 90), 0)[0];
+    expect(r.crossesWater).toBe(true);
+  });
+});
