@@ -271,3 +271,6 @@ button.undo:disabled { opacity: 0.4; }
 .route-handle.weg { border-color: #e07a1f; }
 .maplibregl-marker.route-handle { z-index: 4; }
 .keep-route { grid-column: 1 / -1; margin: 0 0 4px 10px; font-size: 0.82rem; font-weight: 600; border-color: #e07a1f; color: #9a4d0a; }
+/* Zeltplatz-Filter */
+#camp-btn.on { background: #38b000; color: #fff; border-color: #38b000; box-shadow: 0 0 0 2px #38b000; }
+.camp-sw { display: inline-block; width: 10px; height: 10px; border-radius: 2px; vertical-align: middle; opacity: 0.8; }
