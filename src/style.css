@@ -258,9 +258,10 @@ button.undo:disabled { opacity: 0.4; }
 .block-river { border-left-color: #1f78b4; background: #1f78b412; }
 .block-river .modes button.on, .block-river #load-preset { background: #1f78b4; color: #fff; border-color: #1f78b4; }
 .block-hike { border-left-color: #2e7d32; background: #2e7d3212; }
-.hike-main { flex: 1; background: #fff; color: #1b5e20; border: 2px solid #2e7d32; font-weight: 600; }
+.hike-main { flex: 1; background: #2e7d32; color: #fff; border: 2px solid #2e7d32; font-weight: 600; }
+.hike-main:hover { background: #276b2b; }
 .hike-row { display: flex; gap: 6px; margin-bottom: 6px; }
-#hike-btn.on, #draw-btn.on { background: #2e7d32; color: #fff; border-color: #2e7d32; box-shadow: 0 0 0 2px #2e7d32; }
+#hike-btn.on, #draw-btn.on { background: #1b5e20; color: #fff; border-color: #fff; box-shadow: 0 0 0 3px #1b5e20; }
 .block-tools { padding: 0; border-left: none; background: none; }
 /* Seitenleiste einklappen */
 .sidebar-toggle { position: absolute; left: 0; top: 50%; transform: translateY(-50%); z-index: 4; width: 26px; height: 64px; padding: 0; font-size: 1.4rem; font-weight: 700; background: var(--panel); color: var(--fg); border: 1px solid var(--line); border-left: none; border-radius: 0 10px 10px 0; box-shadow: 1px 1px 4px #0003; }

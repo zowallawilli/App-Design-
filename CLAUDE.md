@@ -142,10 +142,10 @@ nicht zu leicht eingestuft werden – deshalb „kombiniert“ (schwierigere aus
   am Fluss **nur Ein-/Ausstieg ziehbar** (keine Zwischen-Wegpunkte). Zu Fuß **grün** (#2e7d32) statt orange. Aus der Oberfläche
   entfernt (Code bleibt, Eingaben versteckt): NVE-Schlüssel, Schwallstellen-Erkennung + GitHub-Schlüssel, Engstellen (`opt-width`).
   Ladeanzeige (`#map-loading`, `#loading`, Zähler `track()`). **Ein GPX-Knopf** unten (`#export-panel`, `gpxText()` = ganze Tour).
-  Pegel = blaues Symbol „Pegel“ (`.gauge-marker`), kein roter Punkt mehr.
+  Pegel = blaues Symbol „Pegel“ (`.gauge-marker`), kein roter Punkt mehr. Zu-Fuß-Knöpfe dunkelgrün gefüllt (wie „Laden“, 01.12.2026).
 - Nutzer 30.11.2026 (2): **Zeltplatz-Filter** (`#camp-btn`, `src/camp.ts`) = nur Fläche zum Drüberlegen, ein-/ausschaltbar,
-  keine Einzelvorschläge – finale Plätze setzt der Nutzer (Fläche anklicken → eigene Stelle „Lagerplatz“). Hochwasser nie
-  ausschließen, nur gelb markieren (< 2 m über Wasser). Wald bestmöglich ausschließen (OSM + Sentinel-2), Straßen/Gebäude
+  keine Einzelvorschläge – finale Plätze setzt der Nutzer **nur über „Eigene Stellen“** (Flächenklick löst nichts aus, Nutzer
+  01.12.2026). Alle Flächen **nur grün** (keine Gelb-Stufe, Modell zu grob); Hochwasser nie ausschließen. Wald bestmöglich ausschließen (OSM + Sentinel-2), Straßen/Gebäude
   ausschließen, Hang bis 8 %, Platz für ≥ 5 Zelte. Gilt auch für Verbindungswege (Wasser = jedes Gewässer ≤ 100 m).
 
 ## Eigene Stellen / OSM (Nutzerentscheidung 26.11.2026)

@@ -43,6 +43,7 @@ const check = (name, ok, info = '') => { results.push([ok ? 'OK ' : 'FEHLER', na
   const loadSeen = await page.waitForSelector('#map-loading:not([hidden])', { timeout: 5000 }).then(() => true).catch(() => false);
   await waitIdle();
   check('Ladebalken während der Analyse', loadSeen);
+  check('Zu-Fuß-Knöpfe dunkelgrün hinterlegt (wie „Laden“ bei Paddeln)', (await page.$$eval('.block-hike .hike-main', (bs) => bs.map((b) => getComputedStyle(b).backgroundColor))).every((c) => c === 'rgb(46, 125, 50)'));
   check('Ballast entfernt: kein NVE-/GitHub-Schlüssel, keine Engstellen-/Schwallstellen-Option, ein GPX-Knopf', !(await page.isVisible('#nve-key')) && !(await page.isVisible('#gh-token')) && !(await page.isVisible('#opt-width')) && !(await page.isVisible('#opt-ww')) && (await page.locator('#tour-gpx, #tour-gpx-bottom').count()) === 0 && (await page.locator('#exp-gpx').count()) === 1);
   check('Referenz: Ergebnis mit OSM + Sentinel-2', await resultsVisible() && /OpenStreetMap/.test(await stat('Flusslinie')) && /Sentinel-2/.test(await stat('Flusslinie')), `${await stat('Flusslinie')} · ${await stat('Länge')} · ${await stat('Ø Gefälle')} · Literatur: ${await stat('Literatur')} · Status: ${await status()}`);
   check('Referenz: Name', (await page.textContent('#res-title')).includes('Na Logu'), await page.textContent('#res-title'));
@@ -200,6 +201,12 @@ const check = (name, ok, info = '') => { results.push([ok ? 'OK ' : 'FEHLER', na
     const info = (await page.textContent('#camp-info')).replace(/\s+/g, ' ');
     const nF = await page.evaluate(() => window.__map.getSource('camp')._data.features?.length ?? 0);
     const vis = await page.evaluate(() => window.__map.getLayoutProperty('camp-fill', 'visibility'));
+    // nur grün, Klick auf die Fläche setzt keinen Lagerplatz (nur über „Eigene Stellen“)
+    const fc = await page.evaluate(() => JSON.stringify(window.__map.getPaintProperty('camp-fill', 'fill-color')));
+    const cp = await page.evaluate(() => { const f = window.__map.getSource('camp')._data.features?.[0]; if (!f) return null; const r = f.geometry.coordinates[0]; const xs = r.map((q) => q[0]), ys = r.map((q) => q[1]); return [(Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...ys) + Math.max(...ys)) / 2]; });
+    let pop = 0;
+    if (cp) { await view(cp, 16); await page.waitForTimeout(800); await clickLL(cp); await page.waitForTimeout(500); pop = await page.locator('.maplibregl-popup button[data-camp]').count(); if (await page.locator('.maplibregl-popup').count()) await page.keyboard.press('Escape'); }
+    check('Zeltflächen nur grün, Flächenklick setzt keinen Lagerplatz', fc === '"#38b000"' && !/knapp über dem Wasser/.test(info) && /Eigene Stellen/.test(info) && pop === 0, `${fc} · Popup-Knopf ${pop}`);
     await page.click('#camp-btn');
     const off = await page.evaluate(() => window.__map.getLayoutProperty('camp-fill', 'visibility')) === 'none' && !(await page.isVisible('#camp-info'));
     check('Zeltplatz-Filter: Flächen ein-/ausschaltbar', /Fläche/.test(info) && nF > 0 && vis === 'visible' && off, `${nF} Rechtecke · ${info.slice(0, 120)}`);
