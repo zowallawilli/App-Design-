@@ -238,7 +238,8 @@ App den Abfluss am Aufnahmetag des Bildes – so wird die Wellengröße mit dem 
 
 Knopf **„Zeltplatz-Filter“** im Tour-Feld: legt mögliche Lagerflächen entlang aller Flussabschnitte und Verbindungswege
 der Tour als Fläche über die Karte (nochmal klicken = ausblenden). Die App schlägt bewusst **keine einzelnen Plätze** vor –
-Fläche anklicken → „Lagerplatz hier setzen“ legt eine eigene Stelle „Lagerplatz“ an (gespeichert, im GPX).
+Alle potenziell geeigneten Flächen sind **grün** (keine Abstufung – das Modell ist dafür zu grob). Den Lagerplatz setzt du
+selbst über **„Eigene Stellen“ → Lagerplatz** (gespeichert, im GPX); ein Klick auf die Fläche löst nichts aus (seit 01.12.2026).
 
 | Kriterium | Umsetzung (`src/camp.ts`, `CAMP`) |
 |---|---|
@@ -248,7 +249,7 @@ Fläche anklicken → „Lagerplatz hier setzen“ legt eine eigene Stelle „La
 | kein Wald | OSM-Wald und Gebüsch (Lichtungen bleiben frei) **plus** Sentinel-2: dunkles Grün (< 430) bei dichter Vegetation (NDVI > 0,72) – Schwellen abgeglichen an OSM-Wald Soča, Sanna, Sjoa; erfasst nicht kartierte Baumgruppen |
 | Abstand | ≥ 30 m zu Straßen/Bahn (Pfade und Fahrwege zählen nicht), ≥ 50 m zu Gebäuden und Siedlungsflächen |
 | Platz für ≥ 5 Zelte | zusammenhängend ≥ 150 m², jede Teilfläche nimmt ein 12-m-Quadrat auf (keine schmalen Streifen) |
-| Hochwasser | **kein Ausschluss** (Nutzer entscheidet): gelb = weniger als 2 m über dem Wasser. Wasserspiegel am Fluss aus dem geglätteten Flussprofil (das Höhenmodell liegt in Schluchten oft zu hoch), sonst Höhenmodell |
+| Hochwasser | **kein Ausschluss**, keine eigene Farbe (Nutzer entscheidet; bis 30.11.2026 gelb = weniger als 2 m über dem Wasser). Wasserspiegel am Fluss aus dem geglätteten Flussprofil (das Höhenmodell liegt in Schluchten oft zu hoch), sonst Höhenmodell |
 
 Daten: OpenFreeMap-Vektorkacheln Zoom 14 (Gebäude, Gebüsch), Sentinel-2 wie beim Flusslauf; Strecke in 3-km-Stücken.
 Grenzen: Blöcke, Wurzeln, Mikrorelief (außer Norwegen), Privatgrund, Schutzgebiete, Felder/Weiden werden nicht erkannt –

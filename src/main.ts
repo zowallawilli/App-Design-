@@ -103,10 +103,10 @@ const style: StyleSpecification = {
       source: k,
       layout: { visibility: (k === "esri" ? "visible" : "none") as "visible" | "none" },
     })),
-    // Zeltplatz-Filter: mögliche Lagerflächen (grün), knapp über dem Wasserspiegel (gelb)
+    // Zeltplatz-Filter: mögliche Lagerflächen (nur grün – Modell zu grob für eine Abstufung; Nutzer 01.12.2026)
     {
       id: "camp-fill", type: "fill", source: "camp", layout: { visibility: "none" },
-      paint: { "fill-color": ["case", ["get", "low"], "#ffd60a", "#38b000"], "fill-opacity": 0.5, "fill-antialias": false },
+      paint: { "fill-color": "#38b000", "fill-opacity": 0.5, "fill-antialias": false },
     },
     { id: "river", type: "line", source: "river", paint: { "line-color": "#7fd3ff", "line-width": 3, "line-opacity": 0.85 } },
     // Nebenflüsse (anklicken = analysieren)
@@ -818,10 +818,10 @@ async function updateCamp() {
   const n = new Set(features.map((f) => `${f.properties!.area}`)).size;
   info.hidden = false;
   info.innerHTML =
-    `<span class="camp-sw" style="background:#38b000"></span> mögliche Zeltfläche · <span class="camp-sw" style="background:#ffd60a"></span> knapp über dem Wasser (&lt; ${CAMP.lowM} m) – Hochwasser selbst prüfen<br>` +
+    `<span class="camp-sw" style="background:#38b000"></span> potenziell geeignete Zeltfläche – Hochwasser selbst prüfen<br>` +
     (features.length ? `${n} Fläche${n === 1 ? "" : "n"} gefunden. ` : "Keine geeignete Fläche gefunden. ") +
     `Eben (&lt; ${Math.round(CAMP.maxSlope * 100)} %), ≤ ${CAMP.maxWaterM} m zum Wasser, Platz für ≥ 5 Zelte, kein Wald/Gebüsch (OSM + Satellitenbild)/Sumpf, ≥ ${CAMP.roadM} m von Straßen und ${CAMP.buildingM} m von Gebäuden. ` +
-    `Aus Höhenmodell und OSM – nicht geprüft, im Luftbild nachsehen. Fläche anklicken → Lagerplatz setzen.` +
+    `Aus Höhenmodell und OSM – nicht geprüft, im Luftbild nachsehen. Lagerplatz über „Eigene Stellen“ setzen.` +
     (failed ? ` <b>${failed} Abschnitt${failed === 1 ? "" : "e"} konnte${failed === 1 ? "" : "n"} nicht geladen werden.</b>` : "");
 }
 function setCamp(on: boolean) {
@@ -832,32 +832,6 @@ function setCamp(on: boolean) {
   else { campRun++; $("camp-info").hidden = true; }
 }
 $("camp-btn").addEventListener("click", () => setCamp(!campOn));
-map.on("click", "camp-fill", (e) => {
-  if (mode !== "idle" || busy || movingLabel) return;
-  // Strecke, Verbindungsweg, Nebenfluss haben Vorrang
-  const other = map.queryRenderedFeatures(e.point, { layers: ["section", "tour-river", "tour-hike", "tribs-hit"].filter((l) => map.getLayer(l)) });
-  if (other.length) return;
-  const pr = e.features?.[0]?.properties ?? {};
-  const p: LngLat = [e.lngLat.lng, e.lngLat.lat];
-  const box = document.createElement("div");
-  box.className = "ww-popup";
-  const h = typeof pr.h === "number" ? pr.h : null;
-  box.innerHTML =
-    `<b>Mögliche Zeltfläche</b><br><span class="hint">ca. ${fmtArea(pr.area)} eben · ${h === null ? "Höhe über Wasser unbekannt" : `ca. ${Math.max(0, h).toFixed(1).replace(".", ",")} m über dem Wasser`}${pr.low ? " – <b>Hochwasser prüfen</b>" : ""} (Höhenmodell, grob)</span>` +
-    `<div class="row"><button data-camp>${icon(KIND_ICON.lager, 14, "currentColor")} Lagerplatz hier setzen</button></div>`;
-  const pop = new maplibregl.Popup({ closeButton: true, maxWidth: "280px" }).setLngLat(e.lngLat).setDOMContent(box).addTo(map);
-  box.querySelector("button[data-camp]")!.addEventListener("click", () => {
-    pushUndo();
-    wwLabels.push({ p, schwall: false, kind: "lager", show: true, date: new Date().toISOString().slice(0, 10) });
-    afterLabelChange();
-    pop.remove();
-    setStatus("Lagerplatz gesetzt (eigene Stelle – anklicken zum Bearbeiten, im GPX enthalten).");
-  });
-  keepPopupVisible(pop);
-});
-map.on("mouseenter", "camp-fill", () => { if (mode === "idle") map.getCanvas().style.cursor = "pointer"; });
-map.on("mouseleave", "camp-fill", () => { if (mode === "idle") map.getCanvas().style.cursor = ""; });
-const fmtArea = (a: number) => (a >= 10000 ? `${(a / 10000).toFixed(1).replace(".", ",")} ha` : `${Math.round(a / 10) * 10} m²`);
 
 // ---------- Tour im Browser speichern und beim Neustart wiederherstellen ----------
 const TRIP_KEY = "packraft.trip";
