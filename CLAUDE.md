@@ -38,6 +38,7 @@ Im Dev-Modus ist die Karte als `window.__map` erreichbar (für e2e-Klicks).
 |---|---|
 | `src/main.ts` | Karte, Zustand (`current`, `trip`, `routeEdit` … + Setter), Modi, Analyse-Ablauf, Ereignis-Verdrahtung (~1.400 Zeilen, seit 02.12.2026 aufgeteilt) |
 | `src/ui/*.ts` | aus main.ts ausgelagert: `flow` (Pegel/Luftbild-Anzeige, Wucht), `tour` (Liste, Speichern/Wiederherstellen), `edit` (Wegpunkte), `ownPlaces` (eigene Stellen), `places` (Gefahren, OSM, Stellen-Tour), `chart` (Höhenprofil), `tribs` (Nebenflüsse, Flussname), `camp`, `favoritesUi`, `exportUi`, `mobile` |
+| `src/shareLink.ts`, `src/notes.ts` | Tour-Link kodieren/dekodieren; Checklisten-Felder |
 | `src/frozen/` | eingefrorene Funktionen (Schwallstellen-Erkennung/Lernen, GitHub-Upload, Engstellen, NVE, Wetter) – siehe `src/frozen/README.md` |
 | `src/hike.ts` | Verbindungswege zu Fuß: Dijkstra über Gehzeit (Tobler, weglos/Wasser/Gletscher-Faktoren), Fluss→Fluss (Mehrfachstart), Alternativen, DIN-33466-Zeit |
 | `src/icons.ts` | Strich-Symbole für eigene und OSM-Stellen (sprachunabhängig, keine Buchstaben) |
@@ -171,6 +172,14 @@ nicht zu leicht eingestuft werden – deshalb „kombiniert“ (schwierigere aus
   **keine Top-Level-Seiteneffekte in ui/*-Modulen**, nur Funktionen/Konstanten; Verdrahtung über `init…()` aus main).
   Zuweisen nur über Setter (`setCurrent`, `setRouteEditRaw`, `setSelectedD`, `setLabelPopup`, `setMovingLabel`,
   `nextRunId`, `markDragEnd`).
+
+- Nutzer 02.12.2026 (Schritt C): **Tour-Link** (`src/shareLink.ts`, `src/ui/share.ts`): Tour (Linien ausgedünnt ≤ 3 m),
+  angezeigte eigene Stellen, Checklisten → JSON → deflate-raw → Base64url hinter `#t=`; Öffnen mit Rückfrage, ersetzt die Tour
+  (↶ möglich), Hash wird danach entfernt; > 60 000 Zeichen → Hinweis „GPX teilen“. **Checkliste** je Abschnitt
+  (`src/notes.ts`: Genehmigung, Shuttle, Notausstiege, Mobilfunk, Literatur, Notiz) im Tour-Eintrag, gespeichert, im Link,
+  im GPX (`<desc>` „Checkliste: …“), im Bericht. **Tourbericht** (`src/ui/report.ts`, `#report` + `@media print`,
+  `window.print()` → „Als PDF sichern“): Kartenbild, Kennzahlen, Profil-SVG, Stellen mit Google-Maps-Links, Pegel, Checkliste.
+  **Hinweis beim ersten Öffnen** (`#first-hint`, localStorage `packraft.hintSeen`): Planungshilfe, ersetzt keine Besichtigung.
 
 ## Eigene Stellen / OSM (Nutzerentscheidung 26.11.2026)
 - Automatische Schwallstellen-Erkennung **eingefroren**: Standard aus (`opt-ww`, localStorage `packraft.wwAuto`), nur unter

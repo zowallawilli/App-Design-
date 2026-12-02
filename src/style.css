@@ -320,3 +320,47 @@ button.undo:disabled { opacity: 0.4; }
   .mobile-bar { order: 2; }
 }
 .storage-warn { background: var(--warn-bg); color: var(--warn-fg); border-radius: 6px; padding: 6px 8px; font-size: 0.85rem; margin: 6px 0 0; }
+
+/* Checkliste je Abschnitt (Nutzer 02.12.2026) */
+.checklist { grid-column: 1 / -1; margin: 2px 0 6px 10px; font-size: 0.85rem; }
+.checklist summary { cursor: pointer; font-weight: 600; padding: 2px 0; }
+.checklist .note-field { display: grid; gap: 2px; margin-top: 6px; }
+.checklist .note-field span { font-size: 0.78rem; color: var(--muted); }
+.checklist textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 4px 6px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--fg); resize: vertical; }
+.share-link-out { width: 100%; box-sizing: border-box; margin-top: 6px; font-size: 0.78rem; padding: 4px 6px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--fg); }
+
+/* Hinweis beim ersten Öffnen */
+.first-hint { position: fixed; inset: 0; z-index: 50; background: rgb(0 0 0 / 0.45); display: grid; place-items: center; padding: 16px; }
+.first-hint[hidden] { display: none; }
+.first-hint-box { max-width: 460px; background: var(--panel); color: var(--fg); border-radius: 12px; padding: 18px 20px; box-shadow: 0 8px 30px rgb(0 0 0 / 0.35); }
+.first-hint-box h2 { margin: 0 0 8px; font-size: 1.1rem; }
+.first-hint-box p { margin: 0 0 14px; line-height: 1.45; font-size: 0.92rem; }
+.first-hint-box button { width: 100%; padding: 10px; }
+
+/* Tourbericht: nur beim Drucken sichtbar */
+.report { display: none; }
+@media print {
+  @page { margin: 14mm; }
+  html, body { background: #fff !important; color: #111 !important; height: auto !important; overflow: visible !important; }
+  #app, .first-hint, .maplibregl-popup { display: none !important; }
+  .report { display: block; font: 10.5pt/1.4 system-ui, sans-serif; color: #111; }
+  .report a { color: #0b4f8a; text-decoration: none; }
+  .rp-head h1 { margin: 0; font-size: 18pt; }
+  .rp-head p { margin: 2px 0 10px; color: #444; }
+  .rp-map { width: 100%; max-height: 120mm; object-fit: contain; border: 1px solid #ccc; margin-bottom: 8px; }
+  .rp-item { break-inside: avoid-page; border-top: 1px solid #bbb; padding-top: 6px; margin-top: 10px; }
+  .rp-item h3 { margin: 0 0 4px; font-size: 13pt; }
+  .rp-item h4 { margin: 8px 0 2px; font-size: 10.5pt; }
+  .rp-kind { font-size: 8.5pt; font-weight: 600; color: #fff; background: #1f78b4; border-radius: 4px; padding: 1px 5px; vertical-align: middle; }
+  .rp-kind.rp-hike { background: #2e7d32; }
+  .rp-stats { border-collapse: collapse; width: 100%; font-size: 9.5pt; }
+  .rp-stats td { padding: 1px 6px 1px 0; vertical-align: top; }
+  .rp-stats td:nth-child(odd) { color: #555; white-space: nowrap; }
+  .rp-profile { width: 100%; height: auto; margin: 4px 0; }
+  .rp-small { font-size: 9pt; color: #333; margin: 2px 0; }
+  .rp-list { margin: 2px 0; padding-left: 16px; font-size: 9.5pt; }
+  .rp-notes { display: grid; grid-template-columns: max-content 1fr; gap: 1px 10px; margin: 2px 0; font-size: 9.5pt; }
+  .rp-notes dt { color: #555; }
+  .rp-notes dd { margin: 0; }
+  .rp-foot { margin-top: 14px; font-size: 8.5pt; color: #555; border-top: 1px solid #bbb; padding-top: 6px; }
+}

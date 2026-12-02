@@ -9,6 +9,7 @@ import { campOn, scheduleCamp } from "./camp";
 import { type LngLat, haversine } from "../geo";
 import { simplifyLine, simplifyIdx, isQuotaError, usedBytes, QUOTA_BYTES, WARN_SHARE } from "../storage";
 import { type HikeResult } from "../hike";
+import { cleanNotes, NOTE_FIELDS, notesText, type Notes } from "../notes";
 import { cacheGet, cacheKey } from "../resultCache";
 import { $, type CachedCur, type RouteEdit, type TourItem, activate, active, analysisSettings, current, fmtKm, map, pushUndo, removeItem, resetAll, routeEdit, runAnalysis, setRouteEditRaw, setStatus, src, trip } from "../main";
 
@@ -91,6 +92,7 @@ export function renderTour() {
       star.addEventListener("click", () => toggleFavorite(fs));
     }
     li.append(b, star, del);
+    if (i === active) li.appendChild(checklistEl(t));
     if (t.kind === "weg" && t.hike && i === active) {
       const alts = document.createElement("ol");
       alts.className = "hike-alts";
@@ -133,6 +135,34 @@ export function renderTour() {
   $("tour-sum").textContent = trip.length ? `Gesamt ${fmtKm(sumKm)}${sumH ? ` · Fußwege ~${fmtH(sumH)} (DIN 33466, ohne Pausen und Gepäckzuschlag)` : ""}` : "";
 }
 
+/** Checkliste des aktiven Abschnitts (aufklappbar); Eingaben werden sofort gespeichert, ohne die Liste neu zu bauen */
+function checklistEl(t: TourItem): HTMLElement {
+  const d = document.createElement("details");
+  d.className = "checklist";
+  const filled = notesText(t.notes);
+  d.open = checklistOpen;
+  d.addEventListener("toggle", () => (checklistOpen = d.open));
+  d.innerHTML = `<summary>Checkliste${filled ? ` <span class="hint">(${Object.keys(cleanNotes(t.notes) ?? {}).length} ausgefüllt)</span>` : ""}</summary>`;
+  for (const [k, label, ph] of NOTE_FIELDS) {
+    const lab = document.createElement("label");
+    lab.className = "note-field";
+    lab.innerHTML = `<span>${label}</span>`;
+    const ta = document.createElement("textarea");
+    ta.rows = k === "note" ? 2 : 1;
+    ta.placeholder = ph;
+    ta.dataset.note = k;
+    ta.value = t.notes?.[k] ?? "";
+    ta.addEventListener("input", () => {
+      t.notes = { ...(t.notes ?? {}), [k]: ta.value };
+      saveTrip();
+    });
+    lab.appendChild(ta);
+    d.appendChild(lab);
+  }
+  return d;
+}
+let checklistOpen = false;
+
 // ---------- Tour im Browser speichern und beim Neustart wiederherstellen ----------
 export const TRIP_KEY = "packraft.trip";
 
@@ -142,22 +172,26 @@ export const r5 = (p: LngLat): LngLat => [Math.round(p[0] * 1e5) / 1e5, Math.rou
 export let restoring = false;
 
 export function tripPayload(thin: boolean) {
+  return JSON.stringify(tripData(thin));
+}
+/** Tour als Daten (für Speicher und Tour-Link) */
+export function tripData(thin: boolean): SavedTrip {
   // ausgedünnt (nur wenn der Speicher voll ist): gerade Stücke ohne Zwischenpunkte, Abweichung ≤ 3 m
   const L = (l: LngLat[]) => (thin ? simplifyLine(l, 3) : l).map(r5);
   const items = trip.flatMap((t): unknown[] => {
     if (t.kind === "fluss") {
       const sec = t.last ?? (t.cur ? { line: t.cur.analysis.profile.map((q) => q.p), name: t.cur.name, source: t.cur.source, literature: t.cur.literature } : null);
       if (!sec) return [];
-      return [{ kind: "fluss", name: t.cur?.name ?? sec.name, source: sec.source, literature: sec.literature, line: L(sec.line),
+      return [{ kind: "fluss", name: t.cur?.name ?? sec.name, source: sec.source, literature: sec.literature, line: L(sec.line), notes: cleanNotes(t.notes),
         edit: t.edit ? { anchors: t.edit.anchors.map(r5), parts: t.edit.parts.map(L), traced: t.edit.traced } : null }];
     }
-    return [{ kind: "weg", own: t.own, sel: t.sel ?? 0, hike: (t.hike ?? []).map((h) => {
+    return [{ kind: "weg", own: t.own, sel: t.sel ?? 0, notes: cleanNotes(t.notes), hike: (t.hike ?? []).map((h) => {
       const idx = thin ? simplifyIdx(h.line, 3) : h.line.map((_, k) => k);
       return { ...h, line: idx.map((k) => r5(h.line[k])), dist: [], elev: idx.map((k) => Math.round(h.elev[k])) };
     }),
       edit: t.edit ? { kind: "weg", anchors: t.edit.anchors.map(r5), parts: t.edit.parts.map(L), traced: t.edit.traced, offTrail: t.edit.offTrail } : null }];
   });
-  return JSON.stringify({ v: 1, active, items });
+  return { v: 1, active, items: items as SavedTrip["items"] };
 }
 
 export function saveTrip() {
@@ -190,9 +224,12 @@ export function storageWarn(text: string) {
 }
 
 /** gespeicherte Tour neu aufbauen: Flüsse neu analysieren (Höhen/Pegel aktuell), Verbindungswege direkt */
-export async function restoreTrip() {
-  let saved: { active: number; items: ({ kind: "fluss"; name: string; source: string; literature?: string; line: LngLat[]; edit: RouteEdit | null } | { kind: "weg"; own?: boolean; sel: number; hike: HikeResult[]; edit?: RouteEdit | null })[] } | null = null;
-  try { saved = JSON.parse(localStorage.getItem(TRIP_KEY) ?? "null"); } catch { saved = null; }
+export type SavedTrip = { v?: number; active: number; items: ({ kind: "fluss"; name: string; source: string; literature?: string; line: LngLat[]; edit: RouteEdit | null; notes?: Notes } | { kind: "weg"; own?: boolean; sel: number; hike: HikeResult[]; edit?: RouteEdit | null; notes?: Notes })[] };
+
+/** Tour aufbauen – aus dem Browser-Speicher oder (Tour-Link) aus übergebenen Daten */
+export async function restoreTrip(given?: SavedTrip, label = "Tour wiederhergestellt") {
+  let saved: SavedTrip | null = given ?? null;
+  if (!given) try { saved = JSON.parse(localStorage.getItem(TRIP_KEY) ?? "null"); } catch { saved = null; }
   if (!saved?.items?.length) return;
   restoring = true;
   let fromCache = 0;
@@ -205,22 +242,24 @@ export async function restoreTrip() {
           for (let i = 1; i < h.line.length; i++) dist.push(dist[i - 1] + haversine(h.line[i - 1], h.line[i]));
           return { ...h, dist };
         };
-        trip.push({ kind: "weg", own: it.own, sel: it.sel, hike: it.hike.map(withDist), edit: it.edit ?? undefined });
+        trip.push({ kind: "weg", own: it.own, sel: it.sel, hike: it.hike.map(withDist), edit: it.edit ?? undefined, notes: cleanNotes(it.notes) });
         continue;
       }
       // schnell: letztes Ergebnis aus dem Zwischenspeicher (nicht mit der experimentellen Schwallstellen-Suche)
       const edit: RouteEdit | null = it.edit ? { kind: "fluss", anchors: it.edit.anchors, parts: it.edit.parts, traced: it.edit.traced } : null;
       const hit = $<HTMLInputElement>("opt-ww").checked ? null : await cacheGet<CachedCur>(cacheKey(it.line, analysisSettings()));
       if (hit?.analysis?.profile?.length) {
-        trip.push({ kind: "fluss", cur: { ...hit, name: it.name }, edit, last: { line: it.line, name: it.name, source: it.source, literature: it.literature } });
+        trip.push({ kind: "fluss", cur: { ...hit, name: it.name }, edit, last: { line: it.line, name: it.name, source: it.source, literature: it.literature }, notes: cleanNotes(it.notes) });
         fromCache++;
         continue;
       }
       resetAll();
       setRouteEditRaw(edit);
       src("river").setData({ type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: it.line } });
+      const n0 = trip.length;
       const ok = await runAnalysis(it.line, it.name, it.source, "", it.literature);
       if (!ok) trip.push({ kind: "fluss", last: { line: it.line, name: it.name, source: it.source, literature: it.literature }, edit: routeEdit }); // später erneut versuchen
+      if (trip.length > n0) trip[trip.length - 1].notes = cleanNotes(it.notes);
     }
   } finally {
     restoring = false;
@@ -228,5 +267,5 @@ export async function restoreTrip() {
   const a = Math.min(Math.max(0, saved.active), trip.length - 1);
   if (trip[a]?.cur || trip[a]?.kind === "weg") activate(a);
   else renderTour();
-  setStatus(`Tour wiederhergestellt: ${trip.length} Abschnitt${trip.length === 1 ? "" : "e"}${fromCache ? ` (${fromCache} aus dem Zwischenspeicher, Pegel/Luftbild aktuell)` : ""}. „Zurücksetzen“ löscht sie.`);
+  setStatus(`${label}: ${trip.length} Abschnitt${trip.length === 1 ? "" : "e"}${fromCache ? ` (${fromCache} aus dem Zwischenspeicher, Pegel/Luftbild aktuell)` : ""}. „Zurücksetzen“ löscht sie.`);
 }

@@ -27,6 +27,9 @@ const retried = [];
   await page.addInitScript(() => { if (!localStorage.getItem('packraft.wwLabels')) localStorage.setItem('packraft.wwLabels', JSON.stringify([{ p: [13.5694, 46.3242], schwall: false, date: '2026-11-26' }])); });
   await page.goto('http://localhost:5173/');
   await page.waitForFunction(() => window.__map && window.__map.loaded());
+  // Hinweis beim ersten Öffnen: Planungshilfe, ersetzt keine Besichtigung
+  const hintShown = await page.isVisible('#first-hint') && /Besichtigung/.test(await page.textContent('#first-hint'));
+  await page.click('#first-hint-ok').catch(() => {});
 
   const status = () => page.textContent('#status');
   const stat = async (k) => page.evaluate((k) => { const dts = [...document.querySelectorAll('#results dt')]; const dt = dts.find(d => d.textContent === k); return dt ? dt.nextElementSibling.textContent : null; }, k);
@@ -476,6 +479,41 @@ const retried = [];
     const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#exp-gpx')]);
     const g = fs.readFileSync(await dl.path(), 'utf8');
     check('Tour-GPX: Flussabschnitte + Verbindungsweg', (g.match(/<trk>/g) || []).length >= 3 && /<name>[12] Verbindungsweg|<name>3 Verbindungsweg/.test(g) && /Steil km/.test(g) && /<type>Wandern<\/type>/.test(g) && !/Höchster Punkt/.test(g) && /<name>Einstieg 1 /.test(g), `${(g.match(/<trk>/g) || []).length} Tracks`);
+    // Checkliste am aktiven Abschnitt (Verbindungsweg) und am Fluss 1 – gespeichert, im GPX
+    await page.click('#tour-list > li.active .checklist summary');
+    await page.fill('#tour-list > li.active .checklist textarea[data-note="permit"]', 'Testgenehmigung & Co');
+    await page.locator('#tour-list > li').first().locator('.tour-item').click(); await page.waitForTimeout(800);
+    await page.fill('#tour-list > li.active .checklist textarea[data-note="exits"]', 'Notausstieg Brücke km 2');
+    const savedNotes = await page.evaluate(() => localStorage.getItem('packraft.trip') || '');
+    const [dlc] = await Promise.all([page.waitForEvent('download'), page.click('#exp-gpx')]);
+    const gc = fs.readFileSync(await dlc.path(), 'utf8');
+    check('Checkliste: gespeichert und im GPX (Fluss + Verbindungsweg)', /Notausstieg Brücke km 2/.test(savedNotes) && /Testgenehmigung/.test(savedNotes) && /Checkliste: Notausstiege: Notausstieg Brücke km 2/.test(gc) && /Checkliste: Genehmigung: Testgenehmigung &amp; Co/.test(gc));
+    // Tourbericht (Druckansicht): print abfangen, Inhalt prüfen
+    await page.evaluate(() => { window.__printed = 0; window.print = () => { window.__printed++; }; });
+    await page.click('#exp-report');
+    await page.waitForFunction(() => window.__printed > 0, null, { timeout: 30000 }).catch(() => {});
+    const rep = (await page.textContent('#report')).replace(/\s+/g, ' ');
+    const repImg = await page.locator('#report img.rp-map').count();
+    check('Tourbericht: Abschnitte, Kennzahlen, Stellen mit Koordinaten, Checkliste, Hinweis', /Koritnica/.test(rep) && /Verbindungsweg/.test(rep) && /Höhenverlust/.test(rep) && /Gehzeit/.test(rep) && /Notausstieg Brücke km 2/.test(rep) && /ersetzen keine Besichtigung/.test(rep) && (await page.locator('#report a[href*="google.com/maps"]').count()) >= 4 && (await page.locator('#report svg.rp-profile').count()) >= 2, `${repImg ? 'mit' : 'ohne'} Kartenbild · ${rep.slice(0, 120)}`);
+    // Tour-Link: in einem frischen Browser öffnen → gleiche Tour mit Checkliste und eigenen Stellen
+    await page.click('#exp-link'); await page.waitForTimeout(800);
+    const link = await page.inputValue('#share-link-out');
+    const nItems = await page.locator('#tour-list > li').count();
+    const ctx2 = await browser.newContext({ viewport: { width: 1400, height: 900 } });
+    const p2 = await ctx2.newPage();
+    p2.on('dialog', (d) => d.accept());
+    p2.on('pageerror', (e) => errors.push('Link-Seite: ' + e.message));
+    await p2.goto(link.replace(/^https?:\/\/[^/]+/, 'http://localhost:5173'));
+    await p2.waitForFunction(() => window.__map && window.__map.loaded());
+    const hint2 = await p2.isVisible('#first-hint');
+    await p2.click('#first-hint-ok').catch(() => {});
+    await p2.waitForFunction(() => /Geteilte Tour übernommen/.test(document.querySelector('#status').textContent), null, { timeout: 300000 }).catch(() => {});
+    const t5 = (await p2.textContent('#tour-list')).replace(/\s+/g, ' ');
+    const n2 = await p2.locator('#tour-list > li').count();
+    const trip2 = await p2.evaluate(() => localStorage.getItem('packraft.trip') || '');
+    const hashGone = !(await p2.evaluate(() => location.hash));
+    check('Tour-Link: öffnet in frischem Browser mit Rückfrage, gleiche Abschnitte + Checkliste, Link danach aus der Adresse', /^http.*#t=[A-Za-z0-9_-]+$/.test(link) && link.length < 60000 && n2 === nItems && /Koritnica/.test(t5) && /Verbindungsweg/.test(t5) && /Notausstieg Brücke km 2/.test(trip2) && hashGone && hint2, `${Math.round(link.length / 100) / 10}k Zeichen · ${n2}/${nItems} Abschnitte · ${t5.slice(0, 100)}`);
+    await ctx2.close();
     // Favoriten: ☆ am ersten Flussabschnitt der Tour
     await page.locator('#tour-list > li').first().locator('.fav-star').click(); await page.waitForTimeout(300);
     const fav1 = (await page.textContent('#fav-list')).replace(/\s+/g, ' ');
@@ -533,6 +571,7 @@ const retried = [];
   await page.keyboard.press('Escape');
   check('Handy: Werkzeugleiste (Ein-/Aus, Weg, Track, Stellen, ★, ↶), Anleitung unter der Karte', mb && mbOn);
   await page.setViewportSize({ width: 1400, height: 900 });
+  check('Hinweis beim ersten Öffnen (Planungshilfe), nach „Verstanden“ nicht mehr', hintShown && !(await page.isVisible('#first-hint')));
   check('Keine JS-Fehler', errors.length === 0, errors.join(' | '));
   for (const r of results) console.log(r.join('  '));
   if (retried.length) console.log('WIEDERHOLT (externe Quelle hakte, beim 2. Versuch geprüft):', retried.join(', '));

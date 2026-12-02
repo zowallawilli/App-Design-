@@ -223,6 +223,11 @@ App den Abfluss am Aufnahmetag des Bildes – so wird die Wellengröße mit dem 
 - **Favoriten-Namen** aus Ein- und Ausstiegsort („Sanna · Pians – Landeck“, Nominatim), ✎ zum Umbenennen.
 - **Speicher:** Linien werden auf ~1 m gerundet gespeichert; ist der Browser-Speicher voll, wird die Tour ausgedünnt
   gespeichert und im Tour-Feld gewarnt. Favoriten werden dabei nie gekürzt.
+- **Teilen & Bericht (02.12.2026):** „Tour-Link“ (unten bei Export) packt die ganze Tour samt eigenen Stellen und
+  Checklisten komprimiert in die Adresse – wer ihn öffnet, wird gefragt, ob er die Tour übernimmt. Je Abschnitt eine
+  **Checkliste** (Genehmigung, Shuttle/Anreise, Notausstiege, Mobilfunk/Notruf, Literatur, Notiz), auch im GPX. „Bericht
+  (PDF)“ öffnet eine Druckansicht (Übersichtskarte, Kennzahlen, Höhenprofile, Stellen mit Koordinaten-Links, Pegel,
+  Checklisten) → „Als PDF sichern“. Beim ersten Öffnen erscheint ein Hinweis: Planungshilfe, ersetzt keine Besichtigung.
 - **Favoriten** (seit 02.12.2026, ersetzen die Referenzstrecken): analysierten Flussabschnitt mit ☆ am Titel oder in
   der Tour-Liste merken (★ = gemerkt, nochmal klicken = entfernen). Die Liste steht im Block „Paddeln“: Klick analysiert den
   Abschnitt neu (aktueller Pegel, Luftbild) und hängt ihn an die Tour an; ✕ löscht ihn. Gespeichert nur in diesem Browser.
