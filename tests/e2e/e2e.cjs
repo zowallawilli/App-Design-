@@ -202,8 +202,8 @@ const retried = [];
     check('Hinweise gekürzt (Gaia-/OSM-Hinweis weg, Gefälle-Hinweis kurz)', (await page.getByText('So kommt die Strecke in Gaia').count()) === 0 && (await page.getByText('Hinweis zu OSM').count()) === 0 && discH < 60, `Hinweis ${Math.round(discH)} px hoch`);
     check('Höhenprofil einklappbar (mehr Platz für die Karte)', h1 > h0 + 100 && ph < 40 && (await page.locator('#profile svg').count()) > 0, `Karte ${Math.round(h0)} → ${Math.round(h1)} px, Leiste ${Math.round(ph)} px`);
   }
-  // Satellit aktuell (neueste Sentinel-2-Szene): Schnee/Eis, Wolken, Bild einblenden – keine Wassermenge/Abflusszahl
-  await page.waitForFunction(() => document.querySelector('.sat-now') && !/wird geladen/.test(document.querySelector('.sat-now').textContent), null, { timeout: 120000 }).catch(() => {});
+  // Aktuelles Satellitenbild (neueste Sentinel-2-Szene): nur Datum + Bild einblenden, keine Deutung (Schnee/Eis/Wasser)
+  await page.waitForFunction(() => document.querySelector('.sat-now') && !/wird gesucht/.test(document.querySelector('.sat-now').textContent), null, { timeout: 120000 }).catch(() => {});
   {
     const st = (await page.textContent('.sat-now').catch(() => '')).replace(/\s+/g, ' ');
     let shown = 'kein Bild';
@@ -213,8 +213,8 @@ const retried = [];
       shown = await page.evaluate(() => (window.__map.getLayer('sat-now') ? window.__map.getLayoutProperty('sat-now', 'visibility') : 'keine Ebene'));
       await page.click('#sat-toggle').catch(() => {});
     }
-    check('Satellit aktuell: Datum + Schnee/Eis, Bild einblendbar, keine Abflusszahl', (/Sentinel-2 vom \d\d\.\d\d\.\d{4}/.test(st) && /Schnee|Wolken/.test(st) && shown === 'visible') || /keine wolkenfreie|nicht verfügbar/.test(st), `${shown} · ${st.slice(0, 200)}`);
-    check('Satellit aktuell: keine Abflusszahl', !/m³/.test(st));
+    check('Aktuelles Satellitenbild: Datum, Bild einblendbar', (/Sentinel-2 vom \d\d\.\d\d\.\d{4}/.test(st) && shown === 'visible') || /keine wolkenfreie|nicht verfügbar/.test(st), `${shown} · ${st.slice(0, 200)}`);
+    check('Aktuelles Satellitenbild: keine Deutung (Schnee/Eis/Wasser/Abfluss)', !/m³|Schnee|Eis|vereist|Wassermenge/.test(st));
   }
   check('Regime (Gletscher/Schnee/Regen) statt Wetterdaten', /Abflussregime: (Gletscherfluss|Schneeschmelze|Regen)/.test(fi) && !/Open-Meteo|Wetterdaten|mm Regen/.test(fi), fi.slice(0, 200));
   await page.click('#tour-next'); await page.waitForTimeout(1500);
