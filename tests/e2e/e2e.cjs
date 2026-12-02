@@ -39,11 +39,15 @@ const check = (name, ok, info = '') => { results.push([ok ? 'OK ' : 'FEHLER', na
   const resultsVisible = () => page.isVisible('#results');
 
   // 1 Referenzstrecke mit OSM
-  await page.click('#load-preset');
+  await page.$eval('#load-preset', (b) => b.click());
   const loadSeen = await page.waitForSelector('#map-loading:not([hidden])', { timeout: 5000 }).then(() => true).catch(() => false);
   await waitIdle();
   check('Ladebalken während der Analyse', loadSeen);
-  check('Zu-Fuß-Knöpfe dunkelgrün hinterlegt (wie „Laden“ bei Paddeln)', (await page.$$eval('.block-hike .hike-main', (bs) => bs.map((b) => getComputedStyle(b).backgroundColor))).every((c) => c === 'rgb(46, 125, 50)'));
+  check('Referenzstrecke nicht mehr in der Oberfläche, Favoriten-Liste mit Hinweis', !(await page.isVisible('#preset')) && /Noch keine Favoriten/.test(await page.textContent('#fav-list')));
+  {
+    const bg = await page.$$eval('.block-hike .hike-main, [data-mode="route"]', (bs) => bs.map((b) => getComputedStyle(b).backgroundColor + '|' + getComputedStyle(b).color));
+    check('Zu-Fuß-Knöpfe sehen aus wie „Ein-/Ausstieg“', bg.length === 3 && bg.every((c) => c === bg[2]), bg.join(' · '));
+  }
   check('Ballast entfernt: kein NVE-/GitHub-Schlüssel, keine Engstellen-/Schwallstellen-Option, ein GPX-Knopf', !(await page.isVisible('#nve-key')) && !(await page.isVisible('#gh-token')) && !(await page.isVisible('#opt-width')) && !(await page.isVisible('#opt-ww')) && (await page.locator('#tour-gpx, #tour-gpx-bottom').count()) === 0 && (await page.locator('#exp-gpx').count()) === 1);
   check('Referenz: Ergebnis mit OSM + Sentinel-2', await resultsVisible() && /OpenStreetMap/.test(await stat('Flusslinie')) && /Sentinel-2/.test(await stat('Flusslinie')), `${await stat('Flusslinie')} · ${await stat('Länge')} · ${await stat('Ø Gefälle')} · Literatur: ${await stat('Literatur')} · Status: ${await status()}`);
   check('Referenz: Name', (await page.textContent('#res-title')).includes('Na Logu'), await page.textContent('#res-title'));
@@ -60,7 +64,7 @@ const check = (name, ok, info = '') => { results.push([ok ? 'OK ' : 'FEHLER', na
 
   // 3 Referenz ohne OSM (Häkchen aus)
   await page.evaluate(() => { document.querySelector('#opt-osm').checked = false; });
-  await page.click('#load-preset'); await waitIdle();
+  await page.$eval('#load-preset', (b) => b.click()); await waitIdle();
   await page.evaluate(() => { document.querySelector('#opt-osm').checked = true; });
   check('Referenz ohne OSM: Satellit + Höhenmodell', !/OpenStreetMap/.test(await stat('Flusslinie')) && /Sentinel-2/.test(await stat('Flusslinie')), `${await stat('Flusslinie')} · ${await stat('Länge')} · Status: ${await status()}`);
 
@@ -148,15 +152,15 @@ const check = (name, ok, info = '') => { results.push([ok ? 'OK ' : 'FEHLER', na
   check('Esc: Modus beendet, Entwurf leer', (await page.textContent('#mode-help')).startsWith('Wähle') && draft === 0);
 
   // 11 Reset + Parameter ändern darf nichts anzeigen
-  await page.click('#load-preset'); await waitIdle();
+  await page.$eval('#load-preset', (b) => b.click()); await waitIdle();
   await page.click('#reset');
   await page.selectOption('#opt-seg', '250'); await page.waitForTimeout(2500);
   await page.selectOption('#opt-seg', '500');
   check('Reset: Parameter ändern zeigt nichts', !(await resultsVisible()));
 
   // 12 Doppelt laden (Race)
-  await page.click('#load-preset');
-  await page.click('#load-preset', { force: true }).catch(() => {});
+  await page.$eval('#load-preset', (b) => b.click());
+  await page.$eval('#load-preset', (b) => b.click());
   await waitIdle();
   check('Doppelt laden: ein Ergebnis', await resultsVisible(), await stat('Länge'));
   // Referenz Koritnica – mit eingeschalteter (experimenteller) Schwallstellen-Erkennung; OSM liefert eine Stromschnelle am Ausstieg
@@ -167,8 +171,8 @@ const check = (name, ok, info = '') => { results.push([ok ? 'OK ' : 'FEHLER', na
   await page.route(/overpass/, (r) => /whitewater/.test(decodeURIComponent(r.request().postData() || '')) ? r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: osmPlaces }) : r.fallback());
   await page.evaluate(() => { const c = document.querySelector('#opt-ww'); c.checked = true; c.dispatchEvent(new Event('change')); });
   await waitIdle();
-  await page.selectOption('#preset', 'koritnica');
-  await page.click('#load-preset'); await waitIdle();
+  await page.$eval('#preset', (el, v) => { el.value = v; el.dispatchEvent(new Event('change')); }, 'koritnica');
+  await page.$eval('#load-preset', (b) => b.click()); await waitIdle();
   await page.waitForFunction(() => !/Wird geladen/.test(document.querySelector('#flow-info').textContent), null, { timeout: 60000 }).catch(() => {});
   const fi = (await page.textContent('#flow-info')).replace(/\s+/g, ' ');
   check('Luftbild-Datum + Hinweise, keine Modellzahl', /21\.08\.2023/.test(fi) && /eher niedrig|unauffällig|eher erhöht|eher hoch/.test(fi) && !/Modell/.test(fi), fi.slice(0, 160));
@@ -355,7 +359,7 @@ const check = (name, ok, info = '') => { results.push([ok ? 'OK ' : 'FEHLER', na
     check('Eigene Stellen weltweit ohne Analyse: setzen (Lagerplatz + Notiz, Zelt-Symbol), verschieben, löschen; ohne Lern-Arten und ohne Walze', noLearn && noWalze && icoOk && n1 === n0 + 1 && l1 && l1.note === 'Sandbank links' && l1.show && !l1.feat && l2 && l2.p[0] !== l1.p[0] && /Markiert: Lagerplatz/.test(head) && n2 === n0, `${n0} → ${n1} → ${n2} · ${head}`);
     await page.evaluate(() => { const c = document.querySelector('#opt-ww'); c.checked = true; c.dispatchEvent(new Event('change')); });
   }
-  await page.selectOption('#preset', 'soca-trenta-kobarid');
+  await page.$eval('#preset', (el, v) => { el.value = v; el.dispatchEvent(new Event('change')); }, 'soca-trenta-kobarid');
 
   // Reset während Berechnung → neue Messung möglich
   await page.click('[data-mode="route"]');
@@ -376,8 +380,8 @@ const check = (name, ok, info = '') => { results.push([ok ? 'OK ' : 'FEHLER', na
   const cancelVisible = await page.isVisible('#cancel');
   if (cancelVisible) await page.click('#cancel');
   check('Abbrechen-Knopf beendet Berechnung', cancelVisible && !(await page.evaluate(() => document.body.classList.contains('busy'))), await status());
-  await page.selectOption('#preset', 'koritnica');
-  await page.click('#load-preset'); await waitIdle();
+  await page.$eval('#preset', (el, v) => { el.value = v; el.dispatchEvent(new Event('change')); }, 'koritnica');
+  await page.$eval('#load-preset', (b) => b.click()); await waitIdle();
 
   // 13 Suche
   await page.fill('#search', 'Bovec'); await page.click('#search-form button');
@@ -424,7 +428,7 @@ const check = (name, ok, info = '') => { results.push([ok ? 'OK ' : 'FEHLER', na
   check('Links Google Maps/Earth/Apple zur Kartenmitte', /google\.com\/maps\/@\?api=1.*basemap=satellite/.test(gl || '') && /earth\.google\.com\/web\/@/.test(await page.getAttribute('#ext-gearth', 'href') || ''), gl);
 
   // Gefahrenstellen: Wasserfälle der Jökulsá á Fjöllum (NÁTT-Luftbild)
-  await page.selectOption('#preset', 'jokulsa-dettifoss'); await page.click('#load-preset'); await waitIdle(400000);
+  await page.$eval('#preset', (el, v) => { el.value = v; el.dispatchEvent(new Event('change')); }, 'jokulsa-dettifoss'); await page.$eval('#load-preset', (b) => b.click()); await waitIdle(400000);
   const nBreak = (await page.locator('#hz-list li').allTextContents()).filter((t) => /Abbruchkante/.test(t)).length;
   check('Island: Wasserfälle als Gefahrenstellen (Abbruchkante + Höhenverlust)', nBreak >= 2, `${nBreak} Gefahrenstellen · ${(await page.textContent('#ww-list')).replace(/\s+/g, ' ').slice(0, 200)}`);
   check('Keine Hotspot-Marker mehr', (await page.locator('.hs-marker').count()) === 0);
@@ -432,7 +436,7 @@ const check = (name, ok, info = '') => { results.push([ok ? 'OK ' : 'FEHLER', na
   // 16b Tour: Nebenfluss anklicken, Verbindungsweg, Tour-GPX, Zurücksetzen löscht alles
   {
     await page.click('#reset');
-    await page.selectOption('#preset', 'koritnica'); await page.click('#load-preset'); await waitIdle();
+    await page.$eval('#preset', (el, v) => { el.value = v; el.dispatchEvent(new Event('change')); }, 'koritnica'); await page.$eval('#load-preset', (b) => b.click()); await waitIdle();
     await page.waitForFunction(() => window.__map.getSource('tribs').serialize().data.features?.length > 0, null, { timeout: 60000 }).catch(() => {});
     const trib = await page.evaluate(() => { const f = window.__map.getSource('tribs').serialize().data.features; if (!f?.length) return null; const l = f[0].geometry.coordinates; return { name: f[0].properties.name, p: l[Math.floor(l.length / 2)] }; });
     if (trib) { await view(trib.p, 13); await clickLL(trib.p); await waitIdle(); }
@@ -457,6 +461,10 @@ const check = (name, ok, info = '') => { results.push([ok ? 'OK ' : 'FEHLER', na
     const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#exp-gpx')]);
     const g = fs.readFileSync(await dl.path(), 'utf8');
     check('Tour-GPX: Flussabschnitte + Verbindungsweg', (g.match(/<trk>/g) || []).length >= 3 && /<name>[12] Verbindungsweg|<name>3 Verbindungsweg/.test(g) && /Steil km/.test(g) && /<type>Wandern<\/type>/.test(g) && !/Höchster Punkt/.test(g) && /<name>Einstieg 1 /.test(g), `${(g.match(/<trk>/g) || []).length} Tracks`);
+    // Favoriten: ☆ am ersten Flussabschnitt der Tour
+    await page.locator('#tour-list > li').first().locator('.fav-star').click(); await page.waitForTimeout(300);
+    const fav1 = (await page.textContent('#fav-list')).replace(/\s+/g, ' ');
+    check('Favoriten: ☆ in der Tour fügt den Abschnitt hinzu (★)', (await page.locator('#fav-list .fav-load').count()) === 1 && /Koritnica/.test(fav1) && (await page.locator('#tour-list > li').first().locator('.fav-star.on').count()) === 1, fav1.slice(0, 100));
     // Neuladen: Tour wird aus dem Browser wiederhergestellt
     await page.reload();
     await page.waitForFunction(() => window.__map && window.__map.loaded());
@@ -471,6 +479,15 @@ const check = (name, ok, info = '') => { results.push([ok ? 'OK ' : 'FEHLER', na
     check('Abschnitt wieder anzeigen; Zurücksetzen leert alles (Tour + eigene Stellen)', back && !(await page.isVisible('#tour-panel')) && ownLeft === 0 && !(await page.isVisible('#own-panel')), `eigene Stellen übrig: ${ownLeft}`);
     await page.click('#undo'); await page.waitForTimeout(1500);
     check('↶ nach Zurücksetzen stellt Tour und eigene Stellen wieder her', (await page.locator('#tour-list > li').count()) === 3, `${await page.locator('#tour-list > li').count()} Abschnitte`);
+    await page.click('#reset');
+    // Favorit abrufen → neu analysiert, an die (leere) Tour gehängt; ✕ löscht ihn
+    const favKeep = (await page.locator('#fav-list .fav-load').count()) === 1;
+    await page.locator('#fav-list .fav-load').first().click(); await waitIdle();
+    const t4 = (await page.textContent('#tour-list')).replace(/\s+/g, ' ');
+    const star = await page.textContent('#fav-toggle');
+    check('Favoriten: bleiben nach Neuladen/Zurücksetzen, Abruf analysiert und hängt an die Tour', favKeep && (await page.locator('#tour-list > li').count()) === 1 && /Koritnica/.test(t4) && (await resultsVisible()) && star === '★', `${t4.slice(0, 80)} · ${star}`);
+    await page.locator('#fav-list .fav-del').first().click(); await page.waitForTimeout(300);
+    check('Favoriten: ✕ löscht, ☆ im Ergebnis wieder leer', (await page.locator('#fav-list .fav-load').count()) === 0 && (await page.textContent('#fav-toggle')) === '☆');
     await page.click('#reset');
   }
 

@@ -13,6 +13,7 @@ import { campLayersInBbox, glacierAreaNearLines, hikeLayersInBbox, riversInBbox,
 import { CAMP, campZones } from "./camp";
 import { climb, dinHours, findHike, type HikeResult } from "./hike";
 import { PRESETS } from "./presets";
+import { addFavorite, findFavorite, loadFavorites, removeFavorite, saveFavorites, type Favorite } from "./favorites";
 import { renderHikeProfile, renderProfile } from "./profileChart";
 import { loadEsriTile } from "./esriTiles";
 import { traceRiver } from "./route";
@@ -41,6 +42,8 @@ const setStatus = (msg: string, error = false) => {
   statusEl.classList.toggle("error", error);
 };
 const fmtDate = (iso: string) => iso.split("-").reverse().join(".");
+/** Favoriten (früh deklariert: renderTour greift beim Start darauf zu) */
+let favs: Favorite[] = loadFavorites();
 const fmtKm = (m: number) => `${(m / 1000).toFixed(m < 10000 ? 2 : 1)} km`;
 
 // ---------- Karte ----------
@@ -383,7 +386,7 @@ function setBusy(b: boolean) {
 }
 
 const MODE_HELP: Record<Mode, string> = {
-  idle: "Wähle einen Modus oder lade die Referenzstrecke. Ein-/Ausstieg-Schilder ziehen = Flussstrecke anpassen; zu Fuß: weiße Wegpunkte ziehen, Linie anklicken → „Wegpunkt hier einfügen“.",
+  idle: "Wähle einen Modus oder rufe einen Favoriten ab. Ein-/Ausstieg-Schilder ziehen = Flussstrecke anpassen; zu Fuß: weiße Wegpunkte ziehen, Linie anklicken → „Wegpunkt hier einfügen“.",
   "route-in": "Klicke auf den Einstieg am Fluss.",
   "route-out": "Klicke auf den Ausstieg – der Flusslauf dazwischen wird automatisch nachgezogen und als weiterer Abschnitt der Tour angelegt (bisherige Flüsse bleiben erhalten).",
   "hike-a": "Verbindungsweg: Klicke auf den Startpunkt.",
@@ -714,6 +717,7 @@ function renderTour() {
   $("export-panel").hidden = trip.length === 0 && !current;
   for (const id of ["exp-csv", "exp-geojson"]) $<HTMLButtonElement>(id).disabled = !current;
   saveTrip();
+  updateFavToggle();
   const list = $("tour-list");
   list.innerHTML = "";
   let sumKm = 0, sumH = 0;
@@ -730,7 +734,17 @@ function renderTour() {
     del.title = "Aus der Tour entfernen";
     del.textContent = "✕";
     del.addEventListener("click", () => removeItem(i));
-    li.append(b, del);
+    // ☆/★: Flussabschnitt zu den Favoriten (Verbindungswege nicht)
+    const fs = favSource(t);
+    const star = document.createElement(fs ? "button" : "span");
+    if (fs) {
+      const on = !!findFavorite(favs, fs.line);
+      star.className = `ghost fav-star${on ? " on" : ""}`;
+      star.textContent = on ? "★" : "☆";
+      star.title = on ? "Aus den Favoriten entfernen" : "Zu den Favoriten hinzufügen";
+      star.addEventListener("click", () => toggleFavorite(fs));
+    }
+    li.append(b, star, del);
     if (t.kind === "weg" && t.hike && i === active) {
       const alts = document.createElement("ol");
       alts.className = "hike-alts";
@@ -2773,6 +2787,77 @@ map.on("click", async (e) => {
       break;
   }
 });
+
+// ---------- Favoriten (ersetzen die Referenzstrecken in der Oberfläche, Nutzer 02.12.2026) ----------
+type FavSrc = { name: string; line: LngLat[]; edit: RouteEdit | null; source: string; literature?: string };
+/** Daten eines Flussabschnitts der Tour für die Favoriten */
+function favSource(t: TourItem | undefined): FavSrc | null {
+  const sec = t?.last;
+  if (!t || t.kind !== "fluss" || !sec) return null;
+  return { name: t.cur?.name ?? sec.name, line: sec.line, edit: t.edit ?? null, source: sec.source, literature: sec.literature };
+}
+function toggleFavorite(f: FavSrc) {
+  const old = findFavorite(favs, f.line);
+  favs = old ? removeFavorite(favs, old.id) : addFavorite(favs, { name: f.name, line: f.line, edit: f.edit, source: f.source, literature: f.literature });
+  if (!saveFavorites(favs)) setStatus("Favoriten konnten im Browser nicht gespeichert werden (privater Modus/Speicher voll).", true);
+  else setStatus(old ? `„${f.name}“ aus den Favoriten entfernt.` : `„${f.name}“ zu den Favoriten hinzugefügt.`);
+  renderFavs();
+  renderTour();
+}
+function updateFavToggle() {
+  const btn = $<HTMLButtonElement>("fav-toggle");
+  const f = active >= 0 ? favSource(trip[active]) : null;
+  btn.hidden = !f;
+  const on = !!f && !!findFavorite(favs, f.line);
+  btn.classList.toggle("on", on);
+  btn.textContent = on ? "★" : "☆";
+  btn.title = on ? "Aus den Favoriten entfernen" : "Zu den Favoriten hinzufügen";
+}
+$("fav-toggle").addEventListener("click", () => {
+  const f = active >= 0 ? favSource(trip[active]) : null;
+  if (f) toggleFavorite(f);
+});
+function renderFavs() {
+  const list = $("fav-list");
+  list.innerHTML = "";
+  if (!favs.length) {
+    list.innerHTML = `<li class="hint">Noch keine Favoriten – analysierten Abschnitt mit ☆ hinzufügen.</li>`;
+  }
+  for (const f of favs) {
+    const li = document.createElement("li");
+    const b = document.createElement("button");
+    b.className = "ghost fav-load";
+    b.title = "Abschnitt neu analysieren und an die Tour anhängen";
+    b.innerHTML = `<b>${escapeHtml(f.name)}</b><span class="meta">${fmtKm(f.lengthM)}${f.literature ? ` · ${escapeHtml(f.literature)}` : ""} · ▶ analysieren</span>`;
+    b.addEventListener("click", () => void loadFavorite(f));
+    const del = document.createElement("button");
+    del.className = "ghost fav-del";
+    del.title = "Aus den Favoriten löschen";
+    del.textContent = "✕";
+    del.addEventListener("click", () => {
+      if (!confirm(`„${f.name}“ aus den Favoriten löschen?`)) return;
+      favs = removeFavorite(favs, f.id);
+      saveFavorites(favs);
+      renderFavs();
+      renderTour();
+    });
+    li.append(b, del);
+    list.appendChild(li);
+  }
+  updateFavToggle();
+}
+/** Favorit abrufen: neu analysieren (aktueller Pegel, Luftbild) und als weiteren Abschnitt an die Tour hängen */
+async function loadFavorite(f: Favorite) {
+  if (busy) return;
+  pushUndo();
+  resetAll();
+  setMode("idle");
+  routeEdit = f.edit ? { kind: "fluss", anchors: f.edit.anchors, parts: f.edit.parts, traced: f.edit.traced } : null;
+  src("river").setData({ type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: f.line } });
+  fitLine(f.line);
+  await runAnalysis(f.line, f.name, f.source, "", f.literature);
+}
+renderFavs();
 
 // ---------- Referenzstrecken ----------
 const presetSel = $<HTMLSelectElement>("preset");

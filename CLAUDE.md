@@ -54,6 +54,7 @@ Im Dev-Modus ist die Karte als `window.__map` erreichbar (für e2e-Klicks).
 | `src/esriTiles.ts` | Protokoll `esri://`: fehlende feine Esri-Stufen aus gröberer Kachel vergrößern (Tilemap), statt grauer Platzhalter |
 | `src/profileChart.ts` | Höhenprofil (SVG): Klick → Karte springt zur Stelle; Leiste Bildabschnitte B1… (Datum, Tendenz) |
 | `src/export.ts` | GPX (Track mit Höhen, Ein-/Ausstieg, Stellen als Wegpunkte), CSV, GeoJSON, Teilen-Menü (Gaia GPS) |
+| `src/favorites.ts` | Favoriten (gemerkte Flussabschnitte, localStorage, Dubletten über Anfang/Ende ±30 m) |
 | `src/camp.ts` | Zeltplatz-Filter: Lagerflächen (≤ 100 m Wasser, < 8 %, kein Wald/Sumpf, Abstand Straße/Gebäude, ≥ 5 Zelte) als Fläche; Lagerplatz setzt der Nutzer selbst |
 | `src/osmPlaces.ts` | OSM-Stellen (whitewater=*, waterway=waterfall/weir/dam/lock_gate) entlang der Strecke, „aus OSM, nicht geprüft“ |
 | `src/whitewater.ts` | (experimentell, Standard aus) Schwallstellen: Weißwasser im offenen Orthofoto (basemap.at, GURS DOF 2023, NÁTT Island), Streifenbild, Textur, Lernen; Abbruchkanten (`findBreaklines`) |
@@ -142,11 +143,16 @@ nicht zu leicht eingestuft werden – deshalb „kombiniert“ (schwierigere aus
   am Fluss **nur Ein-/Ausstieg ziehbar** (keine Zwischen-Wegpunkte). Zu Fuß **grün** (#2e7d32) statt orange. Aus der Oberfläche
   entfernt (Code bleibt, Eingaben versteckt): NVE-Schlüssel, Schwallstellen-Erkennung + GitHub-Schlüssel, Engstellen (`opt-width`).
   Ladeanzeige (`#map-loading`, `#loading`, Zähler `track()`). **Ein GPX-Knopf** unten (`#export-panel`, `gpxText()` = ganze Tour).
-  Pegel = blaues Symbol „Pegel“ (`.gauge-marker`), kein roter Punkt mehr. Zu-Fuß-Knöpfe dunkelgrün gefüllt (wie „Laden“, 01.12.2026).
+  Pegel = blaues Symbol „Pegel“ (`.gauge-marker`), kein roter Punkt mehr.
 - Nutzer 30.11.2026 (2): **Zeltplatz-Filter** (`#camp-btn`, `src/camp.ts`) = nur Fläche zum Drüberlegen, ein-/ausschaltbar,
   keine Einzelvorschläge – finale Plätze setzt der Nutzer **nur über „Eigene Stellen“** (Flächenklick löst nichts aus, Nutzer
   01.12.2026). Alle Flächen **nur grün** (keine Gelb-Stufe, Modell zu grob); Hochwasser nie ausschließen. Wald bestmöglich ausschließen (OSM + Sentinel-2), Straßen/Gebäude
   ausschließen, Hang bis 8 %, Platz für ≥ 5 Zelte. Gilt auch für Verbindungswege (Wasser = jedes Gewässer ≤ 100 m).
+- Nutzer 02.12.2026: **Favoriten** ersetzen die Referenzstrecke in der Oberfläche (`src/favorites.ts`, localStorage
+  `packraft.favorites`, nur dieses Gerät, kein Export): ☆/★ am Ergebnistitel (`#fav-toggle`) und je Flussabschnitt der Tour;
+  Liste im Block Paddeln (`#fav-list`): Klick = neu analysieren und **an die Tour anhängen**, ✕ = löschen (Rückfrage).
+  Referenzstrecken (`PRESETS`, `#preset`/`#load-preset`) nur noch versteckt für den Browser-Test. Zu-Fuß-Knöpfe im Stil
+  von „Ein-/Ausstieg“ (hell), aktiv grün.
 
 ## Eigene Stellen / OSM (Nutzerentscheidung 26.11.2026)
 - Automatische Schwallstellen-Erkennung **eingefroren**: Standard aus (`opt-ww`, localStorage `packraft.wwAuto`), nur unter
