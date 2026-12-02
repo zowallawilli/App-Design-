@@ -147,17 +147,22 @@ export function gpxParts(a: Analysis, name: string, narrows?: NarrowsResult, whi
 
 /** Ganze Tour als ein GPX: Flussabschnitte mit allen Details (wie Einzel-Export), Wanderwege als Tracks, übrige Stellen */
 export function toFullTourGpx(
-  rivers: { parts: { wpts: string[]; trks: string[] } }[],
-  hikes: { name: string; pts: { p: LngLat; z: number }[]; desc?: string }[],
+  rivers: { parts: { wpts: string[]; trks: string[] }; order?: number }[],
+  hikes: { name: string; pts: { p: LngLat; z: number }[]; desc?: string; order?: number }[],
   places: { p: LngLat; z?: number; name: string; desc: string; sym: string; type: string }[] = [],
   title = "Tour",
 ): string {
-  const hikeDoc = toTourGpx(hikes.map((h) => ({ ...h, type: "Wandern" })), places);
-  // Wegpunkte/Tracks der Wanderwege und übrigen Stellen aus dem Tour-Gerüst übernehmen
-  const body = hikeDoc.slice(hikeDoc.indexOf("</metadata>") + "</metadata>".length, hikeDoc.lastIndexOf("</gpx>")).trim();
-  const wpts = rivers.flatMap((r) => r.parts.wpts), trks = rivers.flatMap((r) => r.parts.trks);
+  // Inhalt zwischen </metadata> und </gpx> eines Tour-Gerüsts
+  const bodyOf = (doc: string) => doc.slice(doc.indexOf("</metadata>") + "</metadata>".length, doc.lastIndexOf("</gpx>")).trim();
+  // Tracks in Tour-Reihenfolge (Flussabschnitt mit seinen Steilstrecken bleibt zusammen)
+  const blocks = [
+    ...rivers.map((r, i) => ({ order: r.order ?? i, trk: r.parts.trks.join("\n") })),
+    ...hikes.map((h, i) => ({ order: h.order ?? rivers.length + i, trk: `  ${bodyOf(toTourGpx([{ ...h, type: "Wandern" }], []))}` })),
+  ].sort((a, b) => a.order - b.order);
+  const placeWpts = bodyOf(toTourGpx([], places));
+  const wpts = rivers.flatMap((r) => r.parts.wpts);
   const names = [...rivers.map((_, i) => `Fluss ${i + 1}`), ...hikes.map((h) => h.name)].join(" · ");
-  return gpxDoc(title, `${names}. Erstellt mit Packraft-Planer – Indikator, vor Ort prüfen.`, [...wpts, ...(body ? [`  ${body}`] : [])], trks);
+  return gpxDoc(title, `${names}. Erstellt mit Packraft-Planer – Indikator, vor Ort prüfen.`, [...wpts, ...(placeWpts ? [`  ${placeWpts}`] : [])], blocks.map((b) => b.trk));
 }
 
 /** Gesamte Tour als GPX: je Flussabschnitt und Verbindungsweg ein Track, höchster Punkt der Wege als Wegpunkt */

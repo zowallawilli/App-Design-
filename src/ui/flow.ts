@@ -13,7 +13,7 @@ import { type RatingMode, rateAnalysis } from "../power";
 import { icon } from "../icons";
 import maplibregl from "maplibre-gl";
 import { satelliteNow, satImage } from "../satNow";
-import { satTexts, type SatNow } from "../satState";
+import type { SatNow } from "../satState";
 import { $, type FlowInfo, type Cur, current, empty, fmtDate, map, showResults, src, trip, updateImageDate } from "../main";
 import { chart } from "./chart";
 
@@ -46,7 +46,7 @@ export async function loadFlowInfo(a: Analysis, _id: number) {
     // Wetterabfrage eingefroren (Nutzer 26.11.2026): Hinweise nur aus Jahreszeit, Aufnahmedatum und Regime.
     // (Einzugsgebiet-Anzeige auf Nutzerwunsch 27.11.2026 entfernt – Regime grob aus Gletschern und Höhe oberhalb.)
     const [{ match: gauge0, errors: gaugeErrors }, iceKm2, maxElev] = await Promise.all([
-      matchGauge(line, series, dates).catch((e) => ({ match: null, errors: [String(e)] })),
+      matchGauge(line, series, dates, fetch, catchment.fallback ? undefined : catchment.river).catch((e) => ({ match: null, errors: [String(e)] })),
       // nur Gletscher an den flussaufwärts verfolgten Flussläufen (nicht im Umkreis – sonst zählen Nachbartäler mit)
       catchment.fallback ? Promise.resolve(0) : glacierAreaNearLines([...catchment.lines, line.slice(0, 1)], 5).catch(() => undefined),
       catchmentMaxElevation(line, catchment).catch(() => undefined),
@@ -337,8 +337,7 @@ export async function loadSat(a: Analysis) {
   const owner: Cur | undefined = current?.analysis === a ? current : trip.find((t) => t.cur?.analysis === a)?.cur;
   if (!owner) return;
   try {
-    const els = new ElevationSampler(compositeTileLoader("global"), 10);
-    const now = await satelliteNow(a.profile, (pts) => els.elevations(pts));
+    const now = await satelliteNow(a.profile);
     owner.sat = { status: "done", now };
     if (import.meta.env.DEV) (window as unknown as { __sat?: unknown }).__sat = now;
   } catch (e) {
@@ -349,13 +348,12 @@ export async function loadSat(a: Analysis) {
 
 function satHtml(c: Cur): string {
   const s = c.sat;
-  if (!s) return `<div class="sat-now"><b>Satellit aktuell</b> <span class="hint">wird geladen …</span></div>`;
-  if (s.status === "error") return `<div class="sat-now"><b>Satellit aktuell</b> <span class="hint">nicht verfügbar (${s.message.replace(/</g, "&lt;")})</span></div>`;
-  if (!s.now) return `<div class="sat-now"><b>Satellit aktuell</b> <span class="hint">keine wolkenfreie Sentinel-2-Aufnahme der letzten 60 Tage über dem Fluss</span></div>`;
-  const n = s.now;
-  return `<div class="sat-now"><div><b>Satellit aktuell</b> <span class="hint">Sentinel-2 vom ${fmtDate(n.date)} · 10 m</span> ` +
-    `<button class="ghost sat-btn" id="sat-toggle" type="button">${satShown ? "Bild ausblenden" : "Bild einblenden"}</button></div>` +
-    `<ul class="sat-list">${satTexts(n).map((t) => `<li>${t}</li>`).join("")}</ul></div>`;
+  const head = `<b>Aktuelles Satellitenbild</b>`;
+  if (!s) return `<div class="sat-now">${head} <span class="hint">wird gesucht …</span></div>`;
+  if (s.status === "error") return `<div class="sat-now">${head} <span class="hint">nicht verfügbar (${s.message.replace(/</g, "&lt;")})</span></div>`;
+  if (!s.now) return `<div class="sat-now">${head} <span class="hint">keine wolkenfreie Sentinel-2-Aufnahme der letzten 60 Tage über dem Fluss</span></div>`;
+  return `<div class="sat-now">${head} <span class="hint">Sentinel-2 vom ${fmtDate(s.now.date)} · 10 m</span> ` +
+    `<button class="ghost sat-btn" id="sat-toggle" type="button">${satShown ? "Bild ausblenden" : "Bild einblenden"}</button></div>`;
 }
 let satShown = false;
 let satFor: SatNow | null = null;

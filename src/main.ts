@@ -683,10 +683,12 @@ export async function traceSection(from: LngLat, to: LngLat, id: number) {
     ? `${r.sources.join(" + ")}${r.shareOsm > 0 ? ` · ${pct(r.shareOsm)} auf OSM` : ""}${r.shareWater > 0 ? ` · ${pct(r.shareWater)} auf Wasser/Kiesbett` : ""}`
     : `${r.sources[0]} – nur Talboden, Kurven evtl. abgeschnitten`;
   // Weder OSM noch ein klares Satellitensignal: Verlauf kann Straßen oder Bahnlinien folgen
-  const note =
-    r.shareOsm < 0.5 && r.shareWater < 0.5
-      ? "Flusslauf unsicher (keine OSM-Gewässer, schwaches Satellitensignal) – bitte im Luftbild prüfen."
-      : "";
+  const km = (m: number) => (m >= 1000 ? `${(m / 1000).toFixed(1).replace(".", ",")} km` : `${m} m`);
+  const note = [
+    r.shareOsm < 0.5 && r.shareWater < 0.5 ? "Flusslauf unsicher (keine OSM-Gewässer, schwaches Satellitensignal) – bitte im Luftbild prüfen." : "",
+    ...(r.adjusted ?? []).map((a) => `${a.end} lag ${km(a.m)} neben ${a.river} – auf den Fluss gesetzt (Schild ziehen, um ihn zu verschieben).`),
+    ...(r.offWater ?? []).map((a) => `${a.end} liegt ${km(a.m)} vom nächsten Gewässer entfernt – bitte direkt auf den Fluss klicken.`),
+  ].filter(Boolean).join(" ");
   return { line: r.line, source, note };
 }
 export function opts() {

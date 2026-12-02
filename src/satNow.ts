@@ -79,38 +79,22 @@ const sclAt = (win: NonNullable<Awaited<ReturnType<typeof readWindow>>>, p: LngL
 };
 
 /**
- * Zustand der neuesten brauchbaren Szene: Wolken über dem Fluss, Schnee/Eis am Fluss und im Umkreis (oberhalb der Strecke). `elevations` liefert Höhen für Punkte (für „oberhalb der Strecke“).
+ * Neueste Szene, in der der Fluss überwiegend wolkenfrei ist (Szenenklassen SCL; höchstens 5 Szenen prüfen).
+ * Nur Datum und Bildquelle – **keine Deutung** des Bildes (Nutzer 02.12.2026: keine Aussagen zu Schnee/Eis/Wasser).
  */
-export async function satelliteNow(
-  profile: { d: number; p: LngLat; z: number }[],
-  elevations?: (pts: LngLat[]) => Promise<number[]>,
-): Promise<SatNow | null> {
+export async function satelliteNow(profile: { d: number; p: LngLat }[]): Promise<SatNow | null> {
   const line = profile.map((q) => q.p);
   const lons = line.map((p) => p[0]), lats = line.map((p) => p[1]);
   const pad = 0.004;
   const lineBox: [number, number, number, number] = [Math.min(...lons) - pad, Math.min(...lats) - pad, Math.max(...lons) + pad, Math.max(...lats) + pad];
-  const lat0 = (lineBox[1] + lineBox[3]) / 2, dLat = 0.1, dLon = 0.1 / Math.cos((lat0 * Math.PI) / 180);
-  const areaBox: [number, number, number, number] = [lineBox[0] - dLon, lineBox[1] - dLat, lineBox[2] + dLon, lineBox[3] + dLat];
   const scenes = await latestScenes(lineBox);
   const centers = profile.filter((_, i) => i % Math.max(1, Math.floor(profile.length / 300)) === 0).map((q) => q.p);
-  // neueste Szene, über der der Fluss überwiegend wolkenfrei ist (höchstens 5 prüfen)
   for (const sc of scenes.slice(0, 5)) {
     const win = await readWindow(sc.scl, sc.epsg, lineBox, 1500).catch(() => null);
     if (!win) continue;
-    const corridor = classStats(centers.map((p) => sclAt(win, p)));
-    if (corridor.valid < centers.length * 0.5 || corridor.clear < 0.6) continue;
-    // Umkreis (~10 km) grob, Schnee oberhalb der höchsten Stelle der Strecke
-    const area = await readWindow(sc.scl, sc.epsg, areaBox, 160).catch(() => null);
-    const areaStats = area ? classStats(area.data[0]) : corridor;
-    let above: SatNow["above"] = null;
-    if (area && elevations) {
-      const pts: LngLat[] = [];
-      for (let j = 0; j < area.h; j++) for (let i = 0; i < area.w; i++) pts.push(area.toLL(i, j));
-      const z = await elevations(pts).catch(() => null);
-      const zTop = Math.max(...profile.map((q) => q.z));
-      if (z) above = classStats(area.data[0], z.map((v) => Number.isFinite(v) && v > zTop + 100));
-    }
-    return { date: sc.date, lat: lat0, sceneCloud: sc.cloud, corridor, above, area: areaStats, scene: { id: sc.id, visual: sc.visual, epsg: sc.epsg } };
+    const st = classStats(centers.map((p) => sclAt(win, p)));
+    if (st.valid < centers.length * 0.5 || st.clear < 0.6) continue;
+    return { date: sc.date, sceneCloud: sc.cloud, clear: st.clear, scene: { id: sc.id, visual: sc.visual, epsg: sc.epsg } };
   }
   return null;
 }

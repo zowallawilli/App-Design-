@@ -38,7 +38,7 @@ Im Dev-Modus ist die Karte als `window.__map` erreichbar (für e2e-Klicks).
 |---|---|
 | `src/main.ts` | Karte, Zustand (`current`, `trip`, `routeEdit` … + Setter), Modi, Analyse-Ablauf, Ereignis-Verdrahtung (~1.400 Zeilen, seit 02.12.2026 aufgeteilt) |
 | `src/ui/*.ts` | aus main.ts ausgelagert: `flow` (Pegel/Luftbild-Anzeige, Wucht), `tour` (Liste, Speichern/Wiederherstellen), `edit` (Wegpunkte), `ownPlaces` (eigene Stellen), `places` (Gefahren, OSM, Stellen-Tour), `chart` (Höhenprofil), `tribs` (Nebenflüsse, Flussname), `camp`, `favoritesUi`, `exportUi`, `mobile` |
-| `src/satNow.ts`, `src/satState.ts` | Satellit aktuell (neueste Sentinel-2-Szene: Schnee/Eis, Wolken, Echtfarbenbild) |
+| `src/satNow.ts`, `src/satState.ts` | Aktuelles Satellitenbild (neueste wolkenfreie Sentinel-2-Szene, nur Datum + Bild, keine Deutung) |
 | `src/shareLink.ts`, `src/notes.ts` | Tour-Link kodieren/dekodieren; Checklisten-Felder |
 | `src/frozen/` | eingefrorene Funktionen (Schwallstellen-Erkennung/Lernen, GitHub-Upload, Engstellen, NVE, Wetter) – siehe `src/frozen/README.md` |
 | `src/hike.ts` | Verbindungswege zu Fuß: Dijkstra über Gehzeit (Tobler, weglos/Wasser/Gletscher-Faktoren), Fluss→Fluss (Mehrfachstart), Alternativen, DIN-33466-Zeit |
@@ -182,11 +182,14 @@ nicht zu leicht eingestuft werden – deshalb „kombiniert“ (schwierigere aus
   `window.print()` → „Als PDF sichern“): Kartenbild, Kennzahlen, Profil-SVG, Stellen mit Google-Maps-Links, Pegel, Checkliste.
   **Hinweis beim ersten Öffnen** (`#first-hint`, localStorage `packraft.hintSeen`): Planungshilfe, ersetzt keine Besichtigung.
 
-- Nutzer 02.12.2026 (Schritt B1): **Satellit aktuell** (`src/satNow.ts`, `src/satState.ts`, Anzeige `loadSat`/`satHtml` in
-  `ui/flow.ts`): neueste Sentinel-2-Szene (60 Tage, Fluss ≥ 60 % wolkenfrei laut SCL) → Schnee/Eis am Fluss, Schnee im
-  Umkreis ~10 km oberhalb der Streckenhöhe (SCL 11), Schmelz-Hinweis nur in der Schmelzzeit; Echtfarbenbild (`visual`-COG)
-  als `image`-Ebene „Bild einblenden“. **Keine Aussage zur Wassermenge**: NDWI-Breitenvergleich getestet und verworfen
-  (Inn Dez. „mehr als August“, Salzach milchig ≈ 0) – nicht wieder einbauen ohne neue Methode.
+- Nutzer 02.12.2026 (Schritt B1): **Aktuelles Satellitenbild** (`src/satNow.ts`, Anzeige `loadSat`/`satHtml` in `ui/flow.ts`):
+  neueste Sentinel-2-Szene (60 Tage, Fluss ≥ 60 % wolkenfrei laut SCL) → nur Datum + „Bild einblenden“ (Echtfarben-COG als
+  `image`-Ebene). **Keine Deutung des Bildes** (Nutzer: keine Aussagen zu Schnee/Eis/Vereisung/Wassermenge) – nicht wieder einbauen.
+- 6-Fluss-Prüfung 02.12.2026 → behoben: Ein-/Ausstieg > 60 m neben jedem Gewässer wird auf den Hauptfluss gesetzt
+  (`snapEndsToRiver` in route.ts, Hinweis in der Statuszeile; Klick auf einen Bach bleibt); Pegel am gleichen Fluss
+  (`matchGauge(..., riverName)`, Flussname aus `catchment.river`) gilt ohne Modellprüfung, solange Faktor 0,05–20, bis 8 km
+  jenseits der Enden; Stollen/Kanal/Ausleitung im Stationsnamen zurückgestuft (Ubaye: „tunnel“ 55 l/s, richtig Roche-Rousse
+  12,9 m³/s); Hub'Eau-Stationen nur im Ausschnitt (`bboxQuery`, 8 s → ~1 s); GPX-Tracks in Tour-Reihenfolge.
 
 ## Eigene Stellen / OSM (Nutzerentscheidung 26.11.2026)
 - Automatische Schwallstellen-Erkennung **eingefroren**: Standard aus (`opt-ww`, localStorage `packraft.wwAuto`), nur unter

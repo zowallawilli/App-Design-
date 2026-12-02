@@ -30,7 +30,7 @@ export function gpxText(): string {
   if (!trip.length) return current ? toGpx(current.analysis, current.name, current.narrows, current.ww?.spots.filter((s) => !s.own), hazards(), gpxOpts(), exportPlaces()) : "";
   const save = current;
   const used = new Set<WhitewaterLabel>();
-  const rivers: { parts: ReturnType<typeof gpxParts> }[] = [];
+  const rivers: { parts: ReturnType<typeof gpxParts>; order: number }[] = [];
   trip.forEach((t, i) => {
     if (t.kind !== "fluss" || !t.cur) return;
     setCurrent(t.cur); // hazards()/exportPlaces()/ownOnRoute() beziehen sich auf `current`
@@ -39,12 +39,12 @@ export function gpxText(): string {
     // Checkliste in die Beschreibung des Haupttracks
     const nt = notesText(t.notes);
     if (nt && parts.trks[0]) parts.trks[0] = parts.trks[0].replace("</desc>", ` · Checkliste: ${xmlEsc(nt)}</desc>`);
-    rivers.push({ parts });
+    rivers.push({ parts, order: i });
   });
   setCurrent(save);
   const hikes = trip.flatMap((t, i) => {
     const r = t.kind === "weg" ? t.hike?.[t.sel ?? 0] : undefined;
-    return r ? [{ name: `${i + 1} ${t.own ? "Wandertrack" : "Verbindungsweg"}`, pts: r.line.map((p, k) => ({ p, z: r.elev[k] })), desc: `${fmtKm(r.lengthM)}, Aufstieg ${Math.round(r.ascent)} m, Abstieg ${Math.round(r.descent)} m, ca. ${fmtH(r.hours)} (DIN 33466)${notesText(t.notes) ? `. Checkliste: ${notesText(t.notes)}` : ""}` }] : [];
+    return r ? [{ order: i, name: `${i + 1} ${t.own ? "Wandertrack" : "Verbindungsweg"}`, pts: r.line.map((p, k) => ({ p, z: r.elev[k] })), desc: `${fmtKm(r.lengthM)}, Aufstieg ${Math.round(r.ascent)} m, Abstieg ${Math.round(r.descent)} m, ca. ${fmtH(r.hours)} (DIN 33466)${notesText(t.notes) ? `. Checkliste: ${notesText(t.notes)}` : ""}` }] : [];
   });
   const rest = wwLabels.filter((l) => l.show && !used.has(l)).map((l) => ({ p: l.p, name: labelText(l), desc: `Eigene Stelle: ${labelText(l)}${l.note ? ` – ${l.note}` : ""}`, sym: OWN_SYM[l.kind ?? ""] ?? "Caution", type: "Eigene Stelle" }));
   return toFullTourGpx(rivers, hikes, rest, trip.length > 1 ? "Tour" : current?.name ?? "Tour");

@@ -55,7 +55,9 @@ export interface Reading {
 interface ProviderImpl {
   /** Gebiet [W, S, O, N], in dem der Anbieter Pegel hat */
   bbox: [number, number, number, number];
-  stations(fetchFn: typeof fetch): Promise<Gauge[]>;
+  stations(fetchFn: typeof fetch, bbox?: [number, number, number, number]): Promise<Gauge[]>;
+  /** Anbieter kann Stationen nach Ausschnitt abfragen (statt der ganzen Liste) */
+  bboxQuery?: boolean;
   latest(g: Gauge, fetchFn: typeof fetch): Promise<Reading | null>;
   /** Tagesmittel (YYYY-MM-DD → m³/s) im Zeitraum; leer, wenn der Anbieter keine Historie hat */
   daily(g: Gauge, from: string, to: string, fetchFn: typeof fetch): Promise<Map<string, number>>;
@@ -441,9 +443,12 @@ const tirol: ProviderImpl = {
 const HUBEAU = "https://hubeau.eaufrance.fr/api/v2/hydrometrie";
 const hubeau: ProviderImpl = {
   bbox: [-5.2, 41.3, 9.6, 51.1],
-  async stations(f) {
+  // nur Stationen im Ausschnitt laden (ganze Liste ~8 s, Ausschnitt < 1 s)
+  bboxQuery: true,
+  async stations(f, bb) {
+    const box = bb ? `&bbox=${bb.map((v) => v.toFixed(2)).join(",")}` : "";
     const d = (await json(
-      await f(`${HUBEAU}/referentiel/stations?format=json&en_service=true&size=10000&fields=code_station,libelle_station,libelle_cours_eau,longitude_station,latitude_station`),
+      await f(`${HUBEAU}/referentiel/stations?format=json&en_service=true&size=10000${box}&fields=code_station,libelle_station,libelle_cours_eau,longitude_station,latitude_station`),
     )) as { data: { code_station: string; libelle_station: string; libelle_cours_eau?: string; longitude_station: number | null; latitude_station: number | null }[] };
     return d.data
       .filter((s) => s.longitude_station !== null && s.latitude_station !== null)
@@ -535,13 +540,19 @@ const bz: ProviderImpl = {
 
 const PROVIDERS: Record<Provider, ProviderImpl> = { SMHI: smhi, SYKE: syke, NVE: nve, PEGELONLINE: pegelonline, BAFU: bafu, ARSO: arso, TIROL: tirol, HUBEAU: hubeau, BZ: bz };
 
-const stationCache = new Map<Provider, Promise<Gauge[]>>();
-function stationsOf(p: Provider, f: typeof fetch): Promise<Gauge[]> {
-  let s = stationCache.get(p);
+const stationCache = new Map<string, Promise<Gauge[]>>();
+/** Stationen eines Anbieters; Anbieter mit Ausschnitt-Abfrage nur im (auf 0,5° gerundeten) Ausschnitt */
+function stationsOf(p: Provider, f: typeof fetch, bbox?: [number, number, number, number]): Promise<Gauge[]> {
+  const impl = PROVIDERS[p];
+  const bb = impl.bboxQuery && bbox
+    ? ([Math.floor(bbox[0] * 2) / 2, Math.floor(bbox[1] * 2) / 2, Math.ceil(bbox[2] * 2) / 2, Math.ceil(bbox[3] * 2) / 2] as [number, number, number, number])
+    : undefined;
+  const key = bb ? `${p}:${bb.join(",")}` : p;
+  let s = stationCache.get(key);
   if (!s) {
-    s = PROVIDERS[p].stations(f);
-    s.catch(() => stationCache.delete(p));
-    stationCache.set(p, s);
+    s = impl.stations(f, bb);
+    s.catch(() => stationCache.delete(key));
+    stationCache.set(key, s);
   }
   return s;
 }
@@ -583,7 +594,8 @@ export async function gaugesAlong(line: LngLat[], maxKm = 2, fetchFn: typeof fet
       })
       .map(async (p) => {
         try {
-          for (const g of await stationsOf(p, fetchFn)) {
+          const pad = maxKm / 80 + 0.02;
+          for (const g of await stationsOf(p, fetchFn, [w - pad * 1.6, s - pad, e + pad * 1.6, n + pad])) {
             const d = Math.min(...pts.map((q) => distKm([g.lon, g.lat], q)));
             if (d <= maxKm) found.push({ ...g, distanceKm: d });
           }
@@ -619,7 +631,7 @@ export async function dailyValues(g: Gauge, from: string, to: string, fetchFn: t
   return PROVIDERS[g.provider].daily(g, from, to, fetchFn);
 }
 
-const norm = (r?: string) => (r ?? "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/^(le |la |l'|les )/, "").trim();
+const norm = (r?: string) => (r ?? "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[’`]/g, "'").replace(/^(le |la |l'|les |die |der |das )/, "").trim();
 const fmt1 = (v: number) => v.toFixed(1).replace(".", ",");
 
 /**
@@ -656,9 +668,12 @@ export async function gaugesBeyondEnds(line: LngLat[], maxKm = 5, fetchFn: typeo
     };
     return { gauges: [v], virtual: true, errors };
   }
-  const single = [up, down].filter(Boolean).sort((a, b) => a!.d! - b!.d!).map((x) => ({
-    ...x!.g,
-    note: [`${fmt1(x!.d!)} km ${x === up ? "oberhalb des Einstiegs" : "unterhalb des Ausstiegs"} – Zubringer dazwischen nicht enthalten`, x!.g.note].filter(Boolean).join(" · "),
+  // alle Pegel jenseits der Enden (nicht nur der nächste: Ubaye – direkt unterhalb misst ein Stollen, 1,2 km weiter der Fluss)
+  const ups = gauges.map((g) => ({ g, d: beyond(g, start), up: true })).filter((x) => x.d !== null);
+  const downs = gauges.map((g) => ({ g, d: beyond(g, end), up: false })).filter((x) => x.d !== null);
+  const single = [...ups, ...downs].sort((a, b) => a.d! - b.d!).slice(0, 6).map((x) => ({
+    ...x.g,
+    note: [`${fmt1(x.d!)} km ${x.up ? "oberhalb des Einstiegs" : "unterhalb des Ausstiegs"} – Zubringer dazwischen nicht enthalten`, x.g.note].filter(Boolean).join(" · "),
   }));
   return { gauges: single, virtual: false, errors };
 }
@@ -697,15 +712,22 @@ export async function matchGauge(
   model: { time: string[]; q: (number | null)[] } | null,
   dates: string[],
   fetchFn: typeof fetch = fetch,
+  /** Name des Flusses (aus OSM) – Pegel am gleichen Gewässer gelten ohne Modellvergleich (Modell oft um ein Mehrfaches daneben) */
+  riverName?: string,
 ): Promise<{ match: GaugeMatch | null; errors: string[] }> {
+  const sameName = (g: Gauge) => !!riverName && !!norm(g.river) && norm(g.river) === norm(riverName);
+  // Messstellen an Stollen, Kanälen, Ausleitungen messen nicht den Fluss selbst
+  const sideChannel = (g: Gauge) => /tunnel|canal|d[ée]rivation|galerie|restitution|usine|stollen|kanal|ausleitung|wehr\b|turbine/i.test(g.name);
   let { gauges, errors } = await gaugesAlong(line, 1.5, fetchFn);
   let virtual = false;
   if (!gauges.length) {
-    const b = await gaugesBeyondEnds(line, 5, fetchFn);
+    // jenseits der Enden bis 5 km, Pegel am gleichen Fluss bis 8 km (Ubaye: Roche-Rousse 5,7 km unterhalb)
+    const b = await gaugesBeyondEnds(line, 8, fetchFn);
     ({ gauges, virtual } = b);
+    if (!virtual) gauges = gauges.filter((g) => g.distanceKm <= 5 || (sameName(g) && !sideChannel(g)));
     errors = [...errors, ...b.errors];
     // einzelner Pegel abseits der Strecke nur, wenn das Modell zum Vergleich da ist
-    if (!virtual && !model) gauges = [];
+    if (!virtual && !model) gauges = gauges.filter((g) => sameName(g) && !sideChannel(g));
   }
   if (!gauges.length) return { match: null, errors };
   const to = iso(new Date(Date.now() - 864e5));
@@ -717,7 +739,7 @@ export async function matchGauge(
   };
   type Cand = { g: NearGauge; r: number | null; factor: number | null; latest: Reading | null; score: number };
   const cands: Cand[] = [];
-  for (const g of gauges.slice(0, 4)) {
+  for (const g of gauges.slice(0, 6)) {
     try {
       const [latest, recent] = await Promise.all([latestReading(g, fetchFn).catch(() => null), dailyValues(g, from, to, fetchFn).catch(() => new Map<string, number>())]);
       const pairs: [number, number][] = [];
@@ -739,10 +761,12 @@ export async function matchGauge(
       }
       // Pegel direkt auf der Linie (< 300 m) gilt immer – das Modell kann für kleine Flüsse um
       // ein Vielfaches danebenliegen (Oulankajoki: Modell 1–7 m³/s, gemessen 16–20 m³/s)
-      const plausible = g.distanceKm < 0.3 || virtual || (factor === null ? g.distanceKm <= 1.5 : factor > 0.2 && factor < 5);
+      // gleicher Fluss: großzügiger (Modell oft um ein Mehrfaches daneben), aber nicht völlig andere Größenordnung (Stollen)
+      const nameOk = sameName(g) && !sideChannel(g) && (factor === null || (factor > 0.05 && factor < 20));
+      const plausible = g.distanceKm < 0.3 || virtual || nameOk || (factor === null ? g.distanceKm <= 1.5 : factor > 0.2 && factor < 5);
       // Pegel ohne aktuellen Wert und ohne Historie (nur Wasserstandsklasse) nur notfalls wählen
       const empty = !latest && !recent.size ? 2 : 0;
-      const score = (plausible ? 0 : 10) + empty + (r === null ? 1 : 1 - r) + g.distanceKm / 5;
+      const score = (plausible ? 0 : 10) + empty + (sideChannel(g) ? 5 : 0) + (r === null ? 1 : 1 - r) + g.distanceKm / 5;
       cands.push({ g, r, factor: plausible ? factor : null, latest, score });
     } catch (e) {
       errors.push(`${g.provider} ${g.name}: ${(e as Error).message}`);

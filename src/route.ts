@@ -47,6 +47,74 @@ export interface RouteResult {
   /** Rasterauflösung in m */
   resolution: number;
   reversed: boolean;
+  /** Ein-/Ausstieg lag neben dem Fluss und wurde auf den Hauptfluss gesetzt */
+  adjusted?: EndAdjust[];
+  /** Ein-/Ausstieg weit weg von jedem Gewässer (m) – nur Hinweis */
+  offWater?: { end: EndName; m: number }[];
+}
+
+export type EndName = "Einstieg" | "Ausstieg";
+export interface EndAdjust { end: EndName; m: number; river: string }
+
+/** nächster Punkt auf einer Linie (lokal eben gerechnet) und Abstand in m */
+function nearestOnLine(p: LngLat, coords: LngLat[]): { p: LngLat; d: number } {
+  const kx = Math.cos((p[1] * Math.PI) / 180) * 111320, ky = 110540;
+  let best = { p: coords[0], d: Infinity };
+  for (let i = 0; i < coords.length; i++) {
+    const a = coords[i], b = coords[Math.min(i + 1, coords.length - 1)];
+    const ax = (a[0] - p[0]) * kx, ay = (a[1] - p[1]) * ky, dx = (b[0] - a[0]) * kx, dy = (b[1] - a[1]) * ky;
+    const l2 = dx * dx + dy * dy;
+    const t = l2 ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / l2)) : 0;
+    const d = Math.hypot(ax + t * dx, ay + t * dy);
+    if (d < best.d) best = { p: [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t], d };
+  }
+  return best;
+}
+
+/** Abstand ab dem ein Ende als „neben dem Wasser“ gilt (m) */
+export const OFF_WATER_M = 60;
+/** Ein Ende wird nur bis zu diesem Abstand auf den Hauptfluss gesetzt (m) */
+export const SNAP_MAX_M = 1500;
+
+/**
+ * Liegt Ein- oder Ausstieg neben jedem Gewässer (> 60 m), wird er auf den nächsten Punkt des Hauptflusses gesetzt –
+ * sonst folgt die Linie womöglich einem Seitenbach den Hang hinunter (Sjoa 12/2026: Start 1 km neben dem Fluss).
+ * Hauptfluss = benannter Fluss (Klasse „river“ bevorzugt), der beiden Enden zusammen am nächsten liegt (je ≤ 1,5 km).
+ * Ein Klick direkt auf einen Bach bleibt unverändert (Bach-Befahrung ist erlaubt).
+ */
+export function snapEndsToRiver(putIn: LngLat, takeOut: LngLat, ways: WaterFeatureIn[]): { putIn: LngLat; takeOut: LngLat; adjusted: EndAdjust[]; offWater: { end: EndName; m: number }[] } {
+  const lines = ways.filter((w) => !w.area && w.coords.length > 1);
+  const out = { putIn, takeOut, adjusted: [] as EndAdjust[], offWater: [] as { end: EndName; m: number }[] };
+  if (!lines.length) return out;
+  const nearAny = (p: LngLat) => Math.min(...ways.map((w) => nearestOnLine(p, w.coords).d));
+  // Kandidaten: benannte Gewässer, nach Name zusammengefasst
+  const byName = new Map<string, { coords: LngLat[][]; river: boolean }>();
+  for (const w of lines) {
+    if (!w.name) continue;
+    const e = byName.get(w.name) ?? { coords: [], river: false };
+    e.coords.push(w.coords);
+    e.river ||= w.kind === "river";
+    byName.set(w.name, e);
+  }
+  const distTo = (p: LngLat, cs: LngLat[][]) => cs.reduce((b, c) => { const r = nearestOnLine(p, c); return r.d < b.d ? r : b; }, { p, d: Infinity });
+  let main: { name: string; coords: LngLat[][] } | null = null, bestScore = Infinity;
+  for (const [name, e] of byName) {
+    const da = distTo(putIn, e.coords).d, db = distTo(takeOut, e.coords).d;
+    if (da > SNAP_MAX_M || db > SNAP_MAX_M) continue;
+    const score = da + db + (e.river ? 0 : 500);
+    if (score < bestScore) { bestScore = score; main = { name, coords: e.coords }; }
+  }
+  for (const [end, key] of [["Einstieg", "putIn"], ["Ausstieg", "takeOut"]] as const) {
+    const p = out[key];
+    const dAny = nearAny(p);
+    if (dAny <= OFF_WATER_M) continue; // direkt auf einem Gewässer geklickt
+    if (main) {
+      const r = distTo(p, main.coords);
+      out[key] = r.p;
+      out.adjusted.push({ end, m: Math.round(r.d), river: main.name });
+    } else if (dAny > 250) out.offWater.push({ end, m: Math.round(dAny) });
+  }
+  return out;
 }
 
 /** Laufendes Minimum über ein Fenster ±r (eindimensional, O(n·r) ausreichend für kleine r). */
@@ -209,13 +277,22 @@ export async function traceRiver(putIn: LngLat, takeOut: LngLat, inpIn: RouteInp
   const spanKm = haversine(putIn, takeOut) / 1000;
   // Flüsse mäandern: Ausschnitt deutlich größer als die Luftlinie
   let marginDeg = Math.max(0.015, (spanKm / 111) * 0.4);
+  // Enden neben dem Fluss auf den Hauptfluss setzen (gleicher Ausschnitt wie der erste Durchgang → Daten werden geteilt)
+  let adjusted: EndAdjust[] = [], offWater: { end: EndName; m: number }[] = [];
+  if (inp.waterways) {
+    const k = Math.cos((putIn[1] * Math.PI) / 180);
+    const bb: [number, number, number, number] = [Math.min(putIn[0], takeOut[0]) - marginDeg / k, Math.min(putIn[1], takeOut[1]) - marginDeg, Math.max(putIn[0], takeOut[0]) + marginDeg / k, Math.max(putIn[1], takeOut[1]) + marginDeg];
+    const ways = await inp.waterways(bb).catch(() => null);
+    if (ways) ({ putIn, takeOut, adjusted, offWater } = snapEndsToRiver(putIn, takeOut, ways));
+  }
   let res: RouteResult & { touchesEdge: boolean } = await traceOnce(putIn, takeOut, inp, marginDeg);
   for (let attempt = 0; attempt < 2 && res.touchesEdge; attempt++) {
     marginDeg *= 2;
     inp.onProgress?.("Fluss verlässt den Ausschnitt – größeren Bereich berechnen …");
     res = await traceOnce(putIn, takeOut, inp, marginDeg);
   }
-  const { touchesEdge: _ignored, ...coarse } = res;
+  const { touchesEdge: _ignored, ...coarse0 } = res;
+  const coarse = { ...coarse0, adjusted, offWater };
   if (coarse.resolution <= REFINE_ABOVE_M) return coarse;
 
   // Lange Strecke: grob gefundenen Verlauf in Stücke teilen und jedes Stück fein nachziehen
@@ -247,6 +324,8 @@ export async function traceRiver(putIn: LngLat, takeOut: LngLat, inpIn: RouteInp
     shareWater: wavg((p) => p.shareWater),
     resolution: Math.max(...parts.map((p) => p.resolution)),
     reversed: coarse.reversed,
+    adjusted,
+    offWater,
   };
 }
 
