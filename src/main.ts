@@ -1,3 +1,4 @@
+import type { Notes } from "./notes";
 import maplibregl, { type GeoJSONSource, type StyleSpecification } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import "./style.css";
@@ -37,6 +38,9 @@ import { hikeEditOf, hikeFromEdit, insertPopup, moveAnchor, nearestAnchor, rende
 import { renderTour, restoreTrip } from "./ui/tour";
 import { initWhitewaterControls, setWwLearned, wwModels, wwParams } from "./frozen/whitewaterControls";
 import { initMobileBar } from "./ui/mobile";
+import { initShare, openSharedTour } from "./ui/share";
+import { initReport } from "./ui/report";
+import { initFirstHint } from "./ui/firstHint";
 
 // ---------- DOM ----------
 export const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -521,6 +525,8 @@ export interface TourItem {
   how?: string;
   /** eigener Wandertrack (von Hand gesetzt) statt gesuchtem Verbindungsweg */
   own?: boolean;
+  /** Checkliste (Genehmigung, Shuttle, Notausstiege …) */
+  notes?: Notes;
 }
 export let trip: TourItem[] = [];
 export let active = -1;
@@ -884,6 +890,10 @@ export const escapeHtml = (t: string) => t.replace(/&/g, "&amp;").replace(/</g, 
 export const wwAuto = () => $<HTMLInputElement>("opt-ww").checked;
 
 export let labelPopup: maplibregl.Popup | null = null;
+/** eigene Stellen ersetzen (Import, geteilte Tour) */
+export function setWwLabels(l: WhitewaterLabel[]) {
+  wwLabels = l;
+}
 export function setLabelPopup(p: maplibregl.Popup | null) {
   labelPopup = p;
 }
@@ -1330,8 +1340,13 @@ $("profile-toggle").addEventListener("click", () => setProfileCollapsed(!$("prof
 try { if (localStorage.getItem(PROFILE_KEY) === "1") setProfileCollapsed(true); } catch { /* privater Modus */ }
 
 // beim Start: gespeicherte Tour wiederherstellen
-if (map.loaded()) void restoreTrip();
-else map.once("load", () => void restoreTrip());
+// geteilte Tour (Link mit „#t=…“) hat Vorrang vor der gespeicherten
+const startTour = async () => { if (!(await openSharedTour())) await restoreTrip(); };
+if (map.loaded()) void startTour();
+else map.once("load", () => void startTour());
+initShare();
+initReport();
+initFirstHint();
 
 $("load-preset").addEventListener("click", async () => {
   const pr = PRESETS.find((p) => p.id === presetSel.value);

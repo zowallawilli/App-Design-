@@ -7,6 +7,17 @@
     <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><path d='M2 20c4-3 8 3 12 0s8 3 12 0 4 0 4 0v6H2z' fill='%232b83ba'/><path d='M8 16h16l-3 3H11z' fill='%23f46d43'/></svg>" />
   </head>
   <body>
+    <!-- Hinweis beim ersten Öffnen (Nutzer 02.12.2026) -->
+    <div id="first-hint" class="first-hint" role="dialog" aria-labelledby="first-hint-title" hidden>
+      <div class="first-hint-box">
+        <h2 id="first-hint-title">Planungshilfe – kein Ersatz für die Besichtigung</h2>
+        <p>Der Packraft-Planer ist ein Prototyp. Gefälle, Gefahrenstellen, Schluchten und Pegel sind <b>Indikatoren</b> aus
+          offenen Daten (Höhenmodelle, OpenStreetMap, Luftbilder, amtliche Pegel). Sie können falsch sein oder fehlen –
+          z. B. Wehre, Holz, frische Abbrüche. Prüfe jede Stelle vor Ort; die Verantwortung für die Befahrung liegt bei dir.</p>
+        <button id="first-hint-ok">Verstanden</button>
+      </div>
+    </div>
+    <div id="report" class="report" aria-hidden="true"></div>
     <div id="app">
       <aside id="panel">
         <header>
@@ -226,10 +237,13 @@
           </div>
           <div class="row exports">
             <button id="exp-share" hidden title="GPX über das Teilen-Menü des Geräts senden – an eine GPS-App (Gaia GPS, Garmin Explore …) oder an andere Personen">Teilen …</button>
+            <button id="exp-link" class="ghost" title="Ganze Tour mit eigenen Stellen und Checklisten als Link – wer ihn öffnet, kann die Tour übernehmen">Tour-Link</button>
+            <button id="exp-report" class="ghost" title="Tourbericht zum Drucken oder als PDF sichern (Drucken → Als PDF sichern)">Bericht (PDF)</button>
             <button id="exp-gpx" class="ghost" title="Ganze Tour als GPX (alle Flussabschnitte und Wege, eigene Stellen, Steilstrecken, Gefahren)">GPX</button>
             <button id="exp-csv" class="ghost">CSV</button>
             <button id="exp-geojson" class="ghost">GeoJSON</button>
           </div>
+          <input id="share-link-out" class="share-link-out" readonly hidden aria-label="Tour-Link" />
         </section>
 
         <footer class="disclaimer">Gefälle = Indikator, keine Schwierigkeitsbewertung – vor Ort prüfen. <span class="credits">Daten: © OpenStreetMap-Mitwirkende, Copernicus Sentinel-2 (ESA), AWS Terrain Tiles, Kartverket (CC BY 4.0).</span></footer>
