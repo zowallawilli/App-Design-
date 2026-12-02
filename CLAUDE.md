@@ -36,7 +36,9 @@ Im Dev-Modus ist die Karte als `window.__map` erreichbar (für e2e-Klicks).
 
 | Datei | Inhalt |
 |---|---|
-| `src/main.ts` | UI, Modi (Ein-/Ausstieg / Zeichnen / Strecke bearbeiten / Wellen / Eigene Stellen), Abbrechen, Ergebnisanzeige, Abfluss-Tabelle |
+| `src/main.ts` | Karte, Zustand (`current`, `trip`, `routeEdit` … + Setter), Modi, Analyse-Ablauf, Ereignis-Verdrahtung (~1.400 Zeilen, seit 02.12.2026 aufgeteilt) |
+| `src/ui/*.ts` | aus main.ts ausgelagert: `flow` (Pegel/Luftbild-Anzeige, Wucht), `tour` (Liste, Speichern/Wiederherstellen), `edit` (Wegpunkte), `ownPlaces` (eigene Stellen), `places` (Gefahren, OSM, Stellen-Tour), `chart` (Höhenprofil), `tribs` (Nebenflüsse, Flussname), `camp`, `favoritesUi`, `exportUi`, `mobile` |
+| `src/frozen/` | eingefrorene Funktionen (Schwallstellen-Erkennung/Lernen, GitHub-Upload, Engstellen, NVE, Wetter) – siehe `src/frozen/README.md` |
 | `src/hike.ts` | Verbindungswege zu Fuß: Dijkstra über Gehzeit (Tobler, weglos/Wasser/Gletscher-Faktoren), Fluss→Fluss (Mehrfachstart), Alternativen, DIN-33466-Zeit |
 | `src/icons.ts` | Strich-Symbole für eigene und OSM-Stellen (sprachunabhängig, keine Buchstaben) |
 | `src/route.ts` | Flusslauf zwischen Ein-/Ausstieg: Least-Cost-Pfad aus OSM + Sentinel-2 (NDWI) + Höhenmodell |
@@ -164,6 +166,11 @@ nicht zu leicht eingestuft werden – deshalb „kombiniert“ (schwierigere aus
   Flussname ohne Kacheln über Nominatim (`riverNameFromNominatim`). Speicher (`src/storage.ts`): Linien auf ~1 m (r5),
   bei vollem Speicher ausgedünnt (Douglas-Peucker 3 m), Warnung `#storage-warn`, Favoriten nie gekürzt.
   e2e: externe Quellen (Island NÁTT, Esri-Datum) einmal wiederholt, Liste „WIEDERHOLT“ am Ende.
+
+- Umbau 02.12.2026 (Nutzer: D → C → B): main.ts aufgeteilt. Module importieren Zustand aus `main.ts` (zyklisch, daher
+  **keine Top-Level-Seiteneffekte in ui/*-Modulen**, nur Funktionen/Konstanten; Verdrahtung über `init…()` aus main).
+  Zuweisen nur über Setter (`setCurrent`, `setRouteEditRaw`, `setSelectedD`, `setLabelPopup`, `setMovingLabel`,
+  `nextRunId`, `markDragEnd`).
 
 ## Eigene Stellen / OSM (Nutzerentscheidung 26.11.2026)
 - Automatische Schwallstellen-Erkennung **eingefroren**: Standard aus (`opt-ww`, localStorage `packraft.wwAuto`), nur unter
