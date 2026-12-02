@@ -291,7 +291,7 @@ button.undo:disabled { opacity: 0.4; }
 
 /* Favoriten (Nutzer 02.12.2026) */
 .fav-list { list-style: none; margin: 0 0 8px; padding: 0; display: flex; flex-direction: column; gap: 4px; }
-.fav-list li { display: grid; grid-template-columns: 1fr auto; gap: 4px; }
+.fav-list li { display: grid; grid-template-columns: 1fr auto auto; gap: 4px; }
 .fav-list .fav-load { text-align: left; display: flex; flex-direction: column; align-items: flex-start; gap: 1px; }
 .fav-list .fav-load .meta { font-size: 0.78rem; color: var(--muted); font-weight: 400; }
 .fav-list .hint { display: block; }
@@ -299,3 +299,24 @@ button.undo:disabled { opacity: 0.4; }
 .res-head h2 { flex: 1; }
 .fav-star { font-size: 1.15rem; line-height: 1; padding: 4px 8px; color: #b8860b; }
 .fav-star.on { color: #e0a800; }
+.loading-inline { display: flex; align-items: center; gap: 6px; }
+
+/* Handy-Werkzeugleiste (Nutzer 02.12.2026): unter der Karte, nur schmale Bildschirme */
+.mobile-bar { display: none; }
+@media (max-width: 760px) {
+  .sidebar-toggle { display: none; }
+  .mobile-bar { display: block; flex: none; background: var(--panel); border-top: 1px solid var(--line); padding: 6px 8px; }
+  .mobile-btns { display: grid; grid-template-columns: repeat(4, 1fr) auto auto; gap: 5px; }
+  .mobile-btns button { background: var(--bg); color: var(--fg); border: 1px solid var(--line); font-weight: 600; font-size: 0.85rem; padding: 9px 4px; }
+  .mobile-btns button.on { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); }
+  .mobile-btns .mb-hike.on { background: #1b5e20; color: #fff; border-color: #1b5e20; }
+  .mobile-btns .mb-river { border-left: 3px solid #1f78b4; }
+  .mobile-btns .mb-hike { border-left: 3px solid #2e7d32; }
+  .mobile-btns button:disabled { opacity: 0.45; }
+  .mobile-help { margin: 0 0 6px; font-size: 0.82rem; color: var(--fg); }
+  #main { height: 82vh; }
+  /* Leiste unter dem Höhenprofil (sonst verdeckt der Profil-Knopf sie) */
+  #profile-wrap { order: 1; }
+  .mobile-bar { order: 2; }
+}
+.storage-warn { background: var(--warn-bg); color: var(--warn-fg); border-radius: 6px; padding: 6px 8px; font-size: 0.85rem; margin: 6px 0 0; }

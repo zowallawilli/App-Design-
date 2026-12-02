@@ -55,6 +55,8 @@ Im Dev-Modus ist die Karte als `window.__map` erreichbar (für e2e-Klicks).
 | `src/profileChart.ts` | Höhenprofil (SVG): Klick → Karte springt zur Stelle; Leiste Bildabschnitte B1… (Datum, Tendenz) |
 | `src/export.ts` | GPX (Track mit Höhen, Ein-/Ausstieg, Stellen als Wegpunkte), CSV, GeoJSON, Teilen-Menü (Gaia GPS) |
 | `src/favorites.ts` | Favoriten (gemerkte Flussabschnitte, localStorage, Dubletten über Anfang/Ende ±30 m) |
+| `src/resultCache.ts` | Zwischenspeicher der Analyse-Ergebnisse (IndexedDB) fürs schnelle Wiederherstellen der Tour |
+| `src/storage.ts` | Browser-Speicher: Belegung, Speicher-voll-Erkennung, Linien ausdünnen |
 | `src/camp.ts` | Zeltplatz-Filter: Lagerflächen (≤ 100 m Wasser, < 8 %, kein Wald/Sumpf, Abstand Straße/Gebäude, ≥ 5 Zelte) als Fläche; Lagerplatz setzt der Nutzer selbst |
 | `src/osmPlaces.ts` | OSM-Stellen (whitewater=*, waterway=waterfall/weir/dam/lock_gate) entlang der Strecke, „aus OSM, nicht geprüft“ |
 | `src/whitewater.ts` | (experimentell, Standard aus) Schwallstellen: Weißwasser im offenen Orthofoto (basemap.at, GURS DOF 2023, NÁTT Island), Streifenbild, Textur, Lernen; Abbruchkanten (`findBreaklines`) |
@@ -153,6 +155,15 @@ nicht zu leicht eingestuft werden – deshalb „kombiniert“ (schwierigere aus
   Liste im Block Paddeln (`#fav-list`): Klick = neu analysieren und **an die Tour anhängen**, ✕ = löschen (Rückfrage).
   Referenzstrecken (`PRESETS`, `#preset`/`#load-preset`) nur noch versteckt für den Browser-Test. Zu-Fuß-Knöpfe im Stil
   von „Ein-/Ausstieg“ (hell), aktiv grün.
+- Nutzer 02.12.2026 (2) – Prüfung umgesetzt: Esri-Bilddaten als **Sammelabfrage** (`imageryAtMany`: 1 Anfrage je Ebene,
+  Zuordnung über Umrisse; Kopfzeile zwischengespeichert + 0,5 s verzögert) → 6 statt ~130 Anfragen; OSM-Stellen (Overpass)
+  blockieren die Ladeanzeige nicht mehr (Zeitlimit 30 s). **Ergebnis-Zwischenspeicher** (`src/resultCache.ts`, IndexedDB,
+  Schlüssel = Einstellungen + Linie, 60 Tage/40 Einträge): Tour beim Neuladen sofort, nur Pegel/Luftbild/OSM frisch.
+  Favoriten-Name „Fluss · Einstiegsort – Ausstiegsort“ (Nominatim-Rückwärtssuche `placeName`), ✎ umbenennen (`renamed`).
+  Handy (≤ 760 px): Werkzeugleiste `#mobile-bar` unter Karte/Profil spiegelt die Knöpfe + Anleitung, kein ‹-Pfeil.
+  Flussname ohne Kacheln über Nominatim (`riverNameFromNominatim`). Speicher (`src/storage.ts`): Linien auf ~1 m (r5),
+  bei vollem Speicher ausgedünnt (Douglas-Peucker 3 m), Warnung `#storage-warn`, Favoriten nie gekürzt.
+  e2e: externe Quellen (Island NÁTT, Esri-Datum) einmal wiederholt, Liste „WIEDERHOLT“ am Ende.
 
 ## Eigene Stellen / OSM (Nutzerentscheidung 26.11.2026)
 - Automatische Schwallstellen-Erkennung **eingefroren**: Standard aus (`opt-ww`, localStorage `packraft.wwAuto`), nur unter

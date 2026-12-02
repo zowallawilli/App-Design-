@@ -117,6 +117,7 @@
           <h2>Tour</h2>
           <ol id="tour-list" class="tour-list"></ol>
           <p id="tour-sum" class="hint"></p>
+          <p id="storage-warn" class="storage-warn" hidden></p>
           <div class="row">
             <button id="camp-btn" class="ghost" title="Mögliche Zeltflächen entlang aller Flüsse und Verbindungswege der Tour einblenden (ein-/ausschalten). Lagerplätze setzt du selbst: Fläche anklicken → „Lagerplatz hier setzen“.">Zeltplatz-Filter</button>
           </div>
@@ -236,6 +237,18 @@
 
       <main id="main">
         <div id="map"></div>
+        <!-- Handy: wichtigste Werkzeuge direkt unter der Karte (Knöpfe lösen die Knöpfe der Seitenleiste aus) -->
+        <nav id="mobile-bar" class="mobile-bar" aria-label="Werkzeuge">
+          <p id="mobile-help" class="mobile-help" hidden></p>
+          <div class="mobile-btns">
+            <button data-proxy='[data-mode="route"]' class="mb-river">Ein-/Aus</button>
+            <button data-proxy="#hike-btn" class="mb-hike">Weg</button>
+            <button data-proxy="#draw-btn" class="mb-hike">Track</button>
+            <button data-proxy="#own-btn">Stellen</button>
+            <button data-scroll="#fav-list" title="Favoriten">★</button>
+            <button data-proxy="#undo" title="Rückgängig">↶</button>
+          </div>
+        </nav>
         <div id="map-loading" class="map-loading" hidden aria-hidden="true"></div>
         <div id="basemap" class="basemap" role="group" aria-label="Kartenhintergrund">
           <button data-base="esri" class="on" title="Hochauflösendes Luft-/Satellitenbild (Esri World Imagery, je nach Region 0,25–1 m)">Luftbild</button>
