@@ -42,4 +42,16 @@ describe("Favoriten", () => {
     s.m.set(FAV_KEY, JSON.stringify([{ id: "x" }, back[0]]));
     expect(loadFavorites(s)).toHaveLength(1);
   });
+
+  it("stürzt nicht ab, wenn schon der Zugriff auf den Browser-Speicher wirft (gesperrte Website-Daten)", () => {
+    const d = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+    Object.defineProperty(globalThis, "localStorage", { configurable: true, get() { throw new Error("SecurityError"); } });
+    try {
+      expect(loadFavorites()).toEqual([]);
+      expect(saveFavorites([])).toBe(false);
+    } finally {
+      if (d) Object.defineProperty(globalThis, "localStorage", d);
+      else delete (globalThis as { localStorage?: unknown }).localStorage;
+    }
+  });
 });

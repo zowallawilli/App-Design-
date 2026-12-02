@@ -67,9 +67,18 @@ function valid(f: unknown): f is Favorite {
   return !!x && typeof x.id === "string" && typeof x.name === "string" && Array.isArray(x.line) && x.line.length >= 2;
 }
 
-export function loadFavorites(store: Pick<Storage, "getItem"> | null = globalThis.localStorage ?? null): Favorite[] {
+/** Browser-Speicher; der Zugriff selbst kann werfen (gesperrte Website-Daten, manche private Fenster) */
+function browserStore(): Storage | null {
   try {
-    const raw = store?.getItem(FAV_KEY);
+    return globalThis.localStorage ?? null;
+  } catch {
+    return null;
+  }
+}
+
+export function loadFavorites(store?: Pick<Storage, "getItem"> | null): Favorite[] {
+  try {
+    const raw = (store === undefined ? browserStore() : store)?.getItem(FAV_KEY);
     const arr = raw ? (JSON.parse(raw) as unknown[]) : [];
     return Array.isArray(arr) ? arr.filter(valid) : [];
   } catch {
@@ -77,9 +86,11 @@ export function loadFavorites(store: Pick<Storage, "getItem"> | null = globalThi
   }
 }
 
-export function saveFavorites(list: Favorite[], store: Pick<Storage, "setItem"> | null = globalThis.localStorage ?? null): boolean {
+export function saveFavorites(list: Favorite[], store?: Pick<Storage, "setItem"> | null): boolean {
   try {
-    store?.setItem(FAV_KEY, JSON.stringify(list));
+    const st = store === undefined ? browserStore() : store;
+    if (!st) return false;
+    st.setItem(FAV_KEY, JSON.stringify(list));
     return true;
   } catch {
     return false; // Speicher voll / gesperrt
