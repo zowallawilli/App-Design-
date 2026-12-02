@@ -364,3 +364,8 @@ button.undo:disabled { opacity: 0.4; }
   .rp-notes dd { margin: 0; }
   .rp-foot { margin-top: 14px; font-size: 8.5pt; color: #555; border-top: 1px solid #bbb; padding-top: 6px; }
 }
+
+/* Satellit aktuell (Sentinel-2, Nutzer 02.12.2026) */
+.sat-now { border: 1px solid var(--line); border-left: 4px solid #5e60ce; border-radius: 8px; padding: 6px 8px; margin: 8px 0; font-size: 0.88rem; }
+.sat-now .sat-list { margin: 4px 0 0; padding-left: 18px; }
+.sat-now .sat-btn { font-size: 0.78rem; padding: 2px 8px; margin-left: 4px; }

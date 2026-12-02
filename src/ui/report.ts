@@ -13,6 +13,7 @@ import { hazards } from "./places";
 import { ownOnRoute } from "./ownPlaces";
 import { fmtElev, fmtH } from "./tour";
 import { valueText } from "./flow";
+import { satTexts } from "../satState";
 
 const gm = (p: LngLat) => {
   const t = `${p[1].toFixed(5)}, ${p[0].toFixed(5)}`;
@@ -69,6 +70,7 @@ function riverHtml(i: number, a: Analysis, name: string, t: (typeof trip)[number
     `<p class="rp-small">Pegel: ${g ? `${esc(g.gauge.name)} – ${valueText(g.gauge, g.latest, true)}` : "kein Pegel am selben Fluss gefunden"}` +
     `${f?.imagery?.length ? ` · Luftbild: ${f.imagery.map((s) => (s.date ? fmtDate(s.date) : "ohne Datum")).join(", ")}` : ""}` +
     `${f?.regime ? ` · ${esc(f.regime.text)}` : ""}</p>` +
+    (cur.sat?.status === "done" && cur.sat.now ? `<p class="rp-small">Satellit aktuell (Sentinel-2 vom ${fmtDate(cur.sat.now.date)}): ${satTexts(cur.sat.now).map(esc).join(" ")}</p>` : "") +
     (rows.length ? `<h4>Stellen an der Strecke</h4><ul class="rp-list">${rows.join("")}</ul>` : `<p class="rp-small">Keine markierten Stellen.</p>`) +
     notesHtml(t.notes) + `</section>`;
 }
