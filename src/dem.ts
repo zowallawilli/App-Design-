@@ -3,6 +3,7 @@
 // Datenquellen der Kacheln: u. a. SRTM, EU-DEM, nationale DGMs – Auflösung je Region 3–90 m.
 
 import type { LngLat } from "./geo";
+import { fineSourceFor, loadFineTile, type FineSource } from "./demSources";
 
 export const TERRARIUM_URL = "https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png";
 const TILE = 256;
@@ -204,7 +205,7 @@ async function fetchKartverket(z: number, x: number, y: number, fetchFn: typeof 
 export type DemSource = "auto" | "global";
 
 /** Statistik, welche Quelle tatsächlich genutzt wurde (für die Anzeige). */
-export const demStats = { kartverket: 0, global: 0, kartverketErrors: 0 };
+export const demStats = { kartverket: 0, global: 0, kartverketErrors: 0, usgs: 0, swiss: 0, arcticdem: 0, fineErrors: 0 };
 
 /**
  * Terrarium nur bis Zoom 15 verfügbar; höhere Zoomstufen werden aus der
@@ -238,12 +239,16 @@ export function terrariumAnyZoom(base: TileLoader): TileLoader {
 const tileCache = new Map<string, Promise<Float32Array>>();
 const TILE_CACHE_MAX = 300; // ≈ 80 MB
 
-export function compositeTileLoader(source: DemSource = "auto", globalLoader: TileLoader = browserTileLoader, fetchFn?: typeof fetch): TileLoader {
-  const load = compositeUncached(source, globalLoader, fetchFn);
+/**
+ * `fine = false`: ohne die feinen Regionalmodelle (USA, Schweiz, Arktis) – für großflächige Raster wie das Nachziehen des
+ * Flusslaufs oder den Zeltplatz-Filter (viele Kacheln; global + OSM + Satellit genügen dort). Kartverket bleibt.
+ */
+export function compositeTileLoader(source: DemSource = "auto", globalLoader: TileLoader = browserTileLoader, fetchFn?: typeof fetch, fine = true): TileLoader {
+  const load = compositeUncached(source, globalLoader, fetchFn, fine);
   const cacheable = globalLoader === browserTileLoader && !fetchFn;
   return (z, x, y) => {
     if (!cacheable) return load(z, x, y);
-    const key = `${source}/${z}/${x}/${y}`;
+    const key = `${source}${fine ? "" : "-grob"}/${z}/${x}/${y}`;
     let t = tileCache.get(key);
     if (t) {
       tileCache.delete(key); // als zuletzt benutzt markieren
@@ -258,7 +263,7 @@ export function compositeTileLoader(source: DemSource = "auto", globalLoader: Ti
   };
 }
 
-function compositeUncached(source: DemSource, globalLoader: TileLoader, fetchFn?: typeof fetch): TileLoader {
+function compositeUncached(source: DemSource, globalLoader: TileLoader, fetchFn: typeof fetch | undefined, useFine: boolean): TileLoader {
   const global = terrariumAnyZoom(globalLoader);
   return async (z, x, y) => {
     if (source === "auto" && inNorwayBox(tileLngLatBounds(z, x, y)) && Date.now() >= kartverketBreaker.openUntil) {
@@ -286,9 +291,34 @@ function compositeUncached(source: DemSource, globalLoader: TileLoader, fetchFn?
         }
       }
     }
+    // feinere offene Modelle je Region (USA, Schweiz, Arktis) – Lücken aus dem globalen Modell
+    // (das Norwegen-Rechteck schließt Teile Schwedens/Finnlands ein – dort liefert Kartverket nichts, dann ArcticDEM)
+    const fine: FineSource | null = useFine && source === "auto" ? fineSourceFor(tileLngLatBounds(z, x, y)) : null;
+    if (fine) {
+      let t: Float32Array | null = null;
+      try {
+        t = await loadFineTile(fine, z, x, y, fetchFn);
+      } catch {
+        demStats.fineErrors++;
+      }
+      if (t) {
+        const gaps = t.some((v) => isNoData(v));
+        if (gaps) {
+          const g = await global(z, x, y);
+          for (let i = 0; i < t.length; i++) if (isNoData(t[i])) t[i] = g[i];
+        }
+        demStats[fine]++;
+        return t;
+      }
+    }
     demStats.global++;
     return global(z, x, y);
   };
+}
+
+/** Liegt ein Punkt in einem Gebiet mit feinerem Modell (Norwegen, USA, Schweiz, Arktis)? */
+export function nearFineDem(p: LngLat): boolean {
+  return nearNorway(p) || fineSourceFor([p[0] - 0.01, p[1] - 0.01, p[0] + 0.01, p[1] + 0.01]) !== null;
 }
 
 /** Liegt ein Punkt (grob) im Abdeckungsgebiet des norwegischen Modells? */

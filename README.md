@@ -223,6 +223,21 @@ App den Abfluss am Aufnahmetag des Bildes – so wird die Wellengröße mit dem 
 - **Favoriten-Namen** aus Ein- und Ausstiegsort („Sanna · Pians – Landeck“, Nominatim), ✎ zum Umbenennen.
 - **Speicher:** Linien werden auf ~1 m gerundet gespeichert; ist der Browser-Speicher voll, wird die Tour ausgedünnt
   gespeichert und im Tour-Feld gewarnt. Favoriten werden dabei nie gekürzt.
+- **Feinere Höhenmodelle (02.12.2026):** automatisch je Region, wie Kartverket in Norwegen – **USGS 3DEP** (USA inkl.
+  Alaska/Hawaii, Lidar bis 1 m), **swissALTI3D** (Schweiz, 2 m, swisstopo-STAC), **ArcticDEM v4.1** (2 m, nur baumlose
+  Gebiete: Island, Grönland, Spitzbergen, arktisches Kanada). Lücken aus dem globalen Modell, Schutzschalter je Dienst, Anzeige
+  unter „Höhenmodell“. Für das Nachziehen des Flusslaufs und den Zeltplatz-Filter bleibt das globale Modell (viele Kacheln).
+  Vergleich global → fein (02.12.2026):
+
+  | Strecke | global: Höhe · Ø · steilster Abschnitt | fein: Höhe · Ø · steilster Abschnitt | Dauer |
+  |---|---|---|---|
+  | Jökulsá á Fjöllum unterhalb Dettifoss (IS, ArcticDEM) | 301→203 m · 21,5 · 107,8 m/km | 308→251 m · 12,5 · 53,0 m/km (Hafragilsfoss 27 m) | 6 → 10 s |
+  | Vorderrhein Ilanz–Reichenau, Ruinaulta (CH, swissALTI3D) | 700→584 m · 5,7 · 19,9 m/km | 692→585 m · 5,3 · 10,8 m/km | 12 → 21 s |
+  | South Fork American, Chili Bar–Coloma (CA, 3DEP) | 302→228 m · 7,4 · 22,8 m/km | 304→225 m · 7,8 · 37,4 m/km | 7 → 4 s* |
+  | Oulankajoki (FI, ArcticDEM – **verworfen**, Wald) | 163→150 m · 1,0 · 12,9 m/km | 162→154 m · 0,7 · 6,6 m/km | 7 → 17 s |
+
+  *USGS antwortet beim ersten Abruf teils erst nach ~10 s (Zeitlimit 25 s). Im Wald misst ArcticDEM die Baumkronen
+  (Kachelwerte 167–268 m bei Fluss ~155 m) und ergab ein flacheres Profil – Unterschätzen wäre gefährlicher, daher dort global.
 - **Aktuelles Satellitenbild (02.12.2026):** unter „Luftbild & Wasserstand“ Datum der neuesten Sentinel-2-Aufnahme (letzte
   60 Tage, Fluss überwiegend wolkenfrei, 10 m) und „Bild einblenden“. Bewusst **ohne Deutung** (Schnee, Eis, Wassermenge):
   Tests zeigten Fehlschlüsse (Inn im Dezember „mehr Wasser als im August“, verschneite Ufer als „vereister Fluss“).
