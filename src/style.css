@@ -217,7 +217,7 @@ button.linkish { background: none; border: 0; padding: 0; color: inherit; font: 
 .regime { margin: 4px 0 8px; font-size: 0.88rem; }
 .edit-handle { width: 14px; height: 14px; border-radius: 50%; background: #fff; border: 3px solid #264653; box-shadow: 0 1px 3px #0008; cursor: grab; }
 .tour-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
-.tour-list > li { display: grid; grid-template-columns: 1fr auto; gap: 4px; }
+.tour-list > li { display: grid; grid-template-columns: 1fr auto auto; gap: 4px; }
 .tour-list > li.active .tour-item { outline: 2px solid var(--accent); }
 .tour-item { display: flex; flex-direction: column; align-items: flex-start; text-align: left; }
 .tour-item .meta { color: var(--muted); font-size: 0.82rem; }
@@ -258,8 +258,7 @@ button.undo:disabled { opacity: 0.4; }
 .block-river { border-left-color: #1f78b4; background: #1f78b412; }
 .block-river .modes button.on, .block-river #load-preset { background: #1f78b4; color: #fff; border-color: #1f78b4; }
 .block-hike { border-left-color: #2e7d32; background: #2e7d3212; }
-.hike-main { flex: 1; background: #2e7d32; color: #fff; border: 2px solid #2e7d32; font-weight: 600; }
-.hike-main:hover { background: #276b2b; }
+.hike-main { flex: 1; background: var(--bg); color: var(--fg); border-color: var(--line); font-weight: 500; padding: 7px 4px; } /* wie „Ein-/Ausstieg“ */
 .hike-row { display: flex; gap: 6px; margin-bottom: 6px; }
 #hike-btn.on, #draw-btn.on { background: #1b5e20; color: #fff; border-color: #fff; box-shadow: 0 0 0 3px #1b5e20; }
 .block-tools { padding: 0; border-left: none; background: none; }
@@ -289,3 +288,14 @@ button.undo:disabled { opacity: 0.4; }
 /* Zeltplatz-Filter */
 #camp-btn.on { background: #38b000; color: #fff; border-color: #38b000; box-shadow: 0 0 0 2px #38b000; }
 .camp-sw { display: inline-block; width: 10px; height: 10px; border-radius: 2px; vertical-align: middle; opacity: 0.8; }
+
+/* Favoriten (Nutzer 02.12.2026) */
+.fav-list { list-style: none; margin: 0 0 8px; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.fav-list li { display: grid; grid-template-columns: 1fr auto; gap: 4px; }
+.fav-list .fav-load { text-align: left; display: flex; flex-direction: column; align-items: flex-start; gap: 1px; }
+.fav-list .fav-load .meta { font-size: 0.78rem; color: var(--muted); font-weight: 400; }
+.fav-list .hint { display: block; }
+.res-head { display: flex; align-items: center; gap: 6px; }
+.res-head h2 { flex: 1; }
+.fav-star { font-size: 1.15rem; line-height: 1; padding: 4px 8px; color: #b8860b; }
+.fav-star.on { color: #e0a800; }

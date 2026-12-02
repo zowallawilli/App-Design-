@@ -25,12 +25,14 @@
 
         <section class="block block-river">
           <h2 class="block-title"><span class="block-ico">〰</span> Paddeln <span class="hint">(Fluss analysieren)</span></h2>
-          <label class="lbl" for="preset">Referenzstrecke</label>
-          <div class="row">
+          <span class="lbl">Favoriten</span>
+          <ul id="fav-list" class="fav-list"></ul>
+          <!-- Referenzstrecken nur noch intern (Browser-Test), nicht in der Oberfläche (Nutzer 02.12.2026) -->
+          <div id="preset-box" hidden>
             <select id="preset"></select>
             <button id="load-preset">Laden</button>
+            <p id="preset-desc" class="hint"></p>
           </div>
-          <p id="preset-desc" class="hint"></p>
           <span class="lbl">Eigene Strecke</span>
           <div class="modes" role="group" aria-label="Modus">
             <button data-mode="route" title="Ein- und Ausstieg anklicken – der Flusslauf dazwischen wird aus Satellitenbild, OSM und Höhenmodell nachgezogen">Ein-/Ausstieg</button>
@@ -47,7 +49,7 @@
         </section>
 
         <section class="block block-tools">
-          <p id="mode-help" class="hint">Wähle einen Modus oder lade die Referenzstrecke.</p>
+          <p id="mode-help" class="hint">Wähle einen Modus oder rufe einen Favoriten ab.</p>
           <div class="row">
             <button id="finish-draw" hidden>Fertig</button>
             <button id="undo-draw" class="ghost" hidden>Letzten Punkt löschen</button>
@@ -133,7 +135,7 @@
         </section>
 
         <section id="results" hidden>
-          <h2 id="res-title"></h2>
+          <div class="res-head"><h2 id="res-title"></h2><button id="fav-toggle" class="ghost fav-star" title="Zu den Favoriten hinzufügen">☆</button></div>
           <dl class="stats" id="stats"></dl>
           <details class="more"><summary>Berechnungsgrundlage</summary><dl class="stats" id="stats-more"></dl></details>
           <h3>Schwierigkeit: Gefälle &amp; Wucht</h3>

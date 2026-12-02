@@ -32,7 +32,7 @@ NODE_USE_ENV_PROXY=1 npx tsx scripts/soca.mts
 
 | Funktion | Beschreibung |
 |---|---|
-| **Referenzstrecke** | Soča-Abschnitte (Trenta, Velika Korita, Čezsoča–Srpenica, Srpenica–Trnovo, Trnovo–Kobarid) und Koritnica, jeweils mit Schwierigkeit laut Literatur |
+| **Referenzstrecke** (seit 02.12.2026 nur intern für Tests, in der Oberfläche durch Favoriten ersetzt) | Soča-Abschnitte (Trenta, Velika Korita, Čezsoča–Srpenica, Srpenica–Trnovo, Trnovo–Kobarid) und Koritnica, jeweils mit Schwierigkeit laut Literatur |
 | **Ein-/Ausstieg** | Zwei Punkte anklicken → der Flusslauf dazwischen wird automatisch nachgezogen (siehe unten) |
 | **Strecke bearbeiten** | Ein-/Ausstieg-Schild jederzeit ziehen → Strecke wird neu nachgezogen und analysiert. Modus „Strecke bearbeiten“: Klick auf die Strecke fügt einen Zwischenpunkt ein, ziehen = Strecke über diesen Punkt zwingen, Klick auf den Punkt = löschen. Häkchen „am Fluss nachziehen“ aus → gerade Teilstücke (eigene Linien). („Fluss aus OSM“ wurde am 26.11.2026 entfernt – lud zu lange.) |
 | **Zeichnen** | Strecke flussabwärts selbst klicken |
@@ -214,7 +214,10 @@ App den Abfluss am Aufnahmetag des Bildes – so wird die Wellengröße mit dem 
 
 ## Bedienung (Stand 30.11.2026)
 
-- Seitenleiste in zwei Blöcke getrennt: **Paddeln** (blau: Referenzstrecke, Ein-/Ausstieg) und
+- **Favoriten** (seit 02.12.2026, ersetzen die Referenzstrecken): analysierten Flussabschnitt mit ☆ am Titel oder in
+  der Tour-Liste merken (★ = gemerkt, nochmal klicken = entfernen). Die Liste steht im Block „Paddeln“: Klick analysiert den
+  Abschnitt neu (aktueller Pegel, Luftbild) und hängt ihn an die Tour an; ✕ löscht ihn. Gespeichert nur in diesem Browser.
+- Seitenleiste in zwei Blöcke getrennt: **Paddeln** (blau: Favoriten, Ein-/Ausstieg) und
   **Zu Fuß** (grün: Verbindungsweg, Wegpunkte setzen). Seitenleiste (‹ am linken Kartenrand) und Höhenprofil (Knopf mittig) einklappbar.
 - **Wegpunkte nur zu Fuß:** „Wegpunkte setzen“ zeichnet einen eigenen Wandertrack Punkt für Punkt (Doppelklick/Fertig =
   Ende) → Tour-Abschnitt „Eigener Wandertrack“ mit Höhenprofil, Gehzeit und GPX-Track „Wandern“. Am Verbindungsweg bzw.
@@ -670,7 +673,8 @@ src/
   export.ts        GPX/CSV/GeoJSON
   whitewater.ts    Weißwasser-Suche im offenen Orthofoto (experimentell), Schwallstellen, Lernen; Arten eigener Stellen
   whitewaterStore.ts  eigene Markierungen/Schwelle (localStorage, Export/Import), Kachel-Dekodierung
-  presets.ts       Referenzstrecken
+  presets.ts       Referenzstrecken (nur Browser-Test)
+  favorites.ts     Favoriten (localStorage)
   main.ts          Karte und Bedienoberfläche
 tests/             Unit-Tests (vitest)
 scripts/           Prüfskripte mit echten Daten (soca.mts, whitewater-eval.mts)
