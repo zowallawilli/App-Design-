@@ -98,6 +98,9 @@ export function renderProfile(
 
   // Bildabschnitte (Aufnahmedatum + Wetter-Tendenz) als Leiste direkt unter dem Profil
   const stripG = el("g", { class: "img-strip" }, svg);
+  // Beschriftung links neben der Leiste (Nutzer 02.12.2026): Pegel/Wasserstand zum Bilddatum
+  if (stretches.length)
+    el("text", { x: m.l - 6, y: m.t + ih + 3 + (STRIP - 4) / 2, "text-anchor": "end", "dominant-baseline": "central", class: "axis-label strip-label" }, stripG).textContent = "Pegel";
   stretches.forEach((st, k) => {
     const g2 = el("g", { class: "img-stretch", "data-k": k, tabindex: 0, role: "button" }, stripG);
     el("title", {}, g2).textContent = st.title;

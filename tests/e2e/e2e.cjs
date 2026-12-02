@@ -430,7 +430,7 @@ const retried = [];
   await page.waitForFunction(() => document.querySelectorAll('#profile .img-stretch').length > 0, null, { timeout: 30000 }).catch(() => {});
   const nStrip = await page.locator('#profile .img-stretch').count();
   if (!nStrip) console.log('INFO Leiste leer:', await page.textContent('#res-title'), '|', (await page.textContent('#flow-info')).replace(/\s+/g, ' ').slice(0, 160));
-  check('Bildabschnitte als Leiste unter dem Profil, kein Band auf der Karte', nStrip > 0 && !(await page.evaluate(() => window.__map.getLayer('imgsec'))), `${nStrip} Abschnitte`);
+  check('Bildabschnitte als Leiste unter dem Profil (links „Pegel“), kein Band auf der Karte', nStrip > 0 && (await page.textContent('#profile .strip-label')) === 'Pegel' && !(await page.evaluate(() => window.__map.getLayer('imgsec'))), `${nStrip} Abschnitte`);
   if (nStrip) {
     await page.click('#profile .img-stretch >> nth=0'); await page.waitForTimeout(1200);
     check('Klick auf Bildabschnitt markiert Panelkarte', (await page.locator('#flow-info .day.active').count()) === 1);
