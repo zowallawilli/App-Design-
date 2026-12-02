@@ -8,18 +8,20 @@ import { download, gpxParts, shareFile, toCsv, toFullTourGpx, toGeoJson, toGpx, 
 import { loadOsmPlaces, OSM_KIND, osmPlaceText, type OsmPlace } from "./osmPlaces";
 import { icon, KIND_ICON, OSM_ICON_NAME } from "./icons";
 import { haversine, lineLength, locateOnLine, type LngLat } from "./geo";
-import { geocode, waterwaysInBbox } from "./osm";
+import { geocode, placeName, sectionName, waterwaysInBbox } from "./osm";
 import { campLayersInBbox, glacierAreaNearLines, hikeLayersInBbox, riversInBbox, waterInBbox } from "./vectorWater";
 import { CAMP, campZones } from "./camp";
 import { climb, dinHours, findHike, type HikeResult } from "./hike";
 import { PRESETS } from "./presets";
-import { addFavorite, findFavorite, loadFavorites, removeFavorite, saveFavorites, type Favorite } from "./favorites";
+import { cacheGet, cacheKey, cachePut } from "./resultCache";
+import { isQuotaError, QUOTA_BYTES, simplifyIdx, simplifyLine, usedBytes, WARN_SHARE } from "./storage";
+import { addFavorite, findFavorite, loadFavorites, removeFavorite, renameFavorite, saveFavorites, type Favorite } from "./favorites";
 import { renderHikeProfile, renderProfile } from "./profileChart";
 import { loadEsriTile } from "./esriTiles";
 import { traceRiver } from "./route";
 import { sentinelPoints, sentinelWater } from "./sentinel";
 import { analyzeNarrows, GORGE_FINE, GORGE_GLOBAL, type NarrowKind, type NarrowsResult } from "./narrows";
-import { imageryAlong, imageryAt, type ImageryStretch } from "./imagery";
+import { imageryAlong, imageryAt, type ImageryInfo, type ImageryStretch } from "./imagery";
 import { officialGauges, riverCell, seriesFor } from "./discharge";
 import { assess, captureNote, regimeOf, type Basin, type Conditions, type Glacier, type Regime } from "./weather";
 import { catchmentFromRivers, type Catchment } from "./catchment";
@@ -213,6 +215,7 @@ for (const ev of ["mousedown", "touchstart", "wheel"] as const) map.on(ev, stopO
 
 // Aufnahmedatum/Auflösung des Luftbilds in der Kartenmitte anzeigen
 let imgReq = 0;
+const imgCache = new Map<string, Promise<ImageryInfo | null>>();
 async function updateImageDate() {
   const el = $("img-date");
   updateExternalLinks();
@@ -221,7 +224,17 @@ async function updateImageDate() {
   const id = ++imgReq;
   const c = map.getCenter();
   try {
-    const info = await imageryAt([c.lng, c.lat], Math.round(map.getZoom()) + 1);
+    // gleicher Ort (~200 m) und gleiche Stufe → zwischengespeichert (spart je Kartenbewegung 12 Esri-Anfragen)
+    const z = Math.round(map.getZoom()) + 1;
+    const key = `${z}:${c.lng.toFixed(3)}:${c.lat.toFixed(3)}`;
+    let q = imgCache.get(key);
+    if (!q) {
+      q = imageryAt([c.lng, c.lat], z);
+      imgCache.set(key, q);
+      q.catch(() => imgCache.delete(key));
+      if (imgCache.size > 300) imgCache.delete(imgCache.keys().next().value!);
+    }
+    const info = await q;
     if (id !== imgReq) return;
     const cond = info ? current?.flow?.conditions.get(info.date) : undefined;
     // Esri gibt manche Bilder nur bis zu einer gröberen Stufe heraus – dann wird vergrößert (unscharf)
@@ -261,7 +274,9 @@ function updateExternalLinks() {
   $<HTMLAnchorElement>("ext-apple").href = `https://maps.apple.com/?ll=${lat},${lon}&z=${zi}&t=k`;
   $("ext-view").hidden = z < 11;
 }
-map.on("moveend", () => void updateImageDate());
+// erst wenn die Karte kurz ruht (Zoomen/Ziehen löst sonst viele Abfragen aus)
+let imgTimer = 0;
+map.on("moveend", () => { clearTimeout(imgTimer); imgTimer = window.setTimeout(() => void updateImageDate(), 500); });
 map.on("load", () => void updateImageDate());
 
 // ---------- Zustand ----------
@@ -374,7 +389,13 @@ function track<T>(p: Promise<T>, what = ""): Promise<T> {
   const key = `${what}#${pending}`;
   loadingNow.add(key);
   updateLoading();
-  return p.finally(() => { pending = Math.max(0, pending - 1); loadingNow.delete(key); updateLoading(); });
+  const t0 = performance.now();
+  return p.finally(() => {
+    pending = Math.max(0, pending - 1);
+    loadingNow.delete(key);
+    if (import.meta.env.DEV) ((window as unknown as { __loadTimes?: string[] }).__loadTimes ??= []).push(`${what} ${((performance.now() - t0) / 1000).toFixed(1)} s`);
+    updateLoading();
+  });
 }
 function setBusy(b: boolean) {
   busy = b;
@@ -849,21 +870,53 @@ $("camp-btn").addEventListener("click", () => setCamp(!campOn));
 
 // ---------- Tour im Browser speichern und beim Neustart wiederherstellen ----------
 const TRIP_KEY = "packraft.trip";
-const r6 = (p: LngLat): LngLat => [Math.round(p[0] * 1e6) / 1e6, Math.round(p[1] * 1e6) / 1e6];
+/** ~1 m genau – reicht für gespeicherte Linien, spart Platz */
+const r5 = (p: LngLat): LngLat => [Math.round(p[0] * 1e5) / 1e5, Math.round(p[1] * 1e5) / 1e5];
 let restoring = false;
-function saveTrip() {
-  if (restoring) return;
+function tripPayload(thin: boolean) {
+  // ausgedünnt (nur wenn der Speicher voll ist): gerade Stücke ohne Zwischenpunkte, Abweichung ≤ 3 m
+  const L = (l: LngLat[]) => (thin ? simplifyLine(l, 3) : l).map(r5);
   const items = trip.flatMap((t): unknown[] => {
     if (t.kind === "fluss") {
       const sec = t.last ?? (t.cur ? { line: t.cur.analysis.profile.map((q) => q.p), name: t.cur.name, source: t.cur.source, literature: t.cur.literature } : null);
       if (!sec) return [];
-      return [{ kind: "fluss", name: t.cur?.name ?? sec.name, source: sec.source, literature: sec.literature, line: sec.line.map(r6),
-        edit: t.edit ? { anchors: t.edit.anchors.map(r6), parts: t.edit.parts.map((q) => q.map(r6)), traced: t.edit.traced } : null }];
+      return [{ kind: "fluss", name: t.cur?.name ?? sec.name, source: sec.source, literature: sec.literature, line: L(sec.line),
+        edit: t.edit ? { anchors: t.edit.anchors.map(r5), parts: t.edit.parts.map(L), traced: t.edit.traced } : null }];
     }
-    return [{ kind: "weg", own: t.own, sel: t.sel ?? 0, hike: (t.hike ?? []).map((h) => ({ ...h, line: h.line.map(r6), dist: [], elev: h.elev.map((z) => Math.round(z)) })),
-      edit: t.edit ? { kind: "weg", anchors: t.edit.anchors.map(r6), parts: t.edit.parts.map((q) => q.map(r6)), traced: t.edit.traced, offTrail: t.edit.offTrail } : null }];
+    return [{ kind: "weg", own: t.own, sel: t.sel ?? 0, hike: (t.hike ?? []).map((h) => {
+      const idx = thin ? simplifyIdx(h.line, 3) : h.line.map((_, k) => k);
+      return { ...h, line: idx.map((k) => r5(h.line[k])), dist: [], elev: idx.map((k) => Math.round(h.elev[k])) };
+    }),
+      edit: t.edit ? { kind: "weg", anchors: t.edit.anchors.map(r5), parts: t.edit.parts.map(L), traced: t.edit.traced, offTrail: t.edit.offTrail } : null }];
   });
-  try { localStorage.setItem(TRIP_KEY, JSON.stringify({ v: 1, active, items })); } catch { /* voll oder privater Modus */ }
+  return JSON.stringify({ v: 1, active, items });
+}
+function saveTrip() {
+  if (restoring) return;
+  let st: Storage;
+  try { st = localStorage; } catch { return; } // gesperrt
+  try {
+    st.setItem(TRIP_KEY, tripPayload(false));
+  } catch (e) {
+    if (!isQuotaError(e)) return;
+    // Speicher voll: Tour ausgedünnt speichern; Favoriten (eigener Schlüssel) bleiben unangetastet
+    try {
+      st.removeItem(TRIP_KEY);
+      st.setItem(TRIP_KEY, tripPayload(true));
+      storageWarn("Browser-Speicher fast voll – Tour vereinfacht gespeichert (Linien ausgedünnt). Favoriten bleiben erhalten; nicht mehr gebrauchte Abschnitte oder Stellen löschen.");
+    } catch {
+      storageWarn("Browser-Speicher voll – die Tour konnte nicht gespeichert werden (Favoriten bleiben erhalten). Bitte Abschnitte oder eigene Stellen löschen bzw. als GPX sichern.");
+    }
+    return;
+  }
+  const used = usedBytes(st);
+  storageWarn(used > QUOTA_BYTES * WARN_SHARE ? `Browser-Speicher zu ${Math.round((used / QUOTA_BYTES) * 100)} % belegt – nicht mehr gebrauchte Abschnitte oder Stellen löschen bzw. als GPX sichern.` : "");
+}
+/** dauerhafte Speicher-Warnung im Tour-Feld (Statuszeile wird von anderen Meldungen überschrieben) */
+function storageWarn(text: string) {
+  const el = $("storage-warn");
+  el.textContent = text;
+  el.hidden = !text;
 }
 /** gespeicherte Tour neu aufbauen: Flüsse neu analysieren (Höhen/Pegel aktuell), Verbindungswege direkt */
 async function restoreTrip() {
@@ -871,6 +924,7 @@ async function restoreTrip() {
   try { saved = JSON.parse(localStorage.getItem(TRIP_KEY) ?? "null"); } catch { saved = null; }
   if (!saved?.items?.length) return;
   restoring = true;
+  let fromCache = 0;
   try {
     for (const [k, it] of saved.items.entries()) {
       setStatus(`Tour wird wiederhergestellt (${k + 1}/${saved.items.length}) …`);
@@ -883,8 +937,16 @@ async function restoreTrip() {
         trip.push({ kind: "weg", own: it.own, sel: it.sel, hike: it.hike.map(withDist), edit: it.edit ?? undefined });
         continue;
       }
+      // schnell: letztes Ergebnis aus dem Zwischenspeicher (nicht mit der experimentellen Schwallstellen-Suche)
+      const edit: RouteEdit | null = it.edit ? { kind: "fluss", anchors: it.edit.anchors, parts: it.edit.parts, traced: it.edit.traced } : null;
+      const hit = $<HTMLInputElement>("opt-ww").checked ? null : await cacheGet<CachedCur>(cacheKey(it.line, analysisSettings()));
+      if (hit?.analysis?.profile?.length) {
+        trip.push({ kind: "fluss", cur: { ...hit, name: it.name }, edit, last: { line: it.line, name: it.name, source: it.source, literature: it.literature } });
+        fromCache++;
+        continue;
+      }
       resetAll();
-      routeEdit = it.edit ? { anchors: it.edit.anchors, parts: it.edit.parts, traced: it.edit.traced } : null;
+      routeEdit = edit;
       src("river").setData({ type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: it.line } });
       const ok = await runAnalysis(it.line, it.name, it.source, "", it.literature);
       if (!ok) trip.push({ kind: "fluss", last: { line: it.line, name: it.name, source: it.source, literature: it.literature }, edit: routeEdit }); // später erneut versuchen
@@ -895,7 +957,7 @@ async function restoreTrip() {
   const a = Math.min(Math.max(0, saved.active), trip.length - 1);
   if (trip[a]?.cur || trip[a]?.kind === "weg") activate(a);
   else renderTour();
-  setStatus(`Tour wiederhergestellt: ${trip.length} Abschnitt${trip.length === 1 ? "" : "e"}. „Zurücksetzen“ löscht sie.`);
+  setStatus(`Tour wiederhergestellt: ${trip.length} Abschnitt${trip.length === 1 ? "" : "e"}${fromCache ? ` (${fromCache} aus dem Zwischenspeicher, Pegel/Luftbild aktuell)` : ""}. „Zurücksetzen“ löscht sie.`);
 }
 
 /** Abschnitt der Tour anzeigen (ohne neu zu rechnen) */
@@ -927,7 +989,7 @@ function activate(i: number, fit = true) {
     fitLine(line);
     renderTour();
     if (!current.flow) void track(loadFlowInfo(current.analysis, runId), "loadFlowInfo");
-    if (!current.osm) void track(loadOsm(current.analysis, runId), "loadOsm");
+    if (!current.osm) void loadOsm(current.analysis, runId); // eigene Anzeige in der OSM-Liste, hält die Ladeanzeige nicht auf
     void track(loadTribs(current.analysis, runId), "loadTribs");
     return;
   }
@@ -997,6 +1059,24 @@ function undo() {
 // ---------- Nebenflüsse: blau gestrichelt, anklicken = analysieren ----------
 const latTile = (lat: number, z: number) => { const r = (lat * Math.PI) / 180; return Math.floor(((1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2) * 2 ** z); };
 /** benannte Flüsse, die die Strecke berühren (Nebenflüsse bzw. der Fluss, in den sie mündet) */
+/** Eigene Strecke: Flussname übernehmen (Titel, Tour-Liste, Dateiname beim Export) – nur solange kein Name bekannt ist */
+function setRiverName(owner: Cur, name: string) {
+  if (!name || !/^(Eigene|Gezeichnete) Strecke$/.test(owner.name)) return;
+  owner.name = name;
+  const t = trip.find((x) => x.cur === owner);
+  if (t?.last) t.last.name = name;
+  if (current === owner) $("res-title").textContent = name;
+  renderTour();
+}
+/** Rückfall, wenn die Vektorkacheln fehlen: Nominatim nennt am Flusspunkt meist das Gewässer */
+async function riverNameFromNominatim(owner: Cur, p: LngLat) {
+  try {
+    const url = `https://nominatim.openstreetmap.org/reverse?format=json&zoom=17&lat=${p[1].toFixed(5)}&lon=${p[0].toFixed(5)}`;
+    const r = (await (await fetch(url, { headers: { "Accept-Language": "de" } })).json()) as { category?: string; class?: string; name?: string };
+    if ((r.category ?? r.class) === "waterway" && r.name) setRiverName(owner, r.name);
+  } catch { /* bleibt „Eigene Strecke“ */ }
+}
+
 async function loadTribs(a: Analysis, id: number) {
   const line = a.profile.map((q) => q.p);
   const lons = line.map((p) => p[0]), lats = line.map((p) => p[1]);
@@ -1025,11 +1105,9 @@ async function loadTribs(a: Analysis, id: number) {
   for (const r of rivers) if (r.name) share.set(r.name, (share.get(r.name) ?? 0) + r.coords.filter((p) => near(p, 120)).length);
   const main = [...share.entries()].sort((x, y) => y[1] - x[1])[0]?.[0];
   // Eigene Strecke: Flussname aus OpenStreetMap übernehmen (Titel, Tour-Liste, Dateiname beim Export)
-  if (main && (share.get(main) ?? 0) >= 3 && /^(Eigene|Gezeichnete) Strecke$/.test(owner.name)) {
-    owner.name = main;
-    if (current === owner) $("res-title").textContent = main;
-    renderTour();
-  }
+  if (main && (share.get(main) ?? 0) >= 3) setRiverName(owner, main);
+  // ohne Kacheln (OpenFreeMap nicht erreichbar): Name über Nominatim an der Streckenmitte
+  else if (!raw.length) void riverNameFromNominatim(owner, line[Math.floor(line.length / 2)]);
   if (id !== runId || current !== owner) return;
   src("tribs").setData({ type: "FeatureCollection", features: tribFeatures(line, rivers, main, near, nameKm) });
 }
@@ -1148,6 +1226,12 @@ function opts() {
   };
 }
 
+/** Einstellungen, die das gespeicherte Analyse-Ergebnis beeinflussen (Schlüssel für den Zwischenspeicher) */
+function analysisSettings() {
+  return { ...opts(), dem: demSource(), narrows: $<HTMLInputElement>("opt-narrows").checked, s2: $<HTMLInputElement>("opt-s2").checked, width: $<HTMLInputElement>("opt-width").checked };
+}
+type CachedCur = Pick<Cur, "analysis" | "name" | "source" | "dem" | "literature" | "narrows">;
+
 /** Führt die Analyse aus. Liefert true bei Erfolg. `note` wird nach Abschluss als Hinweis angezeigt. */
 async function runAnalysis(line: LngLat[], name: string, source: string, note = "", literature?: string): Promise<boolean> {
   const id = ++runId;
@@ -1182,7 +1266,7 @@ async function runAnalysis(line: LngLat[], name: string, source: string, note = 
     showResults();
     // Luftbild-Datum und Abfluss parallel laden (blockiert die übrige Analyse nicht)
     void track(loadFlowInfo(a, id), "loadFlowInfo");
-    void track(loadOsm(a, id), "loadOsm");
+    void loadOsm(a, id); // OSM-Stellen (Overpass, teils langsam): eigene Anzeige in der Liste, blockiert die Ladeanzeige nicht
     void track(loadTribs(a, id), "loadTribs");
     if ($<HTMLInputElement>("opt-narrows").checked) {
       // Querprofile: mit Kartverket fein (3 m), sonst 10 m
@@ -1200,6 +1284,8 @@ async function runAnalysis(line: LngLat[], name: string, source: string, note = 
       current.narrows = nr;
       showResults();
     }
+    // Ergebnis für schnelles Wiederherstellen beim Neuladen merken (Pegel/Luftbild/OSM werden dann frisch geladen)
+    void cachePut<CachedCur>(cacheKey(line, analysisSettings()), { analysis: a, name, source, dem, literature, narrows: current.narrows });
     await runWhitewater(a, id);
     if (id !== runId) return false;
     const notes = [note, a.reversed ? "Fließrichtung wurde anhand der Höhen umgedreht." : ""].filter(Boolean);
@@ -1443,7 +1529,7 @@ function renderOsm() {
   const list = $("osm-list");
   const o = current?.osm;
   list.innerHTML = "";
-  if (!o || o.status === "loading") list.innerHTML = `<li class="hint">Wird aus OpenStreetMap geladen …</li>`;
+  if (!o || o.status === "loading") list.innerHTML = `<li class="hint loading-inline"><span class="spin"></span> Wird aus OpenStreetMap geladen …</li>`;
   else if (o.status === "off") list.innerHTML = `<li class="hint">Ausgeschaltet (Analyse-Parameter).</li>`;
   else if (o.status === "error") {
     list.innerHTML = `<li class="hint">${o.message ?? "OpenStreetMap nicht erreichbar"} <button class="ghost osm-retry">Erneut laden</button></li>`;
@@ -2788,6 +2874,35 @@ map.on("click", async (e) => {
   }
 });
 
+// ---------- Handy-Werkzeugleiste: spiegelt die Knöpfe der Seitenleiste (Zustand an/aus, gesperrt) ----------
+{
+  const bar = $("mobile-bar");
+  const pairs: [HTMLButtonElement, HTMLButtonElement][] = [];
+  bar.querySelectorAll<HTMLButtonElement>("button[data-proxy]").forEach((mb) => {
+    const t = document.querySelector<HTMLButtonElement>(mb.dataset.proxy!);
+    if (!t) return;
+    pairs.push([mb, t]);
+    mb.addEventListener("click", () => t.click());
+  });
+  bar.querySelectorAll<HTMLButtonElement>("button[data-scroll]").forEach((mb) =>
+    mb.addEventListener("click", () => document.querySelector(mb.dataset.scroll!)?.scrollIntoView({ behavior: "smooth", block: "center" })),
+  );
+  const sync = () => pairs.forEach(([mb, t]) => { mb.classList.toggle("on", t.classList.contains("on")); mb.disabled = t.disabled; });
+  const mo = new MutationObserver(sync);
+  pairs.forEach(([, t]) => mo.observe(t, { attributes: true, attributeFilter: ["class", "disabled"] }));
+  sync();
+  // Anleitung zum aktiven Modus bzw. letzte Meldung direkt unter der Karte (die Seitenleiste liegt auf dem Handy weit unten)
+  const help = $("mobile-help");
+  const upd = () => {
+    const st = $("status").textContent?.trim() ?? "";
+    const txt = mode !== "idle" ? $("mode-help").textContent?.trim() ?? "" : st;
+    help.textContent = txt;
+    help.hidden = !txt;
+  };
+  const mo2 = new MutationObserver(upd);
+  for (const id of ["mode-help", "status"]) mo2.observe($(id), { childList: true, characterData: true, subtree: true });
+}
+
 // ---------- Favoriten (ersetzen die Referenzstrecken in der Oberfläche, Nutzer 02.12.2026) ----------
 type FavSrc = { name: string; line: LngLat[]; edit: RouteEdit | null; source: string; literature?: string };
 /** Daten eines Flussabschnitts der Tour für die Favoriten */
@@ -2803,6 +2918,20 @@ function toggleFavorite(f: FavSrc) {
   else setStatus(old ? `„${f.name}“ aus den Favoriten entfernt.` : `„${f.name}“ zu den Favoriten hinzugefügt.`);
   renderFavs();
   renderTour();
+  // eindeutiger Name: Ein- und Ausstiegsort dazu (Referenznamen mit „·“ haben sie schon)
+  if (!old && !f.name.includes(" · ")) void nameFromPlaces(f);
+}
+async function nameFromPlaces(f: FavSrc) {
+  try {
+    const from = await placeName(f.line[0]);
+    const to = await placeName(f.line[f.line.length - 1]);
+    const fav = findFavorite(favs, f.line);
+    const name = sectionName(f.name, from, to);
+    if (!fav || name === fav.name) return;
+    favs = renameFavorite(favs, fav.id, name, false);
+    saveFavorites(favs);
+    renderFavs();
+  } catch { /* ohne Ortsnamen bleibt der Flussname */ }
 }
 function updateFavToggle() {
   const btn = $<HTMLButtonElement>("fav-toggle");
@@ -2830,6 +2959,17 @@ function renderFavs() {
     b.title = "Abschnitt neu analysieren und an die Tour anhängen";
     b.innerHTML = `<b>${escapeHtml(f.name)}</b><span class="meta">${fmtKm(f.lengthM)}${f.literature ? ` · ${escapeHtml(f.literature)}` : ""} · ▶ analysieren</span>`;
     b.addEventListener("click", () => void loadFavorite(f));
+    const ren = document.createElement("button");
+    ren.className = "ghost fav-ren";
+    ren.title = "Umbenennen";
+    ren.textContent = "✎";
+    ren.addEventListener("click", () => {
+      const n = prompt("Name des Favoriten:", f.name);
+      if (n === null || !n.trim()) return;
+      favs = renameFavorite(favs, f.id, n);
+      saveFavorites(favs);
+      renderFavs();
+    });
     const del = document.createElement("button");
     del.className = "ghost fav-del";
     del.title = "Aus den Favoriten löschen";
@@ -2841,7 +2981,7 @@ function renderFavs() {
       renderFavs();
       renderTour();
     });
-    li.append(b, del);
+    li.append(b, ren, del);
     list.appendChild(li);
   }
   updateFavToggle();

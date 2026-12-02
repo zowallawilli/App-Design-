@@ -214,6 +214,15 @@ App den Abfluss am Aufnahmetag des Bildes – so wird die Wellengröße mit dem 
 
 ## Bedienung (Stand 30.11.2026)
 
+- **Schneller (02.12.2026):** Bilddaten von Esri als eine Sammelabfrage je Auflösungsstufe (6 statt ~130 Anfragen); die
+  langsame OSM-Stellen-Abfrage läuft im Hintergrund (eigener Hinweis in der Liste) und hält die Ladeanzeige nicht auf.
+  Beim Neuladen kommt die Tour aus dem Zwischenspeicher des Browsers (IndexedDB) – nur Pegel, Luftbild-Daten und
+  OSM-Stellen werden frisch geladen.
+- **Handy:** Werkzeugleiste unter der Karte (Ein-/Aus, Weg, Track, Stellen, ★ Favoriten, ↶) mit der Anleitung zum
+  aktiven Werkzeug; der Einklapp-Pfeil entfällt dort.
+- **Favoriten-Namen** aus Ein- und Ausstiegsort („Sanna · Pians – Landeck“, Nominatim), ✎ zum Umbenennen.
+- **Speicher:** Linien werden auf ~1 m gerundet gespeichert; ist der Browser-Speicher voll, wird die Tour ausgedünnt
+  gespeichert und im Tour-Feld gewarnt. Favoriten werden dabei nie gekürzt.
 - **Favoriten** (seit 02.12.2026, ersetzen die Referenzstrecken): analysierten Flussabschnitt mit ☆ am Titel oder in
   der Tour-Liste merken (★ = gemerkt, nochmal klicken = entfernen). Die Liste steht im Block „Paddeln“: Klick analysiert den
   Abschnitt neu (aktueller Pegel, Luftbild) und hängt ihn an die Tour an; ✕ löscht ihn. Gespeichert nur in diesem Browser.

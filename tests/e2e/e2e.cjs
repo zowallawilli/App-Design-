@@ -10,6 +10,8 @@ const mock = fs.readFileSync(path.join(__dirname, 'fixtures', 'overpass.json'), 
 let osmMode = 'ok';
 const results = [];
 const check = (name, ok, info = '') => { results.push([ok ? 'OK ' : 'FEHLER', name, info]); };
+/** Prüfungen, die wegen einer hakenden externen Quelle einmal wiederholt wurden (werden am Ende genannt) */
+const retried = [];
 (async () => {
   const proxy = process.env.HTTPS_PROXY;
   const browser = await chromium.launch({ proxy: proxy ? { server: proxy, bypass: 'localhost,127.0.0.1' } : undefined, args: ['--ignore-certificate-errors'] });
@@ -174,7 +176,14 @@ const check = (name, ok, info = '') => { results.push([ok ? 'OK ' : 'FEHLER', na
   await page.$eval('#preset', (el, v) => { el.value = v; el.dispatchEvent(new Event('change')); }, 'koritnica');
   await page.$eval('#load-preset', (b) => b.click()); await waitIdle();
   await page.waitForFunction(() => !/Wird geladen/.test(document.querySelector('#flow-info').textContent), null, { timeout: 60000 }).catch(() => {});
-  const fi = (await page.textContent('#flow-info')).replace(/\s+/g, ' ');
+  let fi = (await page.textContent('#flow-info')).replace(/\s+/g, ' ');
+  if (!/21\.08\.2023/.test(fi)) {
+    // Esri-Bilddaten (extern) fehlten: einmal neu laden
+    retried.push('Koritnica Luftbild-Datum (Esri)');
+    await page.$eval('#load-preset', (b) => b.click()); await waitIdle();
+    await page.waitForFunction(() => !/Wird geladen/.test(document.querySelector('#flow-info').textContent), null, { timeout: 60000 }).catch(() => {});
+    fi = (await page.textContent('#flow-info')).replace(/\s+/g, ' ');
+  }
   check('Luftbild-Datum + Hinweise, keine Modellzahl', /21\.08\.2023/.test(fi) && /eher niedrig|unauffällig|eher erhöht|eher hoch/.test(fi) && !/Modell/.test(fi), fi.slice(0, 160));
   {
     const h0 = (await page.locator('#map').boundingBox()).height;
@@ -429,7 +438,13 @@ const check = (name, ok, info = '') => { results.push([ok ? 'OK ' : 'FEHLER', na
 
   // Gefahrenstellen: Wasserfälle der Jökulsá á Fjöllum (NÁTT-Luftbild)
   await page.$eval('#preset', (el, v) => { el.value = v; el.dispatchEvent(new Event('change')); }, 'jokulsa-dettifoss'); await page.$eval('#load-preset', (b) => b.click()); await waitIdle(400000);
-  const nBreak = (await page.locator('#hz-list li').allTextContents()).filter((t) => /Abbruchkante/.test(t)).length;
+  let nBreak = (await page.locator('#hz-list li').allTextContents()).filter((t) => /Abbruchkante/.test(t)).length;
+  if (nBreak < 2) {
+    // externe Quelle (NÁTT-Luftbild Island) hakt gelegentlich: einmal neu laden, bevor es als Fehler zählt
+    retried.push('Island (NÁTT)');
+    await page.$eval('#load-preset', (b) => b.click()); await waitIdle(400000);
+    nBreak = (await page.locator('#hz-list li').allTextContents()).filter((t) => /Abbruchkante/.test(t)).length;
+  }
   check('Island: Wasserfälle als Gefahrenstellen (Abbruchkante + Höhenverlust)', nBreak >= 2, `${nBreak} Gefahrenstellen · ${(await page.textContent('#ww-list')).replace(/\s+/g, ' ').slice(0, 200)}`);
   check('Keine Hotspot-Marker mehr', (await page.locator('.hs-marker').count()) === 0);
 
@@ -510,8 +525,17 @@ const check = (name, ok, info = '') => { results.push([ok ? 'OK ' : 'FEHLER', na
   check('Mobil: kein horizontales Scrollen', sw <= 390, `scrollWidth ${sw}`);
   await page.screenshot({ path: S + '/e2e-mobile.png' });
 
+  // Handy-Breite: Werkzeugleiste unter der Karte, kein Einklapp-Pfeil, nichts läuft seitlich über
+  await page.setViewportSize({ width: 390, height: 844 }); await page.waitForTimeout(800);
+  const mb = await page.isVisible('#mobile-bar') && !(await page.isVisible('#sidebar-toggle')) && (await page.evaluate(() => document.documentElement.scrollWidth)) <= 390;
+  await page.click('.mobile-btns button[data-proxy*="route"]'); await page.waitForTimeout(300);
+  const mbOn = (await page.locator('.mobile-btns button.on').count()) === 1 && /Einstieg/.test(await page.textContent('#mobile-help'));
+  await page.keyboard.press('Escape');
+  check('Handy: Werkzeugleiste (Ein-/Aus, Weg, Track, Stellen, ★, ↶), Anleitung unter der Karte', mb && mbOn);
+  await page.setViewportSize({ width: 1400, height: 900 });
   check('Keine JS-Fehler', errors.length === 0, errors.join(' | '));
   for (const r of results) console.log(r.join('  '));
+  if (retried.length) console.log('WIEDERHOLT (externe Quelle hakte, beim 2. Versuch geprüft):', retried.join(', '));
   console.log('Dauer', Math.round((Date.now() - t0) / 1000), 's');
   await browser.close();
 })().catch(e => { for (const r of results) console.log(r.join('  ')); console.log('ABBRUCH', e.message); process.exit(1); });

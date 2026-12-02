@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { addFavorite, FAV_KEY, findFavorite, loadFavorites, removeFavorite, saveFavorites, type Favorite } from "../src/favorites";
+import { addFavorite, FAV_KEY, findFavorite, loadFavorites, removeFavorite, renameFavorite, saveFavorites, type Favorite } from "../src/favorites";
+import { sectionName } from "../src/osm";
 import type { LngLat } from "../src/geo";
 
 const line: LngLat[] = [[10.0, 47.0], [10.01, 47.001], [10.02, 47.002]];
@@ -41,5 +42,36 @@ describe("Favoriten", () => {
     expect(loadFavorites(s)).toEqual([]);
     s.m.set(FAV_KEY, JSON.stringify([{ id: "x" }, back[0]]));
     expect(loadFavorites(s)).toHaveLength(1);
+  });
+
+  it("stürzt nicht ab, wenn schon der Zugriff auf den Browser-Speicher wirft (gesperrte Website-Daten)", () => {
+    const d = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+    Object.defineProperty(globalThis, "localStorage", { configurable: true, get() { throw new Error("SecurityError"); } });
+    try {
+      expect(loadFavorites()).toEqual([]);
+      expect(saveFavorites([])).toBe(false);
+    } finally {
+      if (d) Object.defineProperty(globalThis, "localStorage", d);
+      else delete (globalThis as { localStorage?: unknown }).localStorage;
+    }
+  });
+
+  it("Umbenennen durch den Nutzer bleibt erhalten (auch gegen automatische Ortsnamen)", () => {
+    let l = addFavorite([], { name: "Sanna", line, source: "OSM" });
+    const id = l[0].id;
+    l = renameFavorite(l, id, "Sanna · Pians – Landeck", false);
+    expect(l[0]).toMatchObject({ name: "Sanna · Pians – Landeck" });
+    expect(l[0].renamed).toBeUndefined();
+    l = renameFavorite(l, id, "  Meine Sanna ");
+    expect(l[0]).toMatchObject({ name: "Meine Sanna", renamed: true });
+    expect(renameFavorite(l, id, "Auto", false)[0].name).toBe("Meine Sanna");
+    expect(addFavorite(l, { name: "Sanna", line, source: "OSM" })[0].name).toBe("Meine Sanna");
+    expect(renameFavorite(l, id, "   ")[0].name).toBe("Meine Sanna");
+  });
+
+  it("Name aus Ein- und Ausstiegsort", () => {
+    expect(sectionName("Sanna", "Pians", "Landeck")).toBe("Sanna · Pians – Landeck");
+    expect(sectionName("Sanna", "Landeck", "Landeck")).toBe("Sanna bei Landeck");
+    expect(sectionName("Sanna", null, null)).toBe("Sanna");
   });
 });

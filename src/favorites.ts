@@ -20,6 +20,8 @@ export interface Favorite {
   lengthM: number;
   /** Datum des Hinzufügens (JJJJ-MM-TT) */
   added: string;
+  /** vom Nutzer umbenannt – automatische Ortsnamen überschreiben ihn dann nicht */
+  renamed?: boolean;
 }
 
 export const FAV_KEY = "packraft.favorites";
@@ -47,7 +49,8 @@ export function addFavorite(
   const old = findFavorite(list, f.line);
   const fav: Favorite = {
     id: old?.id ?? `f${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`,
-    name: f.name,
+    name: old?.renamed ? old.name : f.name,
+    ...(old?.renamed ? { renamed: true } : {}),
     line: f.line.map(r5),
     edit: f.edit ? { anchors: f.edit.anchors.map(r5), parts: f.edit.parts.map((q) => q.map(r5)), traced: f.edit.traced.slice() } : null,
     source: f.source,
@@ -56,6 +59,13 @@ export function addFavorite(
     added: old?.added ?? today,
   };
   return old ? list.map((x) => (x === old ? fav : x)) : [...list, fav];
+}
+
+/** Umbenennen; `byUser` schützt den Namen vor späterer automatischer Benennung */
+export function renameFavorite(list: Favorite[], id: string, name: string, byUser = true): Favorite[] {
+  const n = name.trim();
+  if (!n) return list;
+  return list.map((f) => (f.id !== id || (!byUser && f.renamed) ? f : { ...f, name: n, ...(byUser ? { renamed: true } : {}) }));
 }
 
 export function removeFavorite(list: Favorite[], id: string): Favorite[] {
@@ -67,9 +77,18 @@ function valid(f: unknown): f is Favorite {
   return !!x && typeof x.id === "string" && typeof x.name === "string" && Array.isArray(x.line) && x.line.length >= 2;
 }
 
-export function loadFavorites(store: Pick<Storage, "getItem"> | null = globalThis.localStorage ?? null): Favorite[] {
+/** Browser-Speicher; der Zugriff selbst kann werfen (gesperrte Website-Daten, manche private Fenster) */
+function browserStore(): Storage | null {
   try {
-    const raw = store?.getItem(FAV_KEY);
+    return globalThis.localStorage ?? null;
+  } catch {
+    return null;
+  }
+}
+
+export function loadFavorites(store?: Pick<Storage, "getItem"> | null): Favorite[] {
+  try {
+    const raw = (store === undefined ? browserStore() : store)?.getItem(FAV_KEY);
     const arr = raw ? (JSON.parse(raw) as unknown[]) : [];
     return Array.isArray(arr) ? arr.filter(valid) : [];
   } catch {
@@ -77,9 +96,11 @@ export function loadFavorites(store: Pick<Storage, "getItem"> | null = globalThi
   }
 }
 
-export function saveFavorites(list: Favorite[], store: Pick<Storage, "setItem"> | null = globalThis.localStorage ?? null): boolean {
+export function saveFavorites(list: Favorite[], store?: Pick<Storage, "setItem"> | null): boolean {
   try {
-    store?.setItem(FAV_KEY, JSON.stringify(list));
+    const st = store === undefined ? browserStore() : store;
+    if (!st) return false;
+    st.setItem(FAV_KEY, JSON.stringify(list));
     return true;
   } catch {
     return false; // Speicher voll / gesperrt

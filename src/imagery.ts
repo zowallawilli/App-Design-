@@ -67,9 +67,15 @@ export async function imageryAt(p: LngLat, zoom: number | "max" = "max", fetchFn
       }
     }),
   );
-  const flat = results.flat();
+  return pickImagery(results.flat(), zoom);
+}
+
+type Attrs = Record<string, string | number>;
+
+/** Aus allen Treffern an einem Punkt das sichtbare Bild wählen (siehe `imageryAt`). */
+function pickImagery(flat: Attrs[], zoom: number | "max"): ImageryInfo | null {
   if (!flat.length) return null;
-  let all: Record<string, string | number>[];
+  let all: Attrs[];
   if (zoom === "max") {
     // feinste Stufe, die überhaupt ein Bild hat; dort das oberste
     const top = Math.max(...flat.map((a) => Number(a.MaxMapLevel) || 0));
@@ -82,6 +88,42 @@ export async function imageryAt(p: LngLat, zoom: number | "max" = "max", fetchFn
   const a = all[0];
   const maxLevel = Number(a.MaxMapLevel);
   return { date: parseDate(a.SRC_DATE), resolution: Number(a.SRC_RES), name: String(a.NICE_NAME), provider: String(a.NICE_DESC), ...(Number.isFinite(maxLevel) ? { maxLevel } : {}) };
+}
+
+/** Punkt in Esri-Polygon (Ringe, gerade/ungerade-Regel – Löcher werden dadurch richtig behandelt) */
+export function inRings(p: LngLat, rings: number[][][]): boolean {
+  let inside = false;
+  for (const r of rings) {
+    for (let i = 0, j = r.length - 1; i < r.length; j = i++) {
+      const [xi, yi] = r[i], [xj, yj] = r[j];
+      if (yi > p[1] !== yj > p[1] && p[0] < ((xj - xi) * (p[1] - yi)) / (yj - yi) + xi) inside = !inside;
+    }
+  }
+  return inside;
+}
+
+/**
+ * Bildinfo (feinste Stufe) für viele Punkte auf einmal: je Metadaten-Ebene **eine** Anfrage mit allen Punkten
+ * (Multipoint, Umrisse vereinfacht), Zuordnung zu den Punkten im Browser. Statt Punkte × 6 nur 6 Anfragen.
+ */
+export async function imageryAtMany(points: LngLat[], fetchFn: typeof fetch = fetch): Promise<(ImageryInfo | null)[]> {
+  if (!points.length) return [];
+  const base = await metadataService(fetchFn);
+  const geom = JSON.stringify({ points: points.map((p) => [Math.round(p[0] * 1e6) / 1e6, Math.round(p[1] * 1e6) / 1e6]), spatialReference: { wkid: 4326 } });
+  const perLayer = await Promise.all(
+    LAYERS_DETAIL.map(async (l) => {
+      const q = new URLSearchParams({
+        geometry: geom, geometryType: "esriGeometryMultipoint", inSR: "4326", spatialRel: "esriSpatialRelIntersects",
+        outFields: "SRC_DATE,SRC_RES,NICE_NAME,NICE_DESC,MinMapLevel,MaxMapLevel,DrawOrder",
+        returnGeometry: "true", outSR: "4326", maxAllowableOffset: "0.00005", geometryPrecision: "6", f: "json",
+      });
+      const res = await fetchFn(`${base}/${l}/query?${q}`);
+      const d = (await res.json()) as { error?: unknown; features?: { attributes: Attrs; geometry?: { rings: number[][][] } }[] };
+      if (d.error || !d.features) throw new Error("Esri-Metadaten: Sammelabfrage fehlgeschlagen");
+      return d.features;
+    }),
+  );
+  return points.map((p) => pickImagery(perLayer.flat().filter((f) => f.geometry && inRings(p, f.geometry.rings)).map((f) => f.attributes), "max"));
 }
 
 export interface ImageryStretch extends ImageryInfo {
@@ -98,7 +140,10 @@ export async function imageryAlong(points: { d: number; p: LngLat }[], every = 1
     const d = (total * k) / (n - 1);
     return points.reduce((b, q) => (Math.abs(q.d - d) < Math.abs(b.d - d) ? q : b));
   });
-  const infos = await Promise.all(picks.map((q) => imageryAt(q.p, "max", fetchFn).catch(() => null)));
+  // eine Sammelabfrage je Ebene; falls der Dienst sie ablehnt, wie früher Punkt für Punkt
+  const infos = await imageryAtMany(picks.map((q) => q.p), fetchFn).catch(() =>
+    Promise.all(picks.map((q) => imageryAt(q.p, "max", fetchFn).catch(() => null))),
+  );
   const out: ImageryStretch[] = [];
   picks.forEach((q, k) => {
     const info = infos[k];

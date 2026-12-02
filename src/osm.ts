@@ -57,7 +57,7 @@ let queue: Promise<void> = Promise.resolve();
 /** Pause vor dem zweiten Versuch (ms) */
 export const RETRY_DELAY = 4000;
 /** Höchstens so lange auf alle Server zusammen warten (ms) – sonst hängt die Warteschlange (und die Ladeanzeige) */
-export const TOTAL_TIMEOUT = 45000;
+export const TOTAL_TIMEOUT = 30000;
 
 function overpassOnce(query: string, fetchFn: typeof fetch, hedgeDelay: number): Promise<OverpassElement[]> {
   return new Promise<OverpassElement[]>((resolve, reject) => {
@@ -225,6 +225,22 @@ export async function geocode(q: string): Promise<{ name: string; p: LngLat }[]>
   if (!res.ok) throw new Error(`Suche fehlgeschlagen (HTTP ${res.status})`);
   const json = (await res.json()) as { display_name: string; lon: string; lat: string }[];
   return json.map((r) => ({ name: r.display_name, p: [Number(r.lon), Number(r.lat)] }));
+}
+
+/** Ortsname an einem Punkt (Nominatim-Rückwärtssuche): Weiler/Dorf/Ort, sonst Gemeinde – für Favoriten-Namen. */
+export async function placeName(p: LngLat, fetchFn: typeof fetch = fetch): Promise<string | null> {
+  const url = `https://nominatim.openstreetmap.org/reverse?format=json&zoom=14&lat=${p[1].toFixed(5)}&lon=${p[0].toFixed(5)}`;
+  const res = await fetchFn(url, { headers: { "Accept-Language": "de" } });
+  if (!res.ok) return null;
+  const a = ((await res.json()) as { address?: Record<string, string> }).address ?? {};
+  return a.hamlet ?? a.village ?? a.locality ?? a.isolated_dwelling ?? a.suburb ?? a.town ?? a.city ?? a.municipality ?? a.county ?? null;
+}
+
+/** Name „Fluss · Einstiegsort – Ausstiegsort“ (gleicher Ort: „Fluss bei Ort“; ohne Orte nur der Fluss) */
+export function sectionName(river: string, from: string | null, to: string | null): string {
+  if (from && to && from !== to) return `${river} · ${from} – ${to}`;
+  if (from || to) return `${river} bei ${from ?? to}`;
+  return river;
 }
 
 /** Alle Gewässerlinien in einem Ausschnitt [W, S, O, N] – für das automatische Nachziehen. */
