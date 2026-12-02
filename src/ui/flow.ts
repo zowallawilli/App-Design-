@@ -12,7 +12,9 @@ import { ElevationSampler, compositeTileLoader } from "../dem";
 import { type RatingMode, rateAnalysis } from "../power";
 import { icon } from "../icons";
 import maplibregl from "maplibre-gl";
-import { $, type FlowInfo, current, empty, fmtDate, map, showResults, src, trip, updateImageDate } from "../main";
+import { satelliteNow, satImage } from "../satNow";
+import { satTexts, type SatNow } from "../satState";
+import { $, type FlowInfo, type Cur, current, empty, fmtDate, map, showResults, src, trip, updateImageDate } from "../main";
 import { chart } from "./chart";
 
 
@@ -230,10 +232,12 @@ export function renderFlowInfo() {
     .join(" · ");
   el.innerHTML =
     (f.regime ? `<p class="regime"><b>Abflussregime:</b> ${esc(f.regime.text)}</p>` : "") +
+    (!gm ? satHtml(current) : "") + // ohne Pegel: Satellit gleich oben
     (f.imagery.length || gm
       ? `<div class="days">${rows}${today}</div>`
       : `<p class="hint">Keine Bilddaten verfügbar${f.error ? ` (${esc(f.error)})` : ""}.</p>`) +
     ratio +
+    (gm ? satHtml(current) : "") + // mit Pegel: Satellit nach den Messwerten
     // kurz sichtbar: welcher Pegel (bzw. keiner) und Warnungen; alles Weitere eingeklappt
     `<p class="hint">${gm
       ? `Pegel: <a href="${gm.gauge.url}" target="_blank" rel="noopener">${esc(gm.gauge.name)}</a>${gm.others.length ? ` + ${gm.others.length} weitere` : ""}` +
@@ -247,6 +251,8 @@ export function renderFlowInfo() {
     `Hinweise: übliche Jahreszeit der Region am Aufnahmetag und heute, dazu das Regime grob aus Gletschern und Höhe oberhalb (${catchText(f)}); eine Tendenz, keine Abflussmessung. ` +
     `${links ? ` Pegel vor Ort nachsehen: ${links}.` : ""}</p></details>`;
   el.querySelector("details.more")?.addEventListener("toggle", (e) => (f.catchOpen = (e.target as HTMLDetailsElement).open));
+  const satN = current.sat?.status === "done" ? current.sat.now : null;
+  if (satN) el.querySelector("#sat-toggle")?.addEventListener("click", () => void toggleSatImage(satN));
   // Abschnittskarten anklicken → Abschnitt auf der Karte zeigen
   el.querySelectorAll<HTMLElement>(".day[data-sec]").forEach((d) => d.addEventListener("click", () => focusImageStretch(Number(d.dataset.sec))));
   drawImageStretches();
@@ -323,4 +329,62 @@ export function focusImageStretch(k: number) {
   map.fitBounds(b, { padding: 60, duration: 800, maxZoom: 15 });
   document.querySelectorAll("#flow-info .day").forEach((d) => d.classList.toggle("active", d.getAttribute("data-sec") === String(k)));
   chart?.highlight((im.d0 + im.d1) / 2);
+}
+
+// ---------- Satellit aktuell (Nutzer 02.12.2026): neueste wolkenarme Sentinel-2-Szene ----------
+/** im Hintergrund laden; Ergebnis am Abschnitt merken (auch wenn inzwischen ein anderer angezeigt wird) */
+export async function loadSat(a: Analysis) {
+  const owner: Cur | undefined = current?.analysis === a ? current : trip.find((t) => t.cur?.analysis === a)?.cur;
+  if (!owner) return;
+  try {
+    const els = new ElevationSampler(compositeTileLoader("global"), 10);
+    const now = await satelliteNow(a.profile, (pts) => els.elevations(pts));
+    owner.sat = { status: "done", now };
+    if (import.meta.env.DEV) (window as unknown as { __sat?: unknown }).__sat = now;
+  } catch (e) {
+    owner.sat = { status: "error", message: (e as Error).message };
+  }
+  if (current === owner) renderFlowInfo();
+}
+
+function satHtml(c: Cur): string {
+  const s = c.sat;
+  if (!s) return `<div class="sat-now"><b>Satellit aktuell</b> <span class="hint">wird geladen …</span></div>`;
+  if (s.status === "error") return `<div class="sat-now"><b>Satellit aktuell</b> <span class="hint">nicht verfügbar (${s.message.replace(/</g, "&lt;")})</span></div>`;
+  if (!s.now) return `<div class="sat-now"><b>Satellit aktuell</b> <span class="hint">keine wolkenfreie Sentinel-2-Aufnahme der letzten 60 Tage über dem Fluss</span></div>`;
+  const n = s.now;
+  return `<div class="sat-now"><div><b>Satellit aktuell</b> <span class="hint">Sentinel-2 vom ${fmtDate(n.date)} · 10 m</span> ` +
+    `<button class="ghost sat-btn" id="sat-toggle" type="button">${satShown ? "Bild ausblenden" : "Bild einblenden"}</button></div>` +
+    `<ul class="sat-list">${satTexts(n).map((t) => `<li>${t}</li>`).join("")}</ul></div>`;
+}
+let satShown = false;
+let satFor: SatNow | null = null;
+/** Echtfarbenbild der Szene als Ebene unter der Strecke ein-/ausblenden */
+async function toggleSatImage(n: SatNow) {
+  if (satShown && satFor === n) {
+    map.setLayoutProperty("sat-now", "visibility", "none");
+    satShown = false;
+    return renderFlowInfo();
+  }
+  const line = current!.analysis.profile.map((q) => q.p);
+  const lons = line.map((p) => p[0]), lats = line.map((p) => p[1]);
+  const pad = 0.02;
+  const img = await satImage(n.scene, [Math.min(...lons) - pad * 1.5, Math.min(...lats) - pad, Math.max(...lons) + pad * 1.5, Math.max(...lats) + pad]).catch(() => null);
+  if (!img) return;
+  const srcSat = map.getSource("sat-now") as maplibregl.ImageSource | undefined;
+  if (srcSat) srcSat.updateImage({ url: img.url, coordinates: img.coordinates });
+  else {
+    map.addSource("sat-now", { type: "image", url: img.url, coordinates: img.coordinates });
+    map.addLayer({ id: "sat-now", type: "raster", source: "sat-now", paint: { "raster-opacity": 0.95 } }, map.getLayer("camp-fill") ? "camp-fill" : undefined);
+  }
+  map.setLayoutProperty("sat-now", "visibility", "visible");
+  satShown = true;
+  satFor = n;
+  renderFlowInfo();
+}
+/** beim Wechsel/Zurücksetzen das Bild entfernen */
+export function hideSatImage() {
+  if (map.getLayer("sat-now")) map.setLayoutProperty("sat-now", "visibility", "none");
+  satShown = false;
+  satFor = null;
 }

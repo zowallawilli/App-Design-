@@ -223,6 +223,11 @@ App den Abfluss am Aufnahmetag des Bildes – so wird die Wellengröße mit dem 
 - **Favoriten-Namen** aus Ein- und Ausstiegsort („Sanna · Pians – Landeck“, Nominatim), ✎ zum Umbenennen.
 - **Speicher:** Linien werden auf ~1 m gerundet gespeichert; ist der Browser-Speicher voll, wird die Tour ausgedünnt
   gespeichert und im Tour-Feld gewarnt. Favoriten werden dabei nie gekürzt.
+- **Satellit aktuell (02.12.2026):** unter „Luftbild & Wasserstand“ die neueste Sentinel-2-Aufnahme (letzte 60 Tage,
+  Fluss überwiegend wolkenfrei, 10 m): Schnee/Eis am Fluss, Schnee im Umkreis oberhalb der Strecke (Schmelz-Hinweis nur in
+  der Schmelzzeit), „Bild einblenden“ legt das Echtfarbenbild über die Karte. Die **Wassermenge** wird bewusst nicht aus
+  dem Bild geschätzt: ein Vergleich der Wasserbreite mit dem Sommerbild war unzuverlässig (Inn bei Imst im Dezember „mehr
+  als im August“ – Schatten, nasse Ufer und Schnee wirken wie Wasser; milchige Gletscherflüsse kaum erkennbar).
 - **Teilen & Bericht (02.12.2026):** „Tour-Link“ (unten bei Export) packt die ganze Tour samt eigenen Stellen und
   Checklisten komprimiert in die Adresse – wer ihn öffnet, wird gefragt, ob er die Tour übernimmt. Je Abschnitt eine
   **Checkliste** (Genehmigung, Shuttle/Anreise, Notausstiege, Mobilfunk/Notruf, Literatur, Notiz), auch im GPX. „Bericht

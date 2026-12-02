@@ -109,7 +109,7 @@ async function searchScenes(bbox: [number, number, number, number], fetchFn: typ
   return chosen.slice(0, 3);
 }
 
-function utmDef(epsg: number) {
+export function utmDef(epsg: number) {
   const south = epsg >= 32700;
   const zone = epsg - (south ? 32700 : 32600);
   return `+proj=utm +zone=${zone}${south ? " +south" : ""} +datum=WGS84 +units=m +no_defs`;
@@ -137,10 +137,10 @@ export interface Indices {
  * NDWI und NDVI für jede Rasterzelle (NaN = keine Daten). Die Szene wird nur im
  * benötigten Fenster gelesen (Cloud-Optimized GeoTIFF, HTTP-Range-Requests).
  */
-type GeoImage = Awaited<ReturnType<Awaited<ReturnType<typeof import("geotiff")["fromUrl"]>>["getImage"]>>;
+export type GeoImage = Awaited<ReturnType<Awaited<ReturnType<typeof import("geotiff")["fromUrl"]>>["getImage"]>>;
 const imageCache = new Map<string, Promise<GeoImage>>();
 /** COG öffnen (Kopfdaten nur einmal je Band laden). */
-function openImage(url: string): Promise<GeoImage> {
+export function openImage(url: string): Promise<GeoImage> {
   let p = imageCache.get(url);
   if (!p) {
     p = import("geotiff").then(async ({ fromUrl }) => (await fromUrl(url)).getImage());
@@ -246,6 +246,11 @@ export async function sentinelPoints(points: LngLat[], blockSize = 3000): Promis
   for (const [x, y] of points) { w = Math.min(w, x); e = Math.max(e, x); s = Math.min(s, y); n = Math.max(n, y); }
   const scenes = await findScenes([w, s, e, n]);
   if (scenes.length === 0) return null;
+  return indicesAtPoints(points, scenes, blockSize);
+}
+
+/** NDWI/NDVI an Punkten aus bestimmten Szenen (erste Szene hat Vorrang, Lücken aus den weiteren) */
+export async function indicesAtPoints(points: LngLat[], scenes: Scene[], blockSize = 3000): Promise<Indices & { label: string }> {
   const ndwi = new Float32Array(points.length).fill(NaN);
   const ndvi = new Float32Array(points.length).fill(NaN);
   for (const sc of scenes) {

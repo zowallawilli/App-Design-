@@ -25,7 +25,7 @@ import { streamPower, waveVelocityRange, WAVE_DEPTHS } from "./power";
 import { type Breakline, type OrthoSource, type WhitewaterBin, type WhitewaterLabel, type WhitewaterSpot } from "./whitewater";
 import { ghToken, uploadLabels } from "./githubUpload";
 import { exportJson, loadHidden, loadLabels, saveHidden, mergeLabels, parseImport, saveLabels } from "./whitewaterStore";
-import { clearGaugeMarker, clearImgMarkers, loadFlowInfo, rateMode, rated, ratingQ, renderFlowInfo, updateQOptions } from "./ui/flow";
+import { clearGaugeMarker, clearImgMarkers, hideSatImage, loadFlowInfo, loadSat, rateMode, rated, ratingQ, renderFlowInfo, updateQOptions } from "./ui/flow";
 import { computeSpots, renderWhitewater, runWhitewater, showLearnResult } from "./frozen/whitewaterUi";
 import { analyzeTrib, loadTribs } from "./ui/tribs";
 import { campOn, setCamp } from "./ui/camp";
@@ -41,6 +41,7 @@ import { initMobileBar } from "./ui/mobile";
 import { initShare, openSharedTour } from "./ui/share";
 import { initReport } from "./ui/report";
 import { initFirstHint } from "./ui/firstHint";
+import type { SatNow } from "./satState";
 
 // ---------- DOM ----------
 export const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -321,7 +322,9 @@ export interface WwState {
 }
 /** Stellen aus OpenStreetMap entlang der Strecke */
 interface OsmState { status: "loading" | "done" | "error" | "off"; places: OsmPlace[]; message?: string }
-export type Cur = { analysis: Analysis; name: string; source: string; dem: string; literature?: string; narrows?: NarrowsResult; flow?: FlowInfo; ww?: WwState; osm?: OsmState };
+export type Cur = { analysis: Analysis; name: string; source: string; dem: string; literature?: string; narrows?: NarrowsResult; flow?: FlowInfo; ww?: WwState; osm?: OsmState; sat?: SatState };
+/** Satellit aktuell: Ergebnis, „nichts Brauchbares“ (null) oder Fehler */
+export type SatState = { status: "done"; now: SatNow | null } | { status: "error"; message: string };
 export let current: Cur | null = null;
 /** vom Nutzer gelöschte/verschobene erkannte Stellen (nur Anzeige, nicht fürs Lernen) */
 export let wwHidden: LngLat[] = loadHidden();
@@ -496,6 +499,7 @@ export function resetAll(all = false) {
   src("gauge").setData(empty);
   clearGaugeMarker();
   clearImgMarkers();
+  hideSatImage();
   src("draft").setData(empty);
   src("cursor").setData(empty);
   selectedD = null;
@@ -561,6 +565,7 @@ export function activate(i: number, fit = true) {
     fitLine(line);
     renderTour();
     if (!current.flow) void track(loadFlowInfo(current.analysis, runId), "loadFlowInfo");
+    if (!current.sat) void track(loadSat(current.analysis), "loadSat");
     if (!current.osm) void loadOsm(current.analysis, runId); // eigene Anzeige in der OSM-Liste, hält die Ladeanzeige nicht auf
     void track(loadTribs(current.analysis, runId), "loadTribs");
     return;
@@ -574,6 +579,7 @@ export function activate(i: number, fit = true) {
   }
   for (const id of ["river", "section", "narrows", "gauge", "tribs", "cursor"]) src(id).setData(empty);
   clearImgMarkers();
+  hideSatImage();
   $("results").hidden = true;
   const r = t.hike?.[t.sel ?? 0];
   // Höhenprofil des Verbindungswegs unten (wie bei Flussabschnitten)
@@ -731,6 +737,7 @@ export async function runAnalysis(line: LngLat[], name: string, source: string, 
     showResults();
     // Luftbild-Datum und Abfluss parallel laden (blockiert die übrige Analyse nicht)
     void track(loadFlowInfo(a, id), "loadFlowInfo");
+    void track(loadSat(a), "loadSat"); // neueste Sentinel-2-Szene: Schnee/Eis, Wasserfläche (ohne Abflusszahl)
     void loadOsm(a, id); // OSM-Stellen (Overpass, teils langsam): eigene Anzeige in der Liste, blockiert die Ladeanzeige nicht
     void track(loadTribs(a, id), "loadTribs");
     if ($<HTMLInputElement>("opt-narrows").checked) {

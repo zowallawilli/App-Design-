@@ -38,6 +38,7 @@ Im Dev-Modus ist die Karte als `window.__map` erreichbar (für e2e-Klicks).
 |---|---|
 | `src/main.ts` | Karte, Zustand (`current`, `trip`, `routeEdit` … + Setter), Modi, Analyse-Ablauf, Ereignis-Verdrahtung (~1.400 Zeilen, seit 02.12.2026 aufgeteilt) |
 | `src/ui/*.ts` | aus main.ts ausgelagert: `flow` (Pegel/Luftbild-Anzeige, Wucht), `tour` (Liste, Speichern/Wiederherstellen), `edit` (Wegpunkte), `ownPlaces` (eigene Stellen), `places` (Gefahren, OSM, Stellen-Tour), `chart` (Höhenprofil), `tribs` (Nebenflüsse, Flussname), `camp`, `favoritesUi`, `exportUi`, `mobile` |
+| `src/satNow.ts`, `src/satState.ts` | Satellit aktuell (neueste Sentinel-2-Szene: Schnee/Eis, Wolken, Echtfarbenbild) |
 | `src/shareLink.ts`, `src/notes.ts` | Tour-Link kodieren/dekodieren; Checklisten-Felder |
 | `src/frozen/` | eingefrorene Funktionen (Schwallstellen-Erkennung/Lernen, GitHub-Upload, Engstellen, NVE, Wetter) – siehe `src/frozen/README.md` |
 | `src/hike.ts` | Verbindungswege zu Fuß: Dijkstra über Gehzeit (Tobler, weglos/Wasser/Gletscher-Faktoren), Fluss→Fluss (Mehrfachstart), Alternativen, DIN-33466-Zeit |
@@ -180,6 +181,12 @@ nicht zu leicht eingestuft werden – deshalb „kombiniert“ (schwierigere aus
   im GPX (`<desc>` „Checkliste: …“), im Bericht. **Tourbericht** (`src/ui/report.ts`, `#report` + `@media print`,
   `window.print()` → „Als PDF sichern“): Kartenbild, Kennzahlen, Profil-SVG, Stellen mit Google-Maps-Links, Pegel, Checkliste.
   **Hinweis beim ersten Öffnen** (`#first-hint`, localStorage `packraft.hintSeen`): Planungshilfe, ersetzt keine Besichtigung.
+
+- Nutzer 02.12.2026 (Schritt B1): **Satellit aktuell** (`src/satNow.ts`, `src/satState.ts`, Anzeige `loadSat`/`satHtml` in
+  `ui/flow.ts`): neueste Sentinel-2-Szene (60 Tage, Fluss ≥ 60 % wolkenfrei laut SCL) → Schnee/Eis am Fluss, Schnee im
+  Umkreis ~10 km oberhalb der Streckenhöhe (SCL 11), Schmelz-Hinweis nur in der Schmelzzeit; Echtfarbenbild (`visual`-COG)
+  als `image`-Ebene „Bild einblenden“. **Keine Aussage zur Wassermenge**: NDWI-Breitenvergleich getestet und verworfen
+  (Inn Dez. „mehr als August“, Salzach milchig ≈ 0) – nicht wieder einbauen ohne neue Methode.
 
 ## Eigene Stellen / OSM (Nutzerentscheidung 26.11.2026)
 - Automatische Schwallstellen-Erkennung **eingefroren**: Standard aus (`opt-ww`, localStorage `packraft.wwAuto`), nur unter
