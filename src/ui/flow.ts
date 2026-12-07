@@ -34,7 +34,7 @@ export async function loadFlowInfo(a: Analysis, _id: number) {
   try {
     // GloFAS-Modell nur noch intern: hilft beim Auswählen des richtigen Pegels (gleicher Fluss,
     // kein Seitenbach) – angezeigt wird es nicht, dafür ist es zu ungenau.
-    const [imagery, cell] = await Promise.all([withTimeout(imageryAlong(pts), 20000, [] as Awaited<ReturnType<typeof imageryAlong>>), withTimeout(riverCell(line), 15000, null)]);
+    const [imagery, cell] = await Promise.all([withTimeout(imageryAlong(pts), 45000, [] as Awaited<ReturnType<typeof imageryAlong>>), withTimeout(riverCell(line), 15000, null)]);
     const series = cell ? await withTimeout(seriesFor(cell), 15000, null) : null;
     const dates = [...new Set(imagery.map((im) => im.date))];
     const today = new Date().toISOString().slice(0, 10);
