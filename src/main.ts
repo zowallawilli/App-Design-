@@ -4,7 +4,8 @@ import "maplibre-gl/dist/maplibre-gl.css";
 import "./style.css";
 
 import { analyzeRiver, type Analysis } from "./analysis";
-import { compositeTileLoader, demStats, ElevationSampler, kartverketBreaker, nearNorway, TERRARIUM_URL, type DemSource } from "./dem";
+import { compositeTileLoader, demStats, ElevationSampler, kartverketBreaker, nearFineDem, nearNorway, TERRARIUM_URL, type DemSource } from "./dem";
+import { breakers, FINE_LABEL, fineSourceFor } from "./demSources";
 import { download, shareFile, toCsv, toGeoJson } from "./export";
 import { type OsmPlace } from "./osmPlaces";
 import { haversine, lineLength, locateOnLine, type LngLat } from "./geo";
@@ -662,15 +663,16 @@ export const demSource = () => $<HTMLSelectElement>("opt-dem").value as DemSourc
 
 /** Zoomstufe der Höhenabfrage: Norwegen (Kartverket, 1 m) eine Stufe feiner als global. */
 function analysisZoom(line: LngLat[]): number {
-  const norway = demSource() === "auto" && nearNorway(line[0]);
-  return (norway ? 14 : 13) + Number($<HTMLSelectElement>("opt-res").value);
+  // feinere Modelle (Kartverket, 3DEP, swissALTI3D, ArcticDEM) eine Zoomstufe feiner auswerten
+  const fine = demSource() === "auto" && nearFineDem(line[0]);
+  return (fine ? 14 : 13) + Number($<HTMLSelectElement>("opt-res").value);
 }
 
 /** Flusslauf zwischen zwei Punkten nachziehen (Satellit + OSM + Höhenmodell). */
 export async function traceSection(from: LngLat, to: LngLat, id: number) {
   const res = Number($<HTMLSelectElement>("opt-res").value);
   const r = await traceRiver(from, to, {
-    loader: compositeTileLoader(demSource()),
+    loader: compositeTileLoader(demSource(), undefined, undefined, false), // Flusslauf: ohne feine Regionalmodelle (viele Kacheln)
     water: $<HTMLInputElement>("opt-s2").checked ? sentinelWater : undefined,
     // OSM-Gewässer: zuerst schnelle Vektorkacheln (OpenFreeMap), sonst Overpass
     waterways: $<HTMLInputElement>("opt-osm").checked ? (bbox) => waterInBbox(bbox).catch(() => waterwaysInBbox(bbox)) : undefined,
@@ -701,7 +703,7 @@ export function opts() {
 
 /** Einstellungen, die das gespeicherte Analyse-Ergebnis beeinflussen (Schlüssel für den Zwischenspeicher) */
 export function analysisSettings() {
-  return { ...opts(), dem: demSource(), narrows: $<HTMLInputElement>("opt-narrows").checked, s2: $<HTMLInputElement>("opt-s2").checked, width: $<HTMLInputElement>("opt-width").checked };
+  return { v: 2, ...opts(), dem: demSource(), narrows: $<HTMLInputElement>("opt-narrows").checked, s2: $<HTMLInputElement>("opt-s2").checked, width: $<HTMLInputElement>("opt-width").checked };
 }
 export type CachedCur = Pick<Cur, "analysis" | "name" | "source" | "dem" | "literature" | "narrows">;
 
@@ -725,11 +727,19 @@ export async function runAnalysis(line: LngLat[], name: string, source: string, 
     if (id !== runId) return false; // inzwischen neuer Vorgang gestartet
     const kv = demStats.kartverket - before.kartverket, gl = demStats.global - before.global;
     const err = demStats.kartverketErrors - before.kartverketErrors;
+    // feine regionale Modelle (USA, Schweiz, Arktis): welche wurden genutzt, Störungen?
+    const fineUsed = (["usgs", "swiss", "arcticdem"] as const).filter((k) => demStats[k] > before[k]);
+    const fineN = fineUsed.reduce((acc, k) => acc + demStats[k] - before[k], 0);
+    const fineErr = demStats.fineErrors - before.fineErrors;
+    const fineSrc = fineSourceFor([line[0][0] - 0.01, line[0][1] - 0.01, line[0][0] + 0.01, line[0][1] + 0.01]);
     const dem =
-      (kv > 0 && gl === 0 ? "Kartverket DTM (1 m)" : kv > 0 ? "Kartverket + global" : "global (SRTM/EU-DEM u. a.)") +
+      (kv > 0 && gl === 0 ? "Kartverket DTM (1 m)" : kv > 0 ? "Kartverket + global"
+        : fineN > 0 ? `${fineUsed.map((k) => FINE_LABEL[k]).join(" + ")}${gl > 0 ? " + global" : ""}`
+        : "global (SRTM/EU-DEM u. a.)") +
       (err > 0 || (kv === 0 && demSource() === "auto" && nearNorway(line[0]) && kartverketBreaker.lastError)
         ? ` – Kartverket ${kv > 0 ? "teilweise " : ""}nicht erreichbar (${kartverketBreaker.lastError || "Fehler"})`
-        : "");
+        : "") +
+      (fineErr > 0 && fineSrc && demSource() === "auto" ? ` – ${FINE_LABEL[fineSrc]} ${fineN > 0 ? "teilweise " : ""}nicht erreichbar (${breakers[fineSrc].lastError || "Fehler"})` : "");
     current = { analysis: a, name, source, dem, literature };
     // Tour: neue Strecke als eigener Abschnitt, Bearbeitung/Parameter ersetzen den aktiven Abschnitt
     if (active >= 0 && trip[active]?.kind === "fluss") Object.assign(trip[active], { cur: current, edit: routeEdit, last: lastSection });
@@ -743,10 +753,11 @@ export async function runAnalysis(line: LngLat[], name: string, source: string, 
     void loadOsm(a, id); // OSM-Stellen (Overpass, teils langsam): eigene Anzeige in der Liste, blockiert die Ladeanzeige nicht
     void track(loadTribs(a, id), "loadTribs");
     if ($<HTMLInputElement>("opt-narrows").checked) {
-      // Querprofile: mit Kartverket fein (3 m), sonst 10 m
-      const fine = kv > 0 && gl === 0;
+      // Querprofile: mit feinem Modell (Kartverket, 3DEP, swissALTI3D, ArcticDEM) fein (3 m), sonst 10 m
+      const fine = (kv > 0 || fineN > 0) && gl <= (kv + fineN) * 0.1;
       const th = fine ? GORGE_FINE : GORGE_GLOBAL;
-      const qs = fine ? new ElevationSampler(compositeTileLoader(demSource()), 15) : sampler;
+      // Kartverket: Querprofile auf Zoom 15; feine Regionalmodelle: dieselben Kacheln wie das Profil (Zoom 14 ≈ 2,4 m) – schneller
+      const qs = fine && kv > 0 ? new ElevationSampler(compositeTileLoader(demSource()), 15) : sampler;
       const nr = await analyzeNarrows(a.profile, {
         elevations: (p, cb) => qs.elevations(p, cb),
         satellite: $<HTMLInputElement>("opt-s2").checked ? sentinelPoints : undefined,

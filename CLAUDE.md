@@ -52,7 +52,8 @@ Im Dev-Modus ist die Karte als `window.__map` erreichbar (für e2e-Klicks).
 | `src/weather.ts` | Hinweise ohne Pegel: Jahreszeit + Abflussregime (`regimeOf`: Gletscher / Schneeschmelze / Regen) → Tendenz. Wetterabfrage (Open-Meteo) **eingefroren** seit 26.11.2026, Code bleibt |
 | `src/gauges.ts` | Offizielle Pegel: SMHI, SYKE, NVE, PEGELONLINE, BAFU, ARSO, HD Tirol, Hub'Eau (FR), Südtirol; `matchGauge` (auch Pegel bis 5 km ober-/unterhalb, interpoliert) |
 | `src/estimate.ts` | Abfluss für Pegel ohne Q aus Nachbarpegeln (Einzugsgebiet, Flusskilometer, Ausleitungs-Erkennung) |
-| `src/dem.ts` | Höhen: AWS Terrarium global, Kartverket 1 m für Norwegen (WCS, ohne INTERPOLATION-Parameter!) |
+| `src/dem.ts` | Höhen: AWS Terrarium global, Kartverket 1 m für Norwegen (WCS, ohne INTERPOLATION-Parameter!); feine Regionalmodelle über `demSources.ts` |
+| `src/demSources.ts` | USGS 3DEP (USA), swissALTI3D (CH, STAC), ArcticDEM v4.1 (nur baumlos: IS, GL, Svalbard, Arktis-Kanada) als Web-Mercator-Kacheln, Schutzschalter je Quelle |
 | `src/vectorWater.ts` | OSM-Gewässer aus OpenFreeMap-Vektorkacheln (Overpass nur Fallback) |
 | `src/imagery.ts` | Esri-World-Imagery-Metadaten: Aufnahmedatum/Auflösung/feinste Stufe je Abschnitt |
 | `src/esriTiles.ts` | Protokoll `esri://`: fehlende feine Esri-Stufen aus gröberer Kachel vergrößern (Tilemap), statt grauer Platzhalter |
@@ -190,6 +191,12 @@ nicht zu leicht eingestuft werden – deshalb „kombiniert“ (schwierigere aus
   (`matchGauge(..., riverName)`, Flussname aus `catchment.river`) gilt ohne Modellprüfung, solange Faktor 0,05–20, bis 8 km
   jenseits der Enden; Stollen/Kanal/Ausleitung im Stationsnamen zurückgestuft (Ubaye: „tunnel“ 55 l/s, richtig Roche-Rousse
   12,9 m³/s); Hub'Eau-Stationen nur im Ausschnitt (`bboxQuery`, 8 s → ~1 s); GPX-Tracks in Tour-Reihenfolge.
+
+- Schritt 4 (02.12.2026): **feinere Höhenmodelle** je Region (`src/demSources.ts`, `fineSourceFor`): 3DEP, swissALTI3D, ArcticDEM
+  (Oberflächenmodell → nur baumlose Gebiete; Oulankajoki/Wald verworfen). Flusslauf-Nachziehen und Zeltplatz-Filter ohne feine
+  Modelle (`compositeTileLoader(..., fine=false)`, sonst zu viele Kacheln). Analyse-Zoom 14 in diesen Regionen, Querprofile auf
+  denselben Kacheln. Cloud-Umgebung: Hosts `elevation.nationalmap.gov`, `data.geo.admin.ch` freigegeben (02.12.2026).
+  Vergleichstabelle in README.
 
 ## Eigene Stellen / OSM (Nutzerentscheidung 26.11.2026)
 - Automatische Schwallstellen-Erkennung **eingefroren**: Standard aus (`opt-ww`, localStorage `packraft.wwAuto`), nur unter

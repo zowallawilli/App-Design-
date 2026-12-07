@@ -42,7 +42,7 @@ export async function updateCamp() {
   for (const [k, l] of todo.entries()) {
     try {
       const f = await campZones(l.line, l.river, {
-        loader: compositeTileLoader(demSource()),
+        loader: compositeTileLoader(demSource(), undefined, undefined, false),
         layers: (bb) => campLayersInBbox(bb),
         s2: (g) => sentinelWater(g),
         cancelled: () => id !== campRun || !campOn,
