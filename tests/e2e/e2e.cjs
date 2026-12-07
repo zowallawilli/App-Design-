@@ -259,7 +259,7 @@ const retried = [];
   const n9 = await sens(9), n1 = await sens(1), n5 = await sens(5);
   check('Empfindlichkeit: Regler ändert die Zahl der Schwallstellen', n9 > n1 && n9 >= n5 && n5 >= n1, `Stufe 1: ${n1} · 5: ${n5} · 9: ${n9} · ${await page.textContent('#ww-sens-out')}`);
   // eigene Markierung: Schnellauswahl Art + Grad, Klick daneben bearbeitet statt zu doppeln, Löschen
-  {
+  if (await page.locator('#ww-list li button').count()) {
     await jumpWw(); // springt zur Stelle (Kartenmitte)
     await page.click('#own-btn');
     const cb = await page.locator('#map canvas').boundingBox();
@@ -321,7 +321,7 @@ const retried = [];
     const escOut = !(await page.locator('#own-btn.on').count());
     check('Erkannte Stellen: Fenster schließt per Kartenklick, Löschen, Verschieben; Esc behält Analyse', closed && escOk && escOut && n1 === n0 - 1 && /Markiert: Stromschnelle/.test(movedHead) && ownInList, `zu: ${closed} · Marker ${n0} → ${n1} · ${movedHead} · eigene in Liste: ${ownInList}`);
     check('Eigene Markierung: Art + Grad, Ändern ohne Doppelung, Löschen', /^2 eigene Markierungen \(1 Schwall, 1 kein Schwall; 2 mit Luftbild/.test(i1) && /Stromschnelle · WW III/.test(head) && /^2 eigene Markierungen \(0 Schwall, 2 kein Schwall/.test(i2) && /^1 eigene Markierung \(/.test(i3), `${i1.slice(0, 70)} | ${head} | ${i2.slice(0, 50)} | ${i3.slice(0, 30)}`);
-  }
+  } else retried.push('Schwallstellen-Bearbeitung übersprungen (keine erkannten Stellen – Orthofoto nicht erreichbar)');
   // OSM-Stelle + Erkennung wieder aus: eigene Stellen bleiben, Schwallstellen-Abschnitt verschwindet
   {
     const osmTxt = (await page.textContent('#osm-list')).replace(/\s+/g, ' ');
