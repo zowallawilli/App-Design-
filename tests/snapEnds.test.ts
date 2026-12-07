@@ -28,4 +28,12 @@ describe("Ein-/Ausstieg neben dem Fluss", () => {
     expect(r.adjusted).toHaveLength(0);
     expect(r.offWater.map((x) => x.end)).toEqual(["Einstieg", "Ausstieg"]);
   });
+
+  it("ohne gemeinsamen Hauptfluss: jedes Ende einzeln auf den nächsten Fluss (Soča/Isar 12/2026)", () => {
+    const r = snapEndsToRiver([9.41, 61.709], [9.452, 61.73], ways); // Ausstieg 3 km vom Fluss, 1,1 km vom Bach; Einstieg 2 km vom Bach
+    expect(r.adjusted.map((a) => [a.end, a.river])).toEqual([["Einstieg", "Sjoa"], ["Ausstieg", "Bekk"]]);
+    expect(r.putIn[1]).toBeCloseTo(61.70, 4);
+    expect(r.takeOut[0]).toBeCloseTo(9.45, 4);
+    expect(r.offWater).toHaveLength(0);
+  });
 });

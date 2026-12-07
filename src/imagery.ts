@@ -59,12 +59,17 @@ export async function imageryAt(p: LngLat, zoom: number | "max" = "max", fetchFn
       const url =
         `${base}/${l}/query?geometry=${p[0]},${p[1]}&geometryType=esriGeometryPoint&inSR=4326` +
         `&spatialRel=esriSpatialRelIntersects&outFields=SRC_DATE,SRC_RES,NICE_NAME,NICE_DESC,MinMapLevel,MaxMapLevel,DrawOrder&returnGeometry=false&f=json`;
-      try {
-        const d = (await (await fetchFn(url)).json()) as { features?: { attributes: Record<string, string | number> }[] };
-        return d.features?.map((f) => f.attributes) ?? [];
-      } catch {
-        return [];
+      // fehlgeschlagene Ebene einmal wiederholen (Inn 12/2026: sonst fehlte das Bilddatum in der Kopfzeile)
+      for (let attempt = 0; attempt < 2; attempt++) {
+        try {
+          const d = (await (await fetchFn(url)).json()) as { error?: unknown; features?: { attributes: Record<string, string | number> }[] };
+          if (d.error) throw new Error("Esri-Metadaten: Fehler");
+          return d.features?.map((f) => f.attributes) ?? [];
+        } catch {
+          if (attempt === 0) await new Promise((r) => setTimeout(r, 800));
+        }
       }
+      return [];
     }),
   );
   return pickImagery(results.flat(), zoom);

@@ -192,6 +192,12 @@ nicht zu leicht eingestuft werden – deshalb „kombiniert“ (schwierigere aus
   jenseits der Enden; Stollen/Kanal/Ausleitung im Stationsnamen zurückgestuft (Ubaye: „tunnel“ 55 l/s, richtig Roche-Rousse
   12,9 m³/s); Hub'Eau-Stationen nur im Ausschnitt (`bboxQuery`, 8 s → ~1 s); GPX-Tracks in Tour-Reihenfolge.
 
+- Prüfung an 6 neuen Flüssen 07.12.2026 (Hvítá, Inn Engadin, Arkansas, Soča, Isar, Kawarau) → behoben: findet sich kein Fluss nahe
+  **beider** Enden, wird jedes Ende einzeln auf den nächsten benannten Fluss gesetzt (`snapEndsToRiver`); verlässt die Linie trotzdem
+  das Wasser (Teilstück ≥ 300 m > 100 m neben jedem OSM-Gewässer oder Ende > 100 m daneben), roter Warnkasten `#route-warn`
+  (`src/offRiver.ts`, `offWaterStretches`/`distToWater` in route.ts) – vorher Soča 603 m/km ohne Warnung. Zeitlimits in
+  `loadFlowInfo` (`src/net.ts`: `withTimeout`, Vektorkacheln 15 s je Anfrage); Esri-Bildinfo einmal wiederholt, Kopfzeile ohne
+  Treffer nicht zwischengespeichert und beim Ortswechsel geleert.
 - Schritt 4 (02.12.2026): **feinere Höhenmodelle** je Region (`src/demSources.ts`, `fineSourceFor`): 3DEP, swissALTI3D, ArcticDEM
   (Oberflächenmodell → nur baumlose Gebiete; Oulankajoki/Wald verworfen). Flusslauf-Nachziehen und Zeltplatz-Filter ohne feine
   Modelle (`compositeTileLoader(..., fine=false)`, sonst zu viele Kacheln). Analyse-Zoom 14 in diesen Regionen, Querprofile auf
