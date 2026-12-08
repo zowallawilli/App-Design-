@@ -243,6 +243,10 @@ App den Abfluss am Aufnahmetag des Bildes – so wird die Wellengröße mit dem 
   Tests zeigten Fehlschlüsse (Inn im Dezember „mehr Wasser als im August“, verschneite Ufer als „vereister Fluss“).
 - **Ein-/Ausstieg neben dem Fluss (02.12.2026):** liegt ein Klick mehr als 60 m neben jedem Gewässer, setzt die App ihn auf
   den Hauptfluss und meldet es („Einstieg lag 1,1 km neben Sjoa – auf den Fluss gesetzt“). Ein Klick direkt auf einen Bach bleibt.
+  Seit 07.12.2026 auch, wenn nur ein Ende nahe am Fluss liegt (jedes Ende einzeln, bis 1,5 km).
+- **Linie verlässt den Fluss (07.12.2026):** liegt ein Teilstück ≥ 300 m mehr als 100 m neben jedem OSM-Gewässer oder ein Ende
+  mehr als 100 m daneben, zeigt das Ergebnis einen roten Warnkasten mit km-Angabe und Gefälle („Gefälle dort nicht aussagekräftig“).
+  Anlass: Soča mit Ausstieg am Hang → Linie einen Bach hinauf, 603 m/km ohne Warnung. Wasserfälle im Fluss lösen nichts aus.
 - **Pegel jenseits der Strecke:** Pegel am gleichen Fluss (Name) bis 8 km ober-/unterhalb werden ohne Modellvergleich genommen,
   solange die Größenordnung passt; Messstellen an Stollen/Kanälen werden zurückgestuft (Ubaye: „tunnel“ misst 55 l/s).
 - **Teilen & Bericht (02.12.2026):** „Tour-Link“ (unten bei Export) packt die ganze Tour samt eigenen Stellen und

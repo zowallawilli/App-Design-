@@ -6,6 +6,10 @@
 import { VectorTile } from "@mapbox/vector-tile";
 import Pbf from "pbf";
 import type { LngLat } from "./geo";
+import { timedFetch } from "./net";
+
+/** Vektorkacheln: je Anfrage höchstens 15 s (eine hängende Kachel hielt sonst die Anzeige minutenlang auf) */
+const tileFetch: typeof fetch = (i, o) => timedFetch(15000)(i, o);
 
 export const OFM_TILEJSON = "https://tiles.openfreemap.org/planet";
 
@@ -68,7 +72,7 @@ async function loadTile(z: number, x: number, y: number, fetchFn: typeof fetch):
 }
 
 /** Alle Gewässer im Ausschnitt [W, S, O, N]. Zoom 14 (volle Detailstufe), bei großen Ausschnitten 13/12. */
-export async function waterInBbox(bbox: [number, number, number, number], fetchFn: typeof fetch = fetch): Promise<WaterFeature[]> {
+export async function waterInBbox(bbox: [number, number, number, number], fetchFn: typeof fetch = tileFetch): Promise<WaterFeature[]> {
   let z = 14;
   const count = (zz: number) => (lon2tile(bbox[2], zz) - lon2tile(bbox[0], zz) + 1) * (lat2tile(bbox[1], zz) - lat2tile(bbox[3], zz) + 1);
   while (z > 11 && count(z) > 120) z--;
@@ -92,7 +96,7 @@ export async function waterInBbox(bbox: [number, number, number, number], fetchF
  * (Klasse ice/glacier, OSM natural=glacier). Grobe Näherung für Gletschereinfluss – der Umkreis ist
  * nicht das Einzugsgebiet. Gezählt werden Flächenteile, deren Schwerpunkt im Umkreis liegt.
  */
-export async function glacierAreaNear(p: LngLat, radiusKm = 20, fetchFn: typeof fetch = fetch): Promise<number> {
+export async function glacierAreaNear(p: LngLat, radiusKm = 20, fetchFn: typeof fetch = tileFetch): Promise<number> {
   const z = 9;
   const dLat = radiusKm / 111.2, dLon = radiusKm / (111.2 * Math.cos((p[1] * Math.PI) / 180));
   const x0 = lon2tile(p[0] - dLon, z), x1 = lon2tile(p[0] + dLon, z), y0 = lat2tile(p[1] + dLat, z), y1 = lat2tile(p[1] - dLat, z);
@@ -142,7 +146,7 @@ export interface RiverLine {
  * Benannte Flüsse (Ebene „waterway“) und Namen von Wasserflächen (Ebene „water_name“, z. B. Stauseen)
  * im Ausschnitt [W, S, O, N] aus groben Kacheln (Zoom 9, ~40 km je Kachel) – für das Einzugsgebiet.
  */
-export async function riversInBbox(bbox: [number, number, number, number], fetchFn: typeof fetch = fetch, z = 9, withUnnamed = false): Promise<{ rivers: RiverLine[]; waterNames: { name: string; p: LngLat }[] }> {
+export async function riversInBbox(bbox: [number, number, number, number], fetchFn: typeof fetch = tileFetch, z = 9, withUnnamed = false): Promise<{ rivers: RiverLine[]; waterNames: { name: string; p: LngLat }[] }> {
   const tmpl = await template(fetchFn);
   const rivers: RiverLine[] = [];
   const waterNames: { name: string; p: LngLat }[] = [];
@@ -180,7 +184,7 @@ export async function riversInBbox(bbox: [number, number, number, number], fetch
 }
 
 /** Gletscherfläche (km²) in der Nähe mehrerer Punkte (je `radiusKm`), jede Fläche nur einmal gezählt. */
-export async function glacierAreaAround(points: LngLat[], radiusKm = 8, fetchFn: typeof fetch = fetch): Promise<number> {
+export async function glacierAreaAround(points: LngLat[], radiusKm = 8, fetchFn: typeof fetch = tileFetch): Promise<number> {
   if (!points.length) return 0;
   const z = 9;
   const tmpl = await template(fetchFn);
@@ -228,7 +232,7 @@ export async function glacierAreaAround(points: LngLat[], radiusKm = 8, fetchFn:
  * Für Verbindungswege zu Fuß: Wege (Ebene „transportation“: Pfade, Fahrwege, Straßen – ohne Autobahn/Bahn),
  * Flüsse/Bäche, Wasserflächen und Gletscher im Ausschnitt [W, S, O, N] (Zoom 13, bei großen Ausschnitten 12).
  */
-export async function hikeLayersInBbox(bbox: [number, number, number, number], fetchFn: typeof fetch = fetch): Promise<{ paths: LngLat[][]; rivers: LngLat[][]; streams: LngLat[][]; water: LngLat[][]; glacier: LngLat[][]; wetland: LngLat[][] }> {
+export async function hikeLayersInBbox(bbox: [number, number, number, number], fetchFn: typeof fetch = tileFetch): Promise<{ paths: LngLat[][]; rivers: LngLat[][]; streams: LngLat[][]; water: LngLat[][]; glacier: LngLat[][]; wetland: LngLat[][] }> {
   const tmpl = await template(fetchFn);
   let z = 13;
   const count = (zz: number) => (lon2tile(bbox[2], zz) - lon2tile(bbox[0], zz) + 1) * (lat2tile(bbox[1], zz) - lat2tile(bbox[3], zz) + 1);
@@ -272,7 +276,7 @@ export async function hikeLayersInBbox(bbox: [number, number, number, number], f
  * Randpunkte, die höchstens `radiusKm` von den Linien entfernt sind (ein großer Eisschild im Nachbartal, der nur mit
  * einer Zunge heranreicht, zählt also nur anteilig).
  */
-export async function glacierAreaNearLines(lines: LngLat[][], radiusKm = 3, fetchFn: typeof fetch = fetch): Promise<number> {
+export async function glacierAreaNearLines(lines: LngLat[][], radiusKm = 3, fetchFn: typeof fetch = tileFetch): Promise<number> {
   const all = lines.flat();
   if (!all.length) return 0;
   const step = Math.max(1, Math.floor(all.length / 200));
@@ -324,7 +328,7 @@ const campTiles = new Map<string, Promise<import("./camp").CampLayers>>();
  * Für den Zeltplatz-Filter: Gewässer, Sumpf, Wald/Gebüsch, Gebäude/Siedlung und Straßen/Bahn im Ausschnitt
  * (Zoom 14 – Gebäude und Gebüsch fehlen in gröberen Kacheln). Kacheln werden zwischengespeichert.
  */
-export async function campLayersInBbox(bbox: [number, number, number, number], fetchFn: typeof fetch = fetch): Promise<import("./camp").CampLayers> {
+export async function campLayersInBbox(bbox: [number, number, number, number], fetchFn: typeof fetch = tileFetch): Promise<import("./camp").CampLayers> {
   const tmpl = await template(fetchFn);
   let z = 14;
   const count = (zz: number) => (lon2tile(bbox[2], zz) - lon2tile(bbox[0], zz) + 1) * (lat2tile(bbox[1], zz) - lat2tile(bbox[3], zz) + 1);

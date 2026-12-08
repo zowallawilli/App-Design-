@@ -243,12 +243,24 @@ const retried = [];
   }
   const wwTxt = (await page.textContent('#ww-list')).replace(/\s+/g, ' ');
   check('Koritnica: Schwallstellen im Orthofoto (GURS) gesucht', /Schwallstelle|Gefahrenstelle/.test(wwTxt) && /21\.08\.2023/.test(await page.textContent('#ww-meta')), wwTxt.slice(0, 160));
+  // Orthofoto-Server nicht erreichbar (z. B. FURS-Zertifikat abgelaufen 12/2026) → keine Schwallstellen-Liste;
+  // dann zur Flussmitte springen, damit die übrigen Prüfungen trotzdem laufen
+  const jumpWw = async () => {
+    const b = page.locator('#ww-list li button').first();
+    if (await b.count()) await b.click();
+    else {
+      const mid = await page.evaluate(() => { const c = window.__map.getSource('river')._data.geometry.coordinates; return c[Math.floor(c.length / 2)]; });
+      await view(mid, 16);
+      if (!retried.includes('Koritnica Orthofoto (FURS) nicht erreichbar')) retried.push('Koritnica Orthofoto (FURS) nicht erreichbar');
+    }
+    await page.waitForTimeout(1500);
+  };
   const sens = async (v) => { await page.$eval('#ww-sens', (el, v) => { el.value = String(v); el.dispatchEvent(new Event('input')); }, v); await page.waitForTimeout(300); return page.locator('#ww-list .ww-id').count(); };
   const n9 = await sens(9), n1 = await sens(1), n5 = await sens(5);
   check('Empfindlichkeit: Regler ändert die Zahl der Schwallstellen', n9 > n1 && n9 >= n5 && n5 >= n1, `Stufe 1: ${n1} · 5: ${n5} · 9: ${n9} · ${await page.textContent('#ww-sens-out')}`);
   // eigene Markierung: Schnellauswahl Art + Grad, Klick daneben bearbeitet statt zu doppeln, Löschen
-  {
-    await page.locator('#ww-list li button').first().click(); await page.waitForTimeout(1500); // springt zur Stelle (Kartenmitte)
+  if (await page.locator('#ww-list li button').count()) {
+    await jumpWw(); // springt zur Stelle (Kartenmitte)
     await page.click('#own-btn');
     const cb = await page.locator('#map canvas').boundingBox();
     const px = cb.x + cb.width / 2 + 45, py = cb.y + cb.height / 2;
@@ -296,7 +308,7 @@ const retried = [];
     await page.mouse.click(m1.x + m1.width / 2, m1.y + m1.height / 2); await page.waitForSelector('.ww-popup button[data-hide]');
     await page.click('.ww-popup button[data-hide]'); await page.waitForTimeout(500);
     const n1 = await page.locator('.ww-marker').count();
-    await page.locator('#ww-list li button').first().click(); await page.waitForTimeout(1500); // zur verbliebenen Stelle springen
+    await jumpWw(); // zur verbliebenen Stelle springen
     if (await page.locator('.ww-popup').count()) await page.keyboard.press('Escape');
     const m2 = await page.locator('.ww-marker').first().boundingBox();
     await page.mouse.move(m2.x + m2.width / 2, m2.y + m2.height / 2); await page.mouse.down();
@@ -309,7 +321,7 @@ const retried = [];
     const escOut = !(await page.locator('#own-btn.on').count());
     check('Erkannte Stellen: Fenster schließt per Kartenklick, Löschen, Verschieben; Esc behält Analyse', closed && escOk && escOut && n1 === n0 - 1 && /Markiert: Stromschnelle/.test(movedHead) && ownInList, `zu: ${closed} · Marker ${n0} → ${n1} · ${movedHead} · eigene in Liste: ${ownInList}`);
     check('Eigene Markierung: Art + Grad, Ändern ohne Doppelung, Löschen', /^2 eigene Markierungen \(1 Schwall, 1 kein Schwall; 2 mit Luftbild/.test(i1) && /Stromschnelle · WW III/.test(head) && /^2 eigene Markierungen \(0 Schwall, 2 kein Schwall/.test(i2) && /^1 eigene Markierung \(/.test(i3), `${i1.slice(0, 70)} | ${head} | ${i2.slice(0, 50)} | ${i3.slice(0, 30)}`);
-  }
+  } else retried.push('Schwallstellen-Bearbeitung übersprungen (keine erkannten Stellen – Orthofoto nicht erreichbar)');
   // OSM-Stelle + Erkennung wieder aus: eigene Stellen bleiben, Schwallstellen-Abschnitt verschwindet
   {
     const osmTxt = (await page.textContent('#osm-list')).replace(/\s+/g, ' ');

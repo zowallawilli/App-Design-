@@ -104,17 +104,84 @@ export function snapEndsToRiver(putIn: LngLat, takeOut: LngLat, ways: WaterFeatu
     const score = da + db + (e.river ? 0 : 500);
     if (score < bestScore) { bestScore = score; main = { name, coords: e.coords }; }
   }
+  // kein gemeinsamer Hauptfluss (z. B. ein Ende 2 km daneben): jedes Ende einzeln auf den nächsten benannten Fluss
+  // (Soča/Isar 12/2026: sonst folgte die Linie einem Bach den Hang hinauf bzw. quer über eine Terrasse)
+  const nearestRiver = (p: LngLat) => {
+    let best: { name: string; p: LngLat; d: number } | null = null, bestScore = Infinity;
+    for (const [name, e] of byName) {
+      const r = distTo(p, e.coords);
+      if (r.d > SNAP_MAX_M) continue;
+      const score = r.d + (e.river ? 0 : 500);
+      if (score < bestScore) { bestScore = score; best = { name, p: r.p, d: r.d }; }
+    }
+    return best;
+  };
   for (const [end, key] of [["Einstieg", "putIn"], ["Ausstieg", "takeOut"]] as const) {
     const p = out[key];
     const dAny = nearAny(p);
     if (dAny <= OFF_WATER_M) continue; // direkt auf einem Gewässer geklickt
-    if (main) {
-      const r = distTo(p, main.coords);
+    const r = main ? { name: main.name, ...distTo(p, main.coords) } : nearestRiver(p);
+    if (r) {
       out[key] = r.p;
-      out.adjusted.push({ end, m: Math.round(r.d), river: main.name });
+      out.adjusted.push({ end, m: Math.round(r.d), river: r.name });
     } else if (dAny > 250) out.offWater.push({ end, m: Math.round(dAny) });
   }
   return out;
+}
+
+/** Abstand (m), ab dem ein Linienpunkt als „neben jedem Gewässer“ gilt */
+export const OFF_LINE_M = 100;
+/** Mindestlänge (m) einer Strecke neben dem Wasser, damit sie gemeldet wird */
+export const OFF_LINE_MIN_M = 300;
+
+/**
+ * Teilstücke der Flusslinie, die > 100 m neben jedem OSM-Gewässer liegen (≥ 300 m lang) – Hinweis, dass die Linie den Fluss
+ * verlassen hat (über Land/Terrasse). Nur Punkte innerhalb von `bbox` (dort sind die Gewässer vollständig geladen).
+ * Rückgabe in m ab Linienanfang.
+ */
+export function offWaterStretches(line: LngLat[], ways: WaterFeatureIn[], bbox?: [number, number, number, number]): { d0: number; d1: number }[] {
+  if (line.length < 2 || !ways.length) return [];
+  const cum = cumulative(line);
+  // nur Gewässer in der Nähe der Linie prüfen (grobe Vorauswahl über Hüllrechteck)
+  const pad = 0.01;
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const p of line) { x0 = Math.min(x0, p[0]); y0 = Math.min(y0, p[1]); x1 = Math.max(x1, p[0]); y1 = Math.max(y1, p[1]); }
+  const near = ways.filter((w) => w.coords.some((c) => c[0] > x0 - pad && c[0] < x1 + pad && c[1] > y0 - pad && c[1] < y1 + pad));
+  if (!near.length) return []; // keine OSM-Gewässer in der Gegend → keine Aussage
+  const inside = (p: LngLat) => !bbox || (p[0] >= bbox[0] && p[0] <= bbox[2] && p[1] >= bbox[1] && p[1] <= bbox[3]);
+  const out: { d0: number; d1: number }[] = [];
+  let start = -1;
+  const step = Math.max(1, Math.floor(line.length / 1500));
+  const flush = (i: number) => {
+    if (start >= 0 && cum[i] - cum[start] >= OFF_LINE_MIN_M) out.push({ d0: cum[start], d1: cum[i] });
+    start = -1;
+  };
+  for (let i = 0; i < line.length; i += step) {
+    const p = line[i];
+    const off = inside(p) && near.every((w) => nearestOnLine(p, w.coords).d > OFF_LINE_M && !(w.area && pointInRing(p, w.coords)));
+    if (off) { if (start < 0) start = i; } else flush(i);
+  }
+  flush(line.length - 1);
+  return out;
+}
+
+/** Abstand (m) zum nächsten Gewässer (Linie oder Fläche, innerhalb einer Fläche 0) */
+export function distToWater(p: LngLat, ways: WaterFeatureIn[]): number {
+  let best = Infinity;
+  for (const w of ways) {
+    if (w.area && pointInRing(p, w.coords)) return 0;
+    if (w.coords.length) best = Math.min(best, nearestOnLine(p, w.coords).d);
+  }
+  return best;
+}
+
+function pointInRing(p: LngLat, ring: LngLat[]): boolean {
+  let inside = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const [xi, yi] = ring[i], [xj, yj] = ring[j];
+    if (yi > p[1] !== yj > p[1] && p[0] < ((xj - xi) * (p[1] - yi)) / (yj - yi) + xi) inside = !inside;
+  }
+  return inside;
 }
 
 /** Laufendes Minimum über ein Fenster ±r (eindimensional, O(n·r) ausreichend für kleine r). */

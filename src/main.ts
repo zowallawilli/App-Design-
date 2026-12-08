@@ -11,6 +11,7 @@ import { type OsmPlace } from "./osmPlaces";
 import { haversine, lineLength, locateOnLine, type LngLat } from "./geo";
 import { geocode, waterwaysInBbox } from "./osm";
 import { hikeLayersInBbox, waterInBbox } from "./vectorWater";
+import { checkOffRiver, offRiverText, type OffRiver } from "./offRiver";
 import { findHike, type HikeResult } from "./hike";
 import { PRESETS } from "./presets";
 import { cacheKey, cachePut } from "./resultCache";
@@ -235,13 +236,17 @@ export async function updateImageDate() {
     const key = `${z}:${c.lng.toFixed(3)}:${c.lat.toFixed(3)}`;
     let q = imgCache.get(key);
     if (!q) {
+      // neuer Ort: alte Angabe nicht stehen lassen (zeigte sonst kurz das Bild des vorigen Flusses)
+      if (el.dataset.key !== key) { el.textContent = "Bild: Aufnahmedatum wird geladen …"; el.classList.remove("warn"); }
       q = imageryAt([c.lng, c.lat], z);
       imgCache.set(key, q);
       q.catch(() => imgCache.delete(key));
       if (imgCache.size > 300) imgCache.delete(imgCache.keys().next().value!);
     }
     const info = await q;
+    if (!info) imgCache.delete(key); // nichts gefunden (evtl. Störung) → beim nächsten Mal neu fragen
     if (id !== imgReq) return;
+    el.dataset.key = key;
     const cond = info ? current?.flow?.conditions.get(info.date) : undefined;
     // Esri gibt manche Bilder nur bis zu einer gröberen Stufe heraus – dann wird vergrößert (unscharf)
     const capped = info?.maxLevel !== undefined && info.maxLevel < 19 && map.getZoom() + 1 > info.maxLevel + 0.5;
@@ -323,7 +328,7 @@ export interface WwState {
 }
 /** Stellen aus OpenStreetMap entlang der Strecke */
 interface OsmState { status: "loading" | "done" | "error" | "off"; places: OsmPlace[]; message?: string }
-export type Cur = { analysis: Analysis; name: string; source: string; dem: string; literature?: string; narrows?: NarrowsResult; flow?: FlowInfo; ww?: WwState; osm?: OsmState; sat?: SatState };
+export type Cur = { analysis: Analysis; name: string; source: string; dem: string; literature?: string; narrows?: NarrowsResult; flow?: FlowInfo; ww?: WwState; osm?: OsmState; sat?: SatState; offRiver?: OffRiver | null };
 /** Satellit aktuell: Ergebnis, „nichts Brauchbares“ (null) oder Fehler */
 export type SatState = { status: "done"; now: SatNow | null } | { status: "error"; message: string };
 export let current: Cur | null = null;
@@ -566,6 +571,7 @@ export function activate(i: number, fit = true) {
     fitLine(line);
     renderTour();
     if (!current.flow) void track(loadFlowInfo(current.analysis, runId), "loadFlowInfo");
+    void loadOffRiver(current);
     if (!current.sat) void track(loadSat(current.analysis), "loadSat");
     if (!current.osm) void loadOsm(current.analysis, runId); // eigene Anzeige in der OSM-Liste, hält die Ladeanzeige nicht auf
     void track(loadTribs(current.analysis, runId), "loadTribs");
@@ -659,6 +665,20 @@ async function runHike(a: LngLat, b: LngLat) {
 }
 
 // ---------- Analyse ----------
+
+/** Plausibilität: verlässt die Linie den Fluss (Ende neben dem Wasser, Teilstück über Land)? → Warnkasten im Ergebnis */
+async function loadOffRiver(cur: Cur) {
+  if (cur.offRiver !== undefined) return;
+  const line = cur.analysis.profile.map((q) => q.p);
+  const pad = 0.006;
+  const xs = line.map((p) => p[0]), ys = line.map((p) => p[1]);
+  const k = Math.cos((ys[0] * Math.PI) / 180);
+  const bb: [number, number, number, number] = [Math.min(...xs) - pad / k, Math.min(...ys) - pad, Math.max(...xs) + pad / k, Math.max(...ys) + pad];
+  const ways = await waterInBbox(bb).catch(() => null);
+  if (cur.offRiver !== undefined) return;
+  cur.offRiver = ways ? checkOffRiver(cur.analysis.profile, ways) : null;
+  if (current === cur && cur.offRiver) showResults();
+}
 export const demSource = () => $<HTMLSelectElement>("opt-dem").value as DemSource;
 
 /** Zoomstufe der Höhenabfrage: Norwegen (Kartverket, 1 m) eine Stufe feiner als global. */
@@ -749,6 +769,7 @@ export async function runAnalysis(line: LngLat[], name: string, source: string, 
     showResults();
     // Luftbild-Datum und Abfluss parallel laden (blockiert die übrige Analyse nicht)
     void track(loadFlowInfo(a, id), "loadFlowInfo");
+    void loadOffRiver(current);
     void track(loadSat(a), "loadSat"); // neueste Sentinel-2-Szene: Schnee/Eis, Wasserfläche (ohne Abflusszahl)
     void loadOsm(a, id); // OSM-Stellen (Overpass, teils langsam): eigene Anzeige in der Liste, blockiert die Ladeanzeige nicht
     void track(loadTribs(a, id), "loadTribs");
@@ -854,6 +875,9 @@ export function showResults() {
     : "";
 
   $("res-title").textContent = name;
+  const warn = $("route-warn");
+  warn.hidden = !current.offRiver;
+  warn.textContent = current.offRiver ? `⚠ ${offRiverText(current.offRiver)}` : "";
   // Auf einen Blick nur das Wichtigste; Herkunft der Linie und Höhenmodell eingeklappt
   const steepest = a.segments.reduce((b, x) => (x.gradient > b.gradient ? x : b), a.segments[0]);
   const stats: [string, string][] = [

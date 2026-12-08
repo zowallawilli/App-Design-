@@ -16,6 +16,7 @@ import { satelliteNow, satImage } from "../satNow";
 import type { SatNow } from "../satState";
 import { $, type FlowInfo, type Cur, current, empty, fmtDate, map, showResults, src, trip, updateImageDate } from "../main";
 import { chart } from "./chart";
+import { withTimeout } from "../net";
 
 
 /** blaues Pegel-Symbol auf der Karte */
@@ -33,23 +34,23 @@ export async function loadFlowInfo(a: Analysis, _id: number) {
   try {
     // GloFAS-Modell nur noch intern: hilft beim Auswählen des richtigen Pegels (gleicher Fluss,
     // kein Seitenbach) – angezeigt wird es nicht, dafür ist es zu ungenau.
-    const [imagery, cell] = await Promise.all([imageryAlong(pts).catch(() => []), riverCell(line).catch(() => null)]);
-    const series = cell ? await seriesFor(cell).catch(() => null) : null;
+    const [imagery, cell] = await Promise.all([withTimeout(imageryAlong(pts), 45000, [] as Awaited<ReturnType<typeof imageryAlong>>), withTimeout(riverCell(line), 15000, null)]);
+    const series = cell ? await withTimeout(seriesFor(cell), 15000, null) : null;
     const dates = [...new Set(imagery.map((im) => im.date))];
     const today = new Date().toISOString().slice(0, 10);
     // Wetter im Einzugsgebiet oberhalb des Einstiegs: Fluss + Zubringer flussaufwärts verfolgen
     const p0 = line[0];
-    const catchment = await riversInBbox([p0[0] - 0.9, p0[1] - 0.6, p0[0] + 0.9, p0[1] + 0.6])
-      .then(({ rivers, waterNames }) => catchmentFromRivers(line, rivers, waterNames))
+    const catchment = await withTimeout(riversInBbox([p0[0] - 0.9, p0[1] - 0.6, p0[0] + 0.9, p0[1] + 0.6]), 20000, null)
+      .then((r) => (r ? catchmentFromRivers(line, r.rivers, r.waterNames) : catchmentFromRivers(line, [])))
       .catch(() => catchmentFromRivers(line, []));
     // Wetterabfrage eingefroren (Nutzer 26.11.2026): Hinweise nur aus Jahreszeit, Aufnahmedatum und Regime
     // Wetterabfrage eingefroren (Nutzer 26.11.2026): Hinweise nur aus Jahreszeit, Aufnahmedatum und Regime.
     // (Einzugsgebiet-Anzeige auf Nutzerwunsch 27.11.2026 entfernt – Regime grob aus Gletschern und Höhe oberhalb.)
     const [{ match: gauge0, errors: gaugeErrors }, iceKm2, maxElev] = await Promise.all([
-      matchGauge(line, series, dates, fetch, catchment.fallback ? undefined : catchment.river).catch((e) => ({ match: null, errors: [String(e)] })),
+      withTimeout(matchGauge(line, series, dates, fetch, catchment.fallback ? undefined : catchment.river).catch((e) => ({ match: null, errors: [String(e)] })), 30000, { match: null, errors: ["Pegelabfrage: Zeitüberschreitung (30 s)"] }),
       // nur Gletscher an den flussaufwärts verfolgten Flussläufen (nicht im Umkreis – sonst zählen Nachbartäler mit)
-      catchment.fallback ? Promise.resolve(0) : glacierAreaNearLines([...catchment.lines, line.slice(0, 1)], 5).catch(() => undefined),
-      catchmentMaxElevation(line, catchment).catch(() => undefined),
+      catchment.fallback ? Promise.resolve(0) : withTimeout(glacierAreaNearLines([...catchment.lines, line.slice(0, 1)], 5), 15000, undefined),
+      withTimeout(catchmentMaxElevation(line, catchment), 15000, undefined),
     ]);
     // Pegel nur mit gemessenem Wert am selben Fluss – keine Schätzungen aus Nachbarpegeln
     const sameRiver = (r?: string) => !r || !catchment.river || catchment.fallback || norm(r) === norm(catchment.river) || norm(r).includes(norm(catchment.river)) || norm(catchment.river).includes(norm(r));
