@@ -218,8 +218,13 @@ App den Abfluss am Aufnahmetag des Bildes – so wird die Wellengröße mit dem 
   langsame OSM-Stellen-Abfrage läuft im Hintergrund (eigener Hinweis in der Liste) und hält die Ladeanzeige nicht auf.
   Beim Neuladen kommt die Tour aus dem Zwischenspeicher des Browsers (IndexedDB) – nur Pegel, Luftbild-Daten und
   OSM-Stellen werden frisch geladen.
-- **Handy:** Werkzeugleiste unter der Karte (Ein-/Aus, Weg, Track, Stellen, ★ Favoriten, ↶) mit der Anleitung zum
-  aktiven Werkzeug; der Einklapp-Pfeil entfällt dort.
+- **Handy:** Werkzeugleiste unter der Karte (Ein-/Aus, Weg, Track, Stellen, ↶, ⋯) mit der Anleitung zum
+  aktiven Werkzeug („Tippe …“); der Einklapp-Pfeil entfällt dort. Seit 24.12.2026 (Handy-Prüfung): Fadenkreuz in der
+  Kartenmitte + „Hier setzen“ (Finger verdeckt die Stelle nicht), breite unsichtbare Trefferzonen für Flusslinie und
+  Tour, in Werkzeugen fangen Schilder (Pegel, B1, S) keine Tipps ab, Kurzergebnis in der Leiste + „Details ↓“,
+  Ergebnis/Tour direkt unter der Leiste, Menü „⋯“ (Favoriten, Ort suchen, GPX, Tour-Link, Bericht, Zeltplatz-Filter,
+  Zurücksetzen), Fenster „Eigene Stelle“ als Blatt von unten, Eingaben in 16 px (iPhone zoomt sonst), Tippziele ≥ 40 px,
+  Bildquellen-Zeile eingeklappt.
 - **Favoriten-Namen** aus Ein- und Ausstiegsort („Sanna · Pians – Landeck“, Nominatim), ✎ zum Umbenennen.
 - **Speicher:** Linien werden auf ~1 m gerundet gespeichert; ist der Browser-Speicher voll, wird die Tour ausgedünnt
   gespeichert und im Tour-Feld gewarnt. Favoriten werden dabei nie gekürzt.

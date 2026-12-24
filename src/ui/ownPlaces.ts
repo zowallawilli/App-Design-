@@ -1,5 +1,6 @@
 // Eigene Stellen (Planungswerkzeug, weltweit): Marker, Liste, Auswahlfenster, Verschieben
 
+import { isNarrow } from "./mobile";
 import { type WhitewaterLabel, isHazardKind, labelText, isPlanKind, gradeName, type LabelKind, type Grade, imageUsable, binFeat, LABEL_KINDS, GRADES, type WhitewaterSpot } from "../whitewater";
 import { icon, KIND_ICON } from "../icons";
 import { locateOnLine, type LngLat, haversine } from "../geo";
@@ -163,6 +164,15 @@ export function keepPopupVisible(p: maplibregl.Popup) {
   requestAnimationFrame(() => {
     const el = p.getElement();
     if (!el) return;
+    // Handy: Fenster liegt als Blatt am unteren Bildschirmrand (CSS .sheet) → Stelle selbst darüber sichtbar halten
+    if (el.classList.contains("sheet") && isNarrow()) {
+      const m = map.getContainer().getBoundingClientRect();
+      const q = map.project(p.getLngLat());
+      const y = m.top + q.y, limit = el.getBoundingClientRect().top - 40, top = Math.max(0, m.top) + 70;
+      const target = limit > top ? (top + limit) / 2 : top;
+      if (y > limit || y < top) map.panBy([0, y - target], { duration: 300 });
+      return;
+    }
     const r = el.getBoundingClientRect(), m = map.getContainer().getBoundingClientRect();
     const top = m.top + 60, bottom = m.bottom - 10;
     const dy = r.bottom > bottom ? r.bottom - bottom : r.top < top ? r.top - top : 0;
@@ -267,7 +277,7 @@ export function addLabelAt(p: LngLat, opts: { detected?: boolean; edit?: Whitewa
     afterLabelChange();
     labelPopup?.remove();
   });
-  const lp = new maplibregl.Popup({ closeButton: true, closeOnClick: false, maxWidth: "300px" }).setLngLat(at).setDOMContent(box).addTo(map);
+  const lp = new maplibregl.Popup({ closeButton: true, closeOnClick: false, maxWidth: "300px", className: "sheet" }).setLngLat(at).setDOMContent(box).addTo(map);
   setLabelPopup(lp);
   keepPopupVisible(lp);
 }
