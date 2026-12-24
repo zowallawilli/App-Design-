@@ -128,8 +128,12 @@ const style: StyleSpecification = {
     { id: "tour-river", type: "line", source: "tour", filter: ["==", ["get", "kind"], "fluss"], layout: { "line-cap": "round" }, paint: { "line-color": ["get", "color"], "line-width": 5, "line-opacity": 0.9 } },
     { id: "tour-hike-casing", type: "line", source: "tour", filter: ["==", ["get", "kind"], "weg"], layout: { "line-cap": "round" }, paint: { "line-color": "#fff", "line-width": ["match", ["get", "sel"], 2, 7, 1, 5, 3], "line-opacity": ["match", ["get", "sel"], 0, 0.4, 0.9] } },
     { id: "tour-hike", type: "line", source: "tour", filter: ["==", ["get", "kind"], "weg"], layout: { "line-cap": "round" }, paint: { "line-color": ["get", "color"], "line-width": ["match", ["get", "sel"], 2, 4, 1, 3, 2], "line-dasharray": [2, 1], "line-opacity": ["match", ["get", "sel"], 0, 0.55, 1] } },
+    // unsichtbare breite Trefferzonen (Handy, Nutzer 24.12.2026): Tippen bis ~14 px neben der Linie trifft
+    { id: "tour-river-hit", type: "line", source: "tour", filter: ["==", ["get", "kind"], "fluss"], paint: { "line-color": "#000", "line-width": 28, "line-opacity": 0 } },
+    { id: "tour-hike-hit", type: "line", source: "tour", filter: ["==", ["get", "kind"], "weg"], paint: { "line-color": "#000", "line-width": 28, "line-opacity": 0 } },
     { id: "section-casing", type: "line", source: "section", layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": "#102027", "line-width": 9, "line-opacity": 0.7 } },
     { id: "section", type: "line", source: "section", layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": ["get", "color"], "line-width": 6 } },
+    { id: "section-hit", type: "line", source: "section", paint: { "line-color": "#000", "line-width": 28, "line-opacity": 0 } },
     {
       id: "section-confined", type: "line", source: "section", filter: ["==", ["get", "confined"], true],
       paint: { "line-color": "#ffffff", "line-width": 2, "line-dasharray": [1.5, 1.5], "line-offset": 7 },
@@ -454,6 +458,8 @@ export function setMode(m: Mode) {
   if (m === "draw" || m === "wave") map.doubleClickZoom.disable();
   else map.doubleClickZoom.enable();
   map.getCanvas().style.cursor = m === "idle" ? "" : "crosshair";
+  document.body.dataset.mode = m;
+  document.body.classList.toggle("tool-active", m !== "idle");
 }
 
 function clearMarkers() {
@@ -975,12 +981,12 @@ map.on("mouseenter", "tribs-hit", (e) => {
   if (name) setStatus(`${name}: anklicken = ab hier bis zur Mündung analysieren (wird als weiterer Abschnitt der Tour angelegt).`);
 });
 map.on("mouseleave", "tribs-hit", () => { if (mode === "idle") map.getCanvas().style.cursor = ""; });
-map.on("click", "tour-river", (e) => {
+map.on("click", "tour-river-hit", (e) => {
   if (mode !== "idle" || busy) return;
   const i = (e.features?.[0]?.properties as { i?: number } | undefined)?.i;
   if (i !== undefined) activate(i);
 });
-map.on("click", "tour-hike", (e) => {
+map.on("click", "tour-hike-hit", (e) => {
   if (mode !== "idle" || busy) return;
   const pr = e.features?.[0]?.properties as { i?: number; k?: number } | undefined;
   if (pr?.i === undefined) return;
@@ -1086,7 +1092,7 @@ $("opt-ww").addEventListener("change", (e) => {
 );
 
 // Popup für Abschnitte
-map.on("click", "section", (e) => {
+map.on("click", "section-hit", (e) => {
   if (mode !== "idle") return;
   const f = e.features?.[0];
   if (!f) return;
@@ -1100,8 +1106,8 @@ map.on("click", "section", (e) => {
     )
     .addTo(map);
 });
-map.on("mouseenter", "section", () => mode === "idle" && (map.getCanvas().style.cursor = "pointer"));
-map.on("mouseleave", "section", () => mode === "idle" && (map.getCanvas().style.cursor = ""));
+map.on("mouseenter", "section-hit", () => mode === "idle" && (map.getCanvas().style.cursor = "pointer"));
+map.on("mouseleave", "section-hit", () => mode === "idle" && (map.getCanvas().style.cursor = ""));
 
 // ---------- Modi ----------
 document.querySelectorAll<HTMLButtonElement>(".modes button").forEach((b) =>
@@ -1337,7 +1343,7 @@ map.on("click", async (e) => {
 });
 
 // Handy-Werkzeugleiste (src/ui/mobile.ts)
-initMobileBar(() => mode);
+initMobileBar(() => mode, map);
 
 // ---------- Favoriten (ersetzen die Referenzstrecken in der Oberfläche, Nutzer 02.12.2026) ----------
 export type FavSrc = { name: string; line: LngLat[]; edit: RouteEdit | null; source: string; literature?: string };

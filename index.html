@@ -254,16 +254,31 @@
         <div id="map"></div>
         <!-- Handy: wichtigste Werkzeuge direkt unter der Karte (Knöpfe lösen die Knöpfe der Seitenleiste aus) -->
         <nav id="mobile-bar" class="mobile-bar" aria-label="Werkzeuge">
+          <div id="mobile-sum" class="mobile-sum" hidden><span id="mobile-sum-text"></span> <button id="mobile-sum-go" class="ghost">Details ↓</button></div>
           <p id="mobile-help" class="mobile-help" hidden></p>
+          <div id="mobile-set-row" class="mobile-set-row" hidden>
+            <button id="mobile-set" class="mobile-set">⊕ Hier setzen</button>
+            <button data-proxy="#finish-draw" class="mb-finish">Fertig</button>
+          </div>
           <div class="mobile-btns">
             <button data-proxy='[data-mode="route"]' class="mb-river">Ein-/Aus</button>
             <button data-proxy="#hike-btn" class="mb-hike">Weg</button>
             <button data-proxy="#draw-btn" class="mb-hike">Track</button>
             <button data-proxy="#own-btn">Stellen</button>
-            <button data-scroll="#fav-list" title="Favoriten">★</button>
-            <button data-proxy="#undo" title="Rückgängig">↶</button>
+            <button data-proxy="#undo" title="Rückgängig" aria-label="Rückgängig">↶</button>
+            <button id="mobile-more-btn" title="Mehr" aria-label="Mehr" aria-expanded="false">⋯</button>
+          </div>
+          <div id="mobile-more" class="mobile-more" hidden>
+            <button data-scroll="#fav-list">★ Favoriten</button>
+            <button data-scroll="#search">Ort suchen</button>
+            <button data-proxy="#exp-gpx" data-more>GPX</button>
+            <button data-proxy="#exp-link" data-more>Tour-Link</button>
+            <button data-proxy="#exp-report" data-more>Bericht (PDF)</button>
+            <button data-proxy="#camp-btn" data-more>Zeltplatz-Filter</button>
+            <button data-proxy="#reset" class="mb-danger">Zurücksetzen</button>
           </div>
         </nav>
+        <div id="crosshair" class="crosshair" hidden aria-hidden="true"></div>
         <div id="map-loading" class="map-loading" hidden aria-hidden="true"></div>
         <div id="basemap" class="basemap" role="group" aria-label="Kartenhintergrund">
           <button data-base="esri" class="on" title="Hochauflösendes Luft-/Satellitenbild (Esri World Imagery, je nach Region 0,25–1 m)">Luftbild</button>

@@ -45,7 +45,7 @@ export function renderProfile(
   const H = container.clientHeight || 220;
   const stretches = opts.stretches ?? [];
   const STRIP = stretches.length ? 18 : 0;
-  const m = { l: 48, r: 12, t: 12, b: 34 + STRIP };
+  const m = { l: 48, r: 12, t: 18, b: 34 + STRIP };
   const iw = W - m.l - m.r, ih = H - m.t - m.b;
   const svg = el("svg", { width: W, height: H, viewBox: `0 0 ${W} ${H}`, class: "profile-svg", role: "img", "aria-label": "Längsprofil" }, container);
 
@@ -61,14 +61,15 @@ export function renderProfile(
   const zStep = niceStep(zMax - zMin, 4);
   for (let z = Math.ceil(zMin / zStep) * zStep; z <= zMax; z += zStep) {
     el("line", { x1: m.l, x2: W - m.r, y1: y(z), y2: y(z), class: "grid" }, g);
-    el("text", { x: m.l - 6, y: y(z) + 4, "text-anchor": "end" }, g).textContent = `${Math.round(z)}`;
+    // Zahl dicht über der Pegel-Leiste weglassen (überlappt sonst „Pegel“, Handy-Prüfung 24.12.2026)
+    if (!STRIP || y(z) < m.t + ih - 7) el("text", { x: m.l - 6, y: y(z) + 4, "text-anchor": "end" }, g).textContent = `${Math.round(z)}`;
   }
   const dStep = niceStep(a.length / 1000, 6) * 1000;
   for (let d = 0; d <= a.length + 1; d += dStep) {
     el("text", { x: x(d), y: H - m.b + STRIP + 16, "text-anchor": "middle" }, g).textContent = `${(d / 1000).toFixed(dStep < 1000 ? 1 : 0)}`;
   }
   el("text", { x: W - m.r, y: H - 4, "text-anchor": "end", class: "axis-label" }, g).textContent = "km ab Einstieg";
-  el("text", { x: 4, y: m.t + 2, "dominant-baseline": "hanging", class: "axis-label" }, g).textContent = "m ü. M.";
+  el("text", { x: 4, y: 2, "dominant-baseline": "hanging", class: "axis-label" }, g).textContent = "m ü. M.";
 
   // Engstellen/Schluchten als Bänder am unteren Rand
   for (const f of narrows?.features ?? []) {
@@ -132,12 +133,19 @@ export function renderProfile(
     cursor.setAttribute("x1", String(cx));
     cursor.setAttribute("x2", String(cx));
     cursor.setAttribute("visibility", "visible");
-    const right = cx > m.l + iw * 0.6;
-    tip.setAttribute("x", String(right ? cx - 6 : cx + 6));
-    tip.setAttribute("text-anchor", right ? "end" : "start");
     const sec = narrows?.sections.reduce((b, q) => (Math.abs(q.d - d) < Math.abs(b.d - d) ? q : b));
     const width = sec?.width != null ? ` · Breite ~${sec.width} m` : narrows?.satellite ? " · Fluss im Bild nicht sichtbar" : "";
-    tip.textContent = `km ${(d / 1000).toFixed(2)} · ${Math.round(p.z)} m · ${seg.gradient.toFixed(1)} m/km${width}`;
+    const main = `km ${(d / 1000).toFixed(2)} · ${Math.round(p.z)} m · ${seg.gradient.toFixed(1)} m/km`;
+    tip.textContent = "";
+    // schmale Anzeige (Handy): zweite Zeile statt rechts abgeschnitten
+    const lines = W < 560 && width ? [main, width.replace(/^ · /, "")] : [main + width];
+    // Seite so wählen, dass der Text ganz hineinpasst (ca. 6,5 px je Zeichen)
+    const tw = Math.max(...lines.map((t) => t.length)) * 6.5;
+    const right = cx > m.l + iw * 0.6 || cx + 6 + tw > W - 2;
+    const tx = right ? Math.max(cx - 6, tw + 2) : cx + 6;
+    tip.setAttribute("x", String(tx));
+    tip.setAttribute("text-anchor", right ? "end" : "start");
+    lines.forEach((t, k) => { el("tspan", { x: tx, dy: k ? "1.2em" : "0" }, tip).textContent = t; });
     tip.setAttribute("visibility", "visible");
   };
   const hit = el("rect", { x: m.l, y: m.t, width: iw, height: ih, fill: "transparent", class: "profile-hit" }, svg);

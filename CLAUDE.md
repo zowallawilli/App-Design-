@@ -198,6 +198,12 @@ nicht zu leicht eingestuft werden – deshalb „kombiniert“ (schwierigere aus
   (`src/offRiver.ts`, `offWaterStretches`/`distToWater` in route.ts) – vorher Soča 603 m/km ohne Warnung. Zeitlimits in
   `loadFlowInfo` (`src/net.ts`: `withTimeout`, Vektorkacheln 15 s je Anfrage); Esri-Bildinfo einmal wiederholt, Kopfzeile ohne
   Treffer nicht zwischengespeichert und beim Ortswechsel geleert.
+- Nutzer 24.12.2026 – **Handy-Prüfung** (iPhone-Emulation, alle Vorschläge A–D umgesetzt, `src/ui/mobile.ts`, CSS-Block
+  „Handy-Prüfung“): Fadenkreuz + „Hier setzen“ (`#crosshair`, `#mobile-set` → `map.fire("click")` in Kartenmitte) in
+  Punkt-Modi; Trefferzonen `section-hit`, `tour-river-hit`, `tour-hike-hit` (28 px, unsichtbar – Klick-Handler hängen dort);
+  `body.tool-active` / `data-mode` → Schilder ohne Tipps; Kurzergebnis `#mobile-sum`; Menü `#mobile-more`; Popup
+  „Eigene Stelle“ mit `className: "sheet"` = Blatt unten; Profil: „m ü. M.“ oben, Tooltip zweizeilig; Handy-Texte über
+  `touchText`. Desktop unverändert. Prüfskript-Muster: Playwright `devices['iPhone 13']`, `page.touchscreen.tap`.
 - Schritt 4 (02.12.2026): **feinere Höhenmodelle** je Region (`src/demSources.ts`, `fineSourceFor`): 3DEP, swissALTI3D, ArcticDEM
   (Oberflächenmodell → nur baumlose Gebiete; Oulankajoki/Wald verworfen). Flusslauf-Nachziehen und Zeltplatz-Filter ohne feine
   Modelle (`compositeTileLoader(..., fine=false)`, sonst zu viele Kacheln). Analyse-Zoom 14 in diesen Regionen, Querprofile auf

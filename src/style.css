@@ -306,7 +306,7 @@ button.undo:disabled { opacity: 0.4; }
 @media (max-width: 760px) {
   .sidebar-toggle { display: none; }
   .mobile-bar { display: block; flex: none; background: var(--panel); border-top: 1px solid var(--line); padding: 6px 8px; }
-  .mobile-btns { display: grid; grid-template-columns: repeat(4, 1fr) auto auto; gap: 5px; }
+  .mobile-btns { display: grid; grid-template-columns: repeat(4, 1fr) 44px 44px; gap: 5px; }
   .mobile-btns button { background: var(--bg); color: var(--fg); border: 1px solid var(--line); font-weight: 600; font-size: 0.85rem; padding: 9px 4px; }
   .mobile-btns button.on { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); }
   .mobile-btns .mb-hike.on { background: #1b5e20; color: #fff; border-color: #1b5e20; }
@@ -318,6 +318,55 @@ button.undo:disabled { opacity: 0.4; }
   /* Leiste unter dem Höhenprofil (sonst verdeckt der Profil-Knopf sie) */
   #profile-wrap { order: 1; }
   .mobile-bar { order: 2; }
+}
+/* Handy-Prüfung 24.12.2026: Kurzergebnis, Fadenkreuz, Menü „⋯“, Stellen-Fenster als Blatt, größere Tippziele */
+.mobile-sum, .mobile-set-row, .mobile-more, .crosshair { display: none; }
+@media (max-width: 760px) {
+  .mobile-sum:not([hidden]) { display: flex; align-items: center; gap: 6px; margin: 0 0 6px; font-size: 0.85rem; font-weight: 600; }
+  .mobile-sum span { flex: 1; min-width: 0; }
+  .mobile-sum button { flex: none; padding: 8px 10px; min-height: 40px; }
+  .mobile-set-row:not([hidden]) { display: flex; gap: 5px; margin: 0 0 6px; }
+  .mobile-set-row button { flex: 1; min-height: 44px; font-size: 1rem; }
+  .mobile-set-row .mb-finish { flex: none; padding: 0 16px; background: #1b5e20; color: #fff; }
+  .mobile-set-row .mb-finish[hidden] { display: none; }
+  .mobile-more:not([hidden]) { display: grid; grid-template-columns: repeat(2, 1fr); gap: 5px; margin: 6px 0 0; }
+  .mobile-more button { background: var(--bg); color: var(--fg); border: 1px solid var(--line); min-height: 44px; font-weight: 600; }
+  .mobile-more button[hidden] { display: none; }
+  .mobile-more .mb-danger { color: #c0392b; }
+  .mobile-btns button { min-height: 44px; }
+  /* Fadenkreuz in der Kartenmitte: Karte unter den Punkt schieben, dann „Hier setzen“ */
+  .crosshair:not([hidden]) { display: block; position: absolute; left: 50%; top: 50%; width: 36px; height: 36px; margin: -18px 0 0 -18px; pointer-events: none; z-index: 3;
+    background: linear-gradient(#fff, #fff) center / 2px 100% no-repeat, linear-gradient(#fff, #fff) center / 100% 2px no-repeat;
+    filter: drop-shadow(0 0 1.5px #000) drop-shadow(0 0 1px #000); }
+  .crosshair::after { content: ""; position: absolute; inset: 12px; border: 2px solid #ffd166; border-radius: 50%; }
+  /* Werkzeug aktiv: Schilder (Pegel, Bildabschnitt, Schlucht …) fangen keine Tipps ab – der Tipp setzt den Punkt */
+  body.tool-active .maplibregl-marker:not(.own-marker) { pointer-events: none; }
+  body:not([data-mode="ww-label"]).tool-active .own-marker { pointer-events: none; }
+  /* Stellen-Fenster als Blatt am unteren Rand (sonst oben abgeschnitten) */
+  .maplibregl-popup.sheet { position: fixed; left: 0 !important; right: 0; top: auto !important; bottom: 0; transform: none !important; max-width: none !important; z-index: 40; }
+  .maplibregl-popup.sheet .maplibregl-popup-tip { display: none; }
+  .maplibregl-popup.sheet .maplibregl-popup-content { border-radius: 14px 14px 0 0; max-height: 62vh; overflow: auto; padding: 14px 14px calc(14px + env(safe-area-inset-bottom)); box-shadow: 0 -4px 20px rgb(0 0 0 / 0.3); }
+  .maplibregl-popup.sheet button { min-height: 40px; min-width: 40px; }
+  .maplibregl-popup-close-button { width: 40px; height: 40px; font-size: 24px; }
+  /* Eingaben ≥ 16 px: sonst vergrößert das iPhone beim Antippen die Seite */
+  input, select, textarea { font-size: 16px !important; }
+  input[type="checkbox"] { width: 20px; height: 20px; }
+  .check { min-height: 40px; }
+  #panel button, #panel select, #panel input[type="search"] { min-height: 40px; }
+  .maplibregl-ctrl-group button { width: 40px; height: 40px; }
+  #basemap button { min-height: 38px; }
+  #basemap label { min-height: 38px; display: inline-flex; align-items: center; }
+  /* Ergebnis und Tour direkt unter der Werkzeugleiste, Suche/Werkzeug-Blöcke darunter */
+  #panel { display: flex; flex-direction: column; }
+  #panel > #loading, #panel > #status { order: -6; }
+  #panel > #tour-panel { order: -5; }
+  #panel > #results { order: -4; }
+  #panel > #export-panel { order: -3; }
+  #panel > #own-panel { order: -2; }
+  #panel > footer { order: 1; }
+  #panel summary { padding: 10px 0; }
+  .fav-star, .tour-del, #tour-prev, #tour-next { min-width: 44px; }
+  .profile-toggle { min-height: 36px; }
 }
 .storage-warn { background: var(--warn-bg); color: var(--warn-fg); border-radius: 6px; padding: 6px 8px; font-size: 0.85rem; margin: 6px 0 0; }
 
