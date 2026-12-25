@@ -14,26 +14,26 @@ describe("Hinweise aus Wetter und Jahreszeit", () => {
   it("kräftiger Regen vor der Aufnahme", () => {
     const h = weatherHints(win([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 15, 40, 32]));
     expect(h[0]).toMatchObject({ effect: 2 });
-    expect(h[0].text).toMatch(/^Kräftiger Regen verbreitet im Gebiet/);
+    expect(h[0].text).toMatch(/^Heavy rain across the area/);
   });
   it("zwei Wochen trocken → eher niedrig", () => {
     const c = assess("2023-09-14", [10.5, 47.1], win(Array(14).fill(0.2)));
-    expect(c.tendency).toBe("eher niedrig");
-    expect(c.hints.some((h) => /fast trocken/.test(h.text))).toBe(true);
+    expect(c.tendency).toBe("rather low");
+    expect(c.hints.some((h) => /almost dry/.test(h.text))).toBe(true);
   });
   it("schrumpfende Schneedecke bei Plusgraden → Schneeschmelze, eher hoch", () => {
     const snow = [0.9, 0.9, 0.9, 0.9, 0.9, 0.9, 0.85, 0.8, 0.7, 0.6, 0.5, 0.45, 0.4, 0.35];
     const c = assess("2023-05-14", [10.5, 47.1], win(Array(14).fill(1), { snow, temp: 6, end: "2023-05-14" }));
-    expect(c.hints.some((h) => /^Schneeschmelze/.test(h.text))).toBe(true);
-    expect(c.tendency).toBe("eher hoch");
+    expect(c.hints.some((h) => /^Snowmelt/.test(h.text))).toBe(true);
+    expect(c.tendency).toBe("high");
   });
   it("Tauwetter im Gebirge im Frühjahr, auch ohne Schnee im groben Raster", () => {
     const c = assess("2023-04-20", [10.5, 47.1], win(Array(14).fill(1), { temp: 12, elevation: 1000, end: "2023-04-20" }));
-    expect(c.hints.some((h) => /Tauwetter bis ~2000 m/.test(h.text))).toBe(true);
+    expect(c.hints.some((h) => /Thaw up to ~2000 m/.test(h.text))).toBe(true);
   });
   it("Starkregen 9 Tage vorher (Sanna, Aug. 2023)", () => {
     const h = weatherHints(win([15, 10, 40, 35, 25, 4, 1, 1, 0, 0, 0, 0, 0, 0]));
-    expect(h.some((x) => /^Starkregen 9 Tage davor/.test(x.text))).toBe(true);
+    expect(h.some((x) => /^Heavy rain 9 days before/.test(x.text))).toBe(true);
   });
   it("Hinweise sind kurz", () => {
     const c = assess("2023-05-14", [10.5, 47.1], win([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 15, 40, 32], { temp: 8, end: "2023-05-14" }));
@@ -42,11 +42,11 @@ describe("Hinweise aus Wetter und Jahreszeit", () => {
   it("Jahreszeit je Region", () => {
     expect(seasonHint([9.4, 61.7], "2019-06-10")?.text).toContain("vårflom");
     expect(seasonHint([10.5, 47.1], "2023-01-10")?.effect).toBe(-1);
-    expect(seasonHint([-19, 63.8], "2023-07-10")?.text).toContain("Gletscherflüsse");
+    expect(seasonHint([-19, 63.8], "2023-07-10")?.text).toContain("glacial rivers");
   });
   it("Bildart kurz", () => {
-    expect(captureNote("Vantor", "Vivid")).toBe("Satellitenbild");
-    expect(captureNote("Land Tirol - data.gv.at", "Land Tirol")).toBe("Orthofoto");
+    expect(captureNote("Vantor", "Vivid")).toBe("satellite image");
+    expect(captureNote("Land Tirol - data.gv.at", "Land Tirol")).toBe("orthophoto");
   });
 });
 
@@ -61,18 +61,18 @@ describe("Gletscherflüsse (Ötz)", () => {
   it("Hochsommer + Hitze im Hochgebirge → eher hoch, auch ohne Regen", () => {
     // Talpunkt 1200 m, 22 °C → ~10 °C auf 3000 m
     const c = assess("2023-07-20", OETZ, win(Array(14).fill(0.3), { temp: 22, elevation: 1200, end: "2023-07-20" }), glacier);
-    expect(c.hints.some((h) => /Gletscherfluss im Sommer/.test(h.text))).toBe(true);
-    expect(c.hints.some((h) => /starke Gletscherschmelze/.test(h.text))).toBe(true);
-    expect(c.hints.some((h) => /trocken/.test(h.text))).toBe(false); // Trockenheit senkt Gletscherflüsse nicht
-    expect(c.tendency).toBe("eher hoch");
+    expect(c.hints.some((h) => /Glacial river in summer/.test(h.text))).toBe(true);
+    expect(c.hints.some((h) => /strong glacier melt/.test(h.text))).toBe(true);
+    expect(c.hints.some((h) => /dry/.test(h.text))).toBe(false); // Trockenheit senkt Gletscherflüsse nicht
+    expect(c.tendency).toBe("high");
   });
   it("Kälteeinbruch im Sommer bremst die Schmelze", () => {
     const c = assess("2023-07-20", OETZ, win(Array(14).fill(2), { temp: 6, elevation: 1200, end: "2023-07-20" }), glacier);
-    expect(c.hints.some((h) => /Gletscherschmelze gebremst/.test(h.text))).toBe(true);
+    expect(c.hints.some((h) => /glacier melt slowed/.test(h.text))).toBe(true);
   });
   it("ohne Gletscher: Hochsommer neutral", () => {
     const c = assess("2023-07-20", OETZ, win(Array(14).fill(2), { temp: 22, elevation: 1200, end: "2023-07-20" }), { pct: 0 });
-    expect(c.hints.some((h) => /Gletscher/.test(h.text))).toBe(false);
+    expect(c.hints.some((h) => /[Gg]lacier/.test(h.text))).toBe(false);
   });
 });
 
@@ -85,7 +85,7 @@ describe("Einzugsgebiet: Fläche und Reaktionszeit", () => {
     const storm = { ...dry, rain: [...Array(n - 1).fill(0.5), 60] };
     const h = weatherHints({ time, points: [storm, dry, dry, dry, dry, dry] });
     expect(h[0]).toMatchObject({ effect: 1 });
-    expect(h[0].text).toMatch(/^Örtlich kräftiger Regen/);
+    expect(h[0].text).toMatch(/^Locally heavy rain/);
   });
   it("großes Gebiet reagiert länger", () => {
     expect(responseDays(200).now).toBeLessThan(responseDays(5000).now);
@@ -93,7 +93,7 @@ describe("Einzugsgebiet: Fläche und Reaktionszeit", () => {
   });
   it("Speicher oberhalb → Hinweis auf gedämpfte Wirkung", () => {
     const c = assess("2023-07-20", [10.5, 47.1], null, null, { regulated: ["Gepatschspeicher"] });
-    expect(c.hints.some((h) => /Speicher\/Kraftwerke oberhalb \(Gepatschspeicher\)/.test(h.text))).toBe(true);
+    expect(c.hints.some((h) => /Reservoirs\/power plants upstream \(Gepatschspeicher\)/.test(h.text))).toBe(true);
   });
 });
 
@@ -105,7 +105,7 @@ describe("Regime: Gletscher-, Schneeschmelze oder Regen", async () => {
     expect(regimeOf({ areaKm2: 0 }, 700, 49.8).kind).toBe("regen");
     expect(regimeOf(null, 700, 61).kind).toBe("schnee"); // im Norden liegt auch tief Schnee
     expect(regimeOf(null, undefined, 47).kind).toBe("regen");
-    expect(regimeOf({ areaKm2: 0 }, 2400, 46.3).text).toMatch(/2\.400 m/);
+    expect(regimeOf({ areaKm2: 0 }, 2400, 46.3).text).toMatch(/2,400 m/);
     expect(snowElevation(-45)).toBe(snowElevation(45));
   });
   it("Jahreszeit nach Regime, Südhalbkugel versetzt", () => {

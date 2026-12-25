@@ -70,7 +70,7 @@ function overpassOnce(query: string, fetchFn: typeof fetch, hedgeDelay: number):
       settled = true;
       clearTimeout(timer);
       controllers.forEach((c) => c.abort());
-      reject(new Error("OpenStreetMap antwortet nicht (Zeitüberschreitung)"));
+      reject(new Error("OpenStreetMap is not responding (timeout)"));
     }, TOTAL_TIMEOUT);
     const launch = () => {
       if (settled || next >= OVERPASS_URLS.length) return;
@@ -98,7 +98,7 @@ function overpassOnce(query: string, fetchFn: typeof fetch, hedgeDelay: number):
             settled = true;
             clearTimeout(timer);
             clearTimeout(total);
-            reject(new Error(`OpenStreetMap nicht erreichbar (${errors.join("; ")})`));
+            reject(new Error(`OpenStreetMap unreachable (${errors.join("; ")})`));
           } else launch(); // sofort den nächsten Server fragen
         });
     };
@@ -150,7 +150,7 @@ export async function waysByName(name: string, p: LngLat, radius = RIVER_RADIUS)
 export function chainWays(ways: OsmWay[], seedId: number): LngLat[] {
   const byId = new Map(ways.map((w) => [w.id, w]));
   const seed = byId.get(seedId);
-  if (!seed) throw new Error("Startweg fehlt");
+  if (!seed) throw new Error("start way missing");
   const startsAt = new Map<number, OsmWay[]>();
   const endsAt = new Map<number, OsmWay[]>();
   for (const w of ways) {
@@ -203,7 +203,7 @@ export function chainWays(ways: OsmWay[], seedId: number): LngLat[] {
 export async function loadRiverAt(p: LngLat): Promise<RiverLine> {
   let ways = toWays(await overpass(clickQuery(p)));
   const near = ways.filter((w) => locateOnLine(w.coords, p).offset <= 300);
-  if (near.length === 0) throw new Error("Kein Gewässer in der Nähe gefunden (OSM). Näher heranzoomen oder Strecke selbst zeichnen.");
+  if (near.length === 0) throw new Error("No water feature found nearby (OSM). Zoom in closer or draw the section yourself.");
   const ranked = near
     .map((w) => ({ w, off: locateOnLine(w.coords, p).offset, river: w.tags.waterway === "river" ? 0 : 1 }))
     .sort((a, b) => a.off + a.river * 50 - (b.off + b.river * 50));
@@ -215,14 +215,14 @@ export async function loadRiverAt(p: LngLat): Promise<RiverLine> {
     const ids = new Set(ways.map((w) => w.id));
     ways = ways.concat(more.filter((w) => !ids.has(w.id)));
   }
-  return { name: seed.tags.name ?? "(unbenanntes Gewässer)", wayIds: ways.map((w) => w.id), coords: chainWays(ways, seed.id) };
+  return { name: seed.tags.name ?? "(unnamed water)", wayIds: ways.map((w) => w.id), coords: chainWays(ways, seed.id) };
 }
 
 /** Ortssuche über Nominatim. */
 export async function geocode(q: string): Promise<{ name: string; p: LngLat }[]> {
   const url = `https://nominatim.openstreetmap.org/search?format=json&limit=5&q=${encodeURIComponent(q)}`;
-  const res = await fetch(url, { headers: { "Accept-Language": "de" } });
-  if (!res.ok) throw new Error(`Suche fehlgeschlagen (HTTP ${res.status})`);
+  const res = await fetch(url, { headers: { "Accept-Language": "en" } });
+  if (!res.ok) throw new Error(`search failed (HTTP ${res.status})`);
   const json = (await res.json()) as { display_name: string; lon: string; lat: string }[];
   return json.map((r) => ({ name: r.display_name, p: [Number(r.lon), Number(r.lat)] }));
 }
@@ -230,7 +230,7 @@ export async function geocode(q: string): Promise<{ name: string; p: LngLat }[]>
 /** Ortsname an einem Punkt (Nominatim-Rückwärtssuche): Weiler/Dorf/Ort, sonst Gemeinde – für Favoriten-Namen. */
 export async function placeName(p: LngLat, fetchFn: typeof fetch = fetch): Promise<string | null> {
   const url = `https://nominatim.openstreetmap.org/reverse?format=json&zoom=14&lat=${p[1].toFixed(5)}&lon=${p[0].toFixed(5)}`;
-  const res = await fetchFn(url, { headers: { "Accept-Language": "de" } });
+  const res = await fetchFn(url, { headers: { "Accept-Language": "en" } });
   if (!res.ok) return null;
   const a = ((await res.json()) as { address?: Record<string, string> }).address ?? {};
   return a.hamlet ?? a.village ?? a.locality ?? a.isolated_dwelling ?? a.suburb ?? a.town ?? a.city ?? a.municipality ?? a.county ?? null;
@@ -239,7 +239,7 @@ export async function placeName(p: LngLat, fetchFn: typeof fetch = fetch): Promi
 /** Name „Fluss · Einstiegsort – Ausstiegsort“ (gleicher Ort: „Fluss bei Ort“; ohne Orte nur der Fluss) */
 export function sectionName(river: string, from: string | null, to: string | null): string {
   if (from && to && from !== to) return `${river} · ${from} – ${to}`;
-  if (from || to) return `${river} bei ${from ?? to}`;
+  if (from || to) return `${river} near ${from ?? to}`;
   return river;
 }
 

@@ -60,7 +60,7 @@ async function searchScenes(bbox: [number, number, number, number], fetchFn: typ
       limit: 100,
     }),
   });
-  if (!res.ok) throw new Error(`Sentinel-2-Katalog HTTP ${res.status}`);
+  if (!res.ok) throw new Error(`Sentinel-2 catalogue HTTP ${res.status}`);
   const json = (await res.json()) as { features: StacFeature[] };
   const north = (bbox[1] + bbox[3]) / 2 > 55;
   const months = north ? [6, 7, 8, 9] : [6, 7, 8, 9, 10];

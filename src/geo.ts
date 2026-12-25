@@ -63,7 +63,7 @@ export interface Sample {
 
 /** Tastet eine Linie in gleichmäßigen Abständen ab (inkl. Endpunkt). */
 export function resample(line: LngLat[], step: number): Sample[] {
-  if (line.length < 2) throw new Error("Linie braucht mindestens zwei Punkte");
+  if (line.length < 2) throw new Error("line needs at least two points");
   const cum = cumulative(line);
   const total = cum[cum.length - 1];
   const out: Sample[] = [];

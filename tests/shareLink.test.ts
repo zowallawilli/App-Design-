@@ -23,6 +23,6 @@ describe("Checkliste", () => {
   it("nur ausgefüllte Felder, als Text", () => {
     expect(cleanNotes({ permit: "  ", note: " Holz nach Hochwasser " })).toEqual({ note: "Holz nach Hochwasser" });
     expect(cleanNotes({})).toBeUndefined();
-    expect(notesText({ shuttle: "Taxi\nBovec", exits: "km 3 Brücke" })).toBe("Shuttle / Anreise: Taxi Bovec; Notausstiege: km 3 Brücke");
+    expect(notesText({ shuttle: "Taxi\nBovec", exits: "km 3 Brücke" })).toBe("Shuttle / travel: Taxi Bovec; Emergency exits: km 3 Brücke");
   });
 });

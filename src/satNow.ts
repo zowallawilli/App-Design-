@@ -27,7 +27,7 @@ export async function latestScenes(bbox: [number, number, number, number], days 
       limit: 20,
     }),
   });
-  if (!res.ok) throw new Error(`Sentinel-2-Katalog HTTP ${res.status}`);
+  if (!res.ok) throw new Error(`Sentinel-2 catalogue HTTP ${res.status}`);
   const json = (await res.json()) as { features: { id: string; bbox: [number, number, number, number]; properties: Record<string, unknown>; assets: Record<string, { href: string }> }[] };
   const inside = (b: number[]) => b[0] <= bbox[0] && b[1] <= bbox[1] && b[2] >= bbox[2] && b[3] >= bbox[3];
   return json.features

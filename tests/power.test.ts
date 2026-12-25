@@ -5,8 +5,8 @@ import { classify, type Analysis } from "../src/analysis";
 describe("Wucht-Bewertung", () => {
   it("Strömungsleistung und Klassen an Referenzflüssen", () => {
     expect(Math.round(streamPower(12.7, 2.9))).toBe(361); // Nahe: WW I
-    expect(RATED_CLASSES[powerClassIndex(streamPower(12.7, 2.9))].label).toBe("WW I");
-    expect(RATED_CLASSES[powerClassIndex(streamPower(137, 3.9))].label).toBe("WW II–III"); // Markarfljót Sommer
+    expect(RATED_CLASSES[powerClassIndex(streamPower(12.7, 2.9))].label).toBe("Class I");
+    expect(RATED_CLASSES[powerClassIndex(streamPower(137, 3.9))].label).toBe("Class II–III"); // Markarfljót Sommer
     expect(powerClassIndex(100)).toBe(0); // Zahmwasser
   });
 

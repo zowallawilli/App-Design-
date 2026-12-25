@@ -20,7 +20,7 @@ describe("Markierungen zu GitHub hochladen", () => {
     expect(atob(body.content)).toBe('{"a":1}');
     expect(body.message).toMatch(/\(3\)/);
     const fail = (s: number) => (async () => new Response("{}", { status: s })) as unknown as typeof fetch;
-    await expect(uploadLabels("{}", "t", { fetchFn: fail(401) })).rejects.toThrow(/ungültig oder abgelaufen/);
-    await expect(uploadLabels("{}", "t", { fetchFn: fail(403) })).rejects.toThrow(/keine Schreibrechte/);
+    await expect(uploadLabels("{}", "t", { fetchFn: fail(401) })).rejects.toThrow(/invalid or expired/);
+    await expect(uploadLabels("{}", "t", { fetchFn: fail(403) })).rejects.toThrow(/no write access/);
   });
 });

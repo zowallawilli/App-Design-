@@ -6,6 +6,8 @@ Sentinel-2-Satellitendaten, OpenStreetMap und dem Höhenmodell nachgezogen. Die 
 Längsprofil, das Gefälle je Abschnitt, Schwall- und Gefahrenstellen im Luftbild und Talengen – in Norwegen
 mit dem 1-m-Laserscanning-Höhenmodell von Kartverket, sonst mit einem weltweiten Höhenmodell.
 
+> 🌐 Seit 25.12.2026 ist die Oberfläche **englisch** (Class I–VI, Datum „7 Sep 2023“); diese Doku bleibt deutsch.
+
 > ⚠️ Das Gefälle ist ein **Indikator**, keine Wildwasser-Bewertung. Siphons, Holz, Verblockung,
 > Wasserstand und Engstellen unterhalb der Auflösung des Höhenmodells (ca. 10–30 m) werden nicht erfasst.
 

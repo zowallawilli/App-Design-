@@ -8,10 +8,10 @@ export interface OffRiver {
   /** Teilstücke neben jedem Gewässer (m ab Einstieg) mit mittlerem Gefälle (m/km, Betrag) */
   stretches: { d0: number; d1: number; grad: number }[];
   /** Ein-/Ausstieg > 100 m neben jedem Gewässer (m) */
-  ends: { end: "Einstieg" | "Ausstieg"; m: number }[];
+  ends: { end: "Put-in" | "Take-out"; m: number }[];
 }
 
-const fmtKm = (d: number) => (d / 1000).toFixed(1).replace(".", ",");
+const fmtKm = (d: number) => (d / 1000).toFixed(1);
 
 /** Profil (d, z, p) gegen OSM-Gewässer prüfen; null = unauffällig oder keine Gewässer bekannt */
 export function checkOffRiver(profile: { d: number; z: number; p: LngLat }[], ways: WaterFeatureIn[]): OffRiver | null {
@@ -23,7 +23,7 @@ export function checkOffRiver(profile: { d: number; z: number; p: LngLat }[], wa
     return profile[i].z;
   };
   const stretches = offWaterStretches(line, ways).map((s) => ({ ...s, grad: (Math.abs(zAt(s.d1) - zAt(s.d0)) / Math.max(1, s.d1 - s.d0)) * 1000 }));
-  const ends = ([["Einstieg", line[0]], ["Ausstieg", line[line.length - 1]]] as const)
+  const ends = ([["Put-in", line[0]], ["Take-out", line[line.length - 1]]] as const)
     .map(([end, p]) => ({ end, m: Math.round(distToWater(p, ways)) }))
     .filter((e) => e.m > OFF_LINE_M);
   return stretches.length || ends.length ? { stretches, ends } : null;
@@ -31,8 +31,8 @@ export function checkOffRiver(profile: { d: number; z: number; p: LngLat }[], wa
 
 export function offRiverText(o: OffRiver): string {
   const parts = [
-    ...o.stretches.map((s) => `km ${fmtKm(s.d0)}–${fmtKm(s.d1)} liegt neben jedem Gewässer (Ø ${Math.round(s.grad)} m/km)`),
-    ...o.ends.map((e) => `${e.end} liegt ${e.m >= 1000 ? `${fmtKm(e.m)} km` : `${e.m} m`} neben dem nächsten Gewässer`),
+    ...o.stretches.map((s) => `km ${fmtKm(s.d0)}–${fmtKm(s.d1)} is far from any water (avg. ${Math.round(s.grad)} m/km)`),
+    ...o.ends.map((e) => `${e.end} is ${e.m >= 1000 ? `${fmtKm(e.m)} km` : `${e.m} m`} from the nearest water`),
   ];
-  return `Strecke verlässt vermutlich den Fluss: ${parts.join("; ")}. Gefälle dort nicht aussagekräftig – Ein-/Ausstieg direkt auf den Fluss setzen (Schild ziehen).`;
+  return `Route probably leaves the river: ${parts.join("; ")}. Gradient there is not meaningful – place put-in/take-out directly on the river (drag the label).`;
 }

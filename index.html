@@ -1,119 +1,119 @@
 <!doctype html>
-<html lang="de">
+<html lang="en">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Packraft-Planer</title>
+    <title>Packraft Planner</title>
     <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><path d='M2 20c4-3 8 3 12 0s8 3 12 0 4 0 4 0v6H2z' fill='%232b83ba'/><path d='M8 16h16l-3 3H11z' fill='%23f46d43'/></svg>" />
   </head>
   <body>
     <!-- Hinweis beim ersten Öffnen (Nutzer 02.12.2026) -->
     <div id="first-hint" class="first-hint" role="dialog" aria-labelledby="first-hint-title" hidden>
       <div class="first-hint-box">
-        <h2 id="first-hint-title">Planungshilfe – kein Ersatz für die Besichtigung</h2>
-        <p>Der Packraft-Planer ist ein Prototyp. Gefälle, Gefahrenstellen, Schluchten und Pegel sind <b>Indikatoren</b> aus
-          offenen Daten (Höhenmodelle, OpenStreetMap, Luftbilder, amtliche Pegel). Sie können falsch sein oder fehlen –
-          z. B. Wehre, Holz, frische Abbrüche. Prüfe jede Stelle vor Ort; die Verantwortung für die Befahrung liegt bei dir.</p>
-        <button id="first-hint-ok">Verstanden</button>
+        <h2 id="first-hint-title">A planning aid – not a substitute for scouting</h2>
+        <p>Packraft Planner is a prototype. Gradient, hazards, gorges and gauges are <b>indicators</b> derived from
+          open data (elevation models, OpenStreetMap, aerial imagery, official gauges). They can be wrong or missing –
+          e.g. weirs, wood, fresh rockfall. Check every spot on site; you are responsible for your descent.</p>
+        <button id="first-hint-ok">Got it</button>
       </div>
     </div>
     <div id="report" class="report" aria-hidden="true"></div>
     <div id="app">
       <aside id="panel">
         <header>
-          <h1>Packraft-Planer</h1>
-          <p class="sub">Gefälleanalyse von Flussabschnitten · Prototyp Phase 1</p>
+          <h1>Packraft Planner</h1>
+          <p class="sub">Gradient analysis of river sections · prototype</p>
         </header>
 
         <section>
-          <label class="lbl" for="search">Ort suchen</label>
+          <label class="lbl" for="search">Search place</label>
           <form id="search-form" class="row">
-            <input id="search" type="search" placeholder="z. B. Bovec, Sjoa, Driva …" autocomplete="off" />
-            <button type="submit">Suchen</button>
+            <input id="search" type="search" placeholder="e.g. Bovec, Sjoa, Driva …" autocomplete="off" />
+            <button type="submit">Search</button>
           </form>
           <ul id="search-results" class="results"></ul>
         </section>
 
         <section class="block block-river">
-          <h2 class="block-title"><span class="block-ico">〰</span> Paddeln <span class="hint">(Fluss analysieren)</span></h2>
-          <span class="lbl">Favoriten</span>
+          <h2 class="block-title"><span class="block-ico">〰</span> Paddle <span class="hint">(analyse a river)</span></h2>
+          <span class="lbl">Favourites</span>
           <ul id="fav-list" class="fav-list"></ul>
           <!-- Referenzstrecken nur noch intern (Browser-Test), nicht in der Oberfläche (Nutzer 02.12.2026) -->
           <div id="preset-box" hidden>
             <select id="preset"></select>
-            <button id="load-preset">Laden</button>
+            <button id="load-preset">Load</button>
             <p id="preset-desc" class="hint"></p>
           </div>
-          <span class="lbl">Eigene Strecke</span>
-          <div class="modes" role="group" aria-label="Modus">
-            <button data-mode="route" title="Ein- und Ausstieg anklicken – der Flusslauf dazwischen wird aus Satellitenbild, OSM und Höhenmodell nachgezogen">Ein-/Ausstieg</button>
+          <span class="lbl">Your section</span>
+          <div class="modes" role="group" aria-label="Mode">
+            <button data-mode="route" title="Click put-in and take-out – the river course in between is traced from satellite imagery, OSM and the elevation model">Put-in / take-out</button>
           </div>
         </section>
 
         <section class="block block-hike">
-          <h2 class="block-title"><span class="block-ico">⛰</span> Zu Fuß <span class="hint">(Verbindungsweg, Wandertrack)</span></h2>
+          <h2 class="block-title"><span class="block-ico">⛰</span> On foot <span class="hint">(hike route, own track)</span></h2>
           <div class="row hike-row">
-            <button id="hike-btn" class="hike-main" title="Start- und Zielpunkt anklicken – die App sucht den Weg mit der kürzesten Gehzeit (Wege bevorzugt, Steilhänge, Sümpfe und Flussquerungen gemieden)">Verbindungsweg</button>
-            <button id="draw-btn" class="hike-main" title="Eigenen Wandertrack Punkt für Punkt setzen (wie in einer GPS-App)">Wegpunkte setzen</button>
+            <button id="hike-btn" class="hike-main" title="Click start and end point – the app finds the route with the shortest walking time (prefers paths, avoids steep slopes, bogs and river crossings)">Hike route</button>
+            <button id="draw-btn" class="hike-main" title="Draw your own hiking track point by point (like in a GPS app)">Draw track</button>
           </div>
-          <label id="edit-opts" class="check"><input type="checkbox" id="edit-trace" checked /> Beim Verschieben von Wegpunkten Weg neu suchen <span class="hint">(aus = gerade Linie)</span></label>
+          <label id="edit-opts" class="check"><input type="checkbox" id="edit-trace" checked /> Re-route when moving waypoints <span class="hint">(off = straight line)</span></label>
         </section>
 
         <section class="block block-tools">
-          <p id="mode-help" class="hint">Wähle einen Modus oder rufe einen Favoriten ab.</p>
+          <p id="mode-help" class="hint">Choose a mode or open a favourite.</p>
           <div class="row">
-            <button id="finish-draw" hidden>Fertig</button>
-            <button id="undo-draw" class="ghost" hidden>Letzten Punkt löschen</button>
-            <button id="cancel" class="danger" hidden>Berechnung abbrechen</button>
+            <button id="finish-draw" hidden>Done</button>
+            <button id="undo-draw" class="ghost" hidden>Delete last point</button>
+            <button id="cancel" class="danger" hidden>Cancel calculation</button>
           </div>
           <div class="row">
-            <button id="undo" class="ghost undo" title="Letzten Schritt rückgängig machen (Strg/⌘ + Z)" disabled><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></svg> Zurück</button>
-            <button id="own-btn" class="ghost" title="Eigene Stellen setzen, verschieben, löschen (Stromschnelle, Gefahr, Umtragen, Lager …) – weltweit, gespeichert in diesem Browser, im GPX">Eigene Stellen</button>
-            <button id="wave-btn" class="ghost" title="Kämme einer Wellenfolge im Luftbild anklicken → Wellenabstand und Fließgeschwindigkeit">Wellen messen</button>
-            <button id="reset" class="ghost" title="Karte komplett leeren: alle Flussabschnitte, Verbindungswege und eigenen Stellen (mit Rückfrage, rückgängig mit Zurück)">Zurücksetzen</button>
+            <button id="undo" class="ghost undo" title="Undo last step (Ctrl/⌘ + Z)" disabled><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></svg> Undo</button>
+            <button id="own-btn" class="ghost" title="Add, move, delete your own spots (rapid, hazard, portage, camp …) – worldwide, saved in this browser, included in the GPX">My spots</button>
+            <button id="wave-btn" class="ghost" title="Click the crests of a wave train in the aerial image → wave spacing and flow velocity">Measure waves</button>
+            <button id="reset" class="ghost" title="Clear the map completely: all river sections, hike routes and your spots (asks first, can be undone)">Reset</button>
           </div>
         </section>
 
         <details>
-          <summary>Analyse-Parameter</summary>
+          <summary>Analysis settings</summary>
           <div class="grid2">
-            <label>Abschnittslänge
+            <label>Segment length
               <select id="opt-seg">
                 <option value="250">250 m</option>
                 <option value="500" selected>500 m</option>
                 <option value="1000">1 km</option>
               </select>
             </label>
-            <label>Höhenmodell
+            <label>Elevation model
               <select id="opt-dem">
-                <option value="auto" selected>Automatisch (Norwegen: Kartverket 1 m)</option>
-                <option value="global">Nur global (AWS Terrain Tiles)</option>
+                <option value="auto" selected>Automatic (Norway: Kartverket 1 m)</option>
+                <option value="global">Global only (AWS Terrain Tiles)</option>
               </select>
             </label>
-            <label>Auflösung
+            <label>Resolution
               <select id="opt-res">
-                <option value="-1">grob (schnell)</option>
+                <option value="-1">coarse (fast)</option>
                 <option value="0" selected>Standard</option>
-                <option value="1">fein</option>
+                <option value="1">fine</option>
               </select>
             </label>
-            <label>Talenge ab
+            <label>Confined valley from
               <select id="opt-conf">
-                <option value="15">15 m Hang</option>
-                <option value="20" selected>20 m Hang</option>
-                <option value="35">35 m Hang</option>
+                <option value="15">15 m rise</option>
+                <option value="20" selected>20 m rise</option>
+                <option value="35">35 m rise</option>
               </select>
             </label>
           </div>
-          <p class="hint">Talenge = beidseitig mindestens so viel Anstieg innerhalb von 100 m quer zum Fluss (Hinweis auf Schlucht, schwieriges Umtragen).</p>
-          <span class="lbl" style="margin-top:10px">Flusslauf nachziehen (Modus Ein-/Ausstieg)</span>
-          <label class="check"><input type="checkbox" id="opt-s2" checked /> Sentinel-2-Satellitenbild (Wasser &amp; Kiesbett)</label>
-          <label class="check"><input type="checkbox" id="opt-osm" checked /> OpenStreetMap-Gewässer</label>
-          <span class="lbl" style="margin-top:10px">Schluchten</span>
-          <label class="check"><input type="checkbox" id="opt-narrows" checked /> Schluchten (Talquerschnitt) und verdeckte Klammen analysieren</label>
-          <span class="lbl" style="margin-top:10px">Stellen aus OpenStreetMap</span>
-          <label class="check"><input type="checkbox" id="opt-osmplaces" checked /> Stromschnellen, Wehre, Wasserfälle, Ein-/Ausstiege und Umtragen aus OSM zeigen (weltweit, nicht geprüft)</label>
-          <p class="hint">Das Höhenmodell wird immer genutzt. Ohne Satellit/OSM folgt die Linie nur dem Talboden und kann in engen Schluchten Kurven abschneiden.</p>
+          <p class="hint">Confined valley = at least this much rise on both sides within 100 m across the river (suggests a gorge, difficult portage).</p>
+          <span class="lbl" style="margin-top:10px">Tracing the river (put-in / take-out mode)</span>
+          <label class="check"><input type="checkbox" id="opt-s2" checked /> Sentinel-2 satellite image (water &amp; gravel bed)</label>
+          <label class="check"><input type="checkbox" id="opt-osm" checked /> OpenStreetMap waterways</label>
+          <span class="lbl" style="margin-top:10px">Gorges</span>
+          <label class="check"><input type="checkbox" id="opt-narrows" checked /> Analyse gorges (valley cross-section) and hidden slot canyons</label>
+          <span class="lbl" style="margin-top:10px">Spots from OpenStreetMap</span>
+          <label class="check"><input type="checkbox" id="opt-osmplaces" checked /> Show rapids, weirs, waterfalls, access points and portages from OSM (worldwide, unverified)</label>
+          <p class="hint">The elevation model is always used. Without satellite/OSM the line only follows the valley floor and may cut bends in narrow gorges.</p>
         </details>
         <!-- eingefroren (Nutzer 30.11.2026): Schwallstellen-Erkennung, GitHub-Upload, Sentinel-Engstellen, NVE-Schlüssel – nicht sichtbar, Code bleibt -->
         <div hidden>
@@ -121,184 +121,184 @@
           <input id="gh-token" type="password" autocomplete="off" /><input id="nve-key" type="password" autocomplete="off" />
         </div>
 
-        <div id="loading" class="loading" hidden><span class="spin" aria-hidden="true"></span> <span id="loading-text">Wird geladen …</span></div>
+        <div id="loading" class="loading" hidden><span class="spin" aria-hidden="true"></span> <span id="loading-text">Loading …</span></div>
         <p id="status" class="status" role="status"></p>
 
         <section id="tour-panel" hidden>
-          <h2>Tour</h2>
+          <h2>Trip</h2>
           <ol id="tour-list" class="tour-list"></ol>
           <p id="tour-sum" class="hint"></p>
           <p id="storage-warn" class="storage-warn" hidden></p>
           <div class="row">
-            <button id="camp-btn" class="ghost" title="Mögliche Zeltflächen entlang aller Flüsse und Verbindungswege der Tour einblenden (ein-/ausschalten). Lagerplätze setzt du selbst: Fläche anklicken → „Lagerplatz hier setzen“.">Zeltplatz-Filter</button>
+            <button id="camp-btn" class="ghost" title="Show possible camping areas along all rivers and hike routes of the trip (toggle). You set campsites yourself with “My spots”.">Campsite filter</button>
           </div>
           <p id="camp-info" class="hint" hidden></p>
         </section>
 
         <section id="own-panel" hidden>
-          <h2>Eigene Stellen</h2>
+          <h2>My spots</h2>
           <ol id="own-list" class="hotspots"></ol>
           <p id="own-info" class="hint"></p>
           <div class="row ww-tools">
-            <button id="own-clear" class="ghost" title="Alle eigenen Stellen in diesem Browser löschen (mit Rückfrage)">Alle löschen</button>
-            <button id="own-export" class="ghost" title="Alle eigenen Stellen als Datei sichern (mit GitHub-Schlüssel direkt ins Repo)">Stellen sichern</button>
-            <button id="own-import" class="ghost" title="Gesicherte Datei laden (wird zusammengeführt)">Stellen laden</button>
+            <button id="own-clear" class="ghost" title="Delete all your spots in this browser (asks first)">Delete all</button>
+            <button id="own-export" class="ghost" title="Save all your spots to a file">Save spots</button>
+            <button id="own-import" class="ghost" title="Load a saved file (merged with existing spots)">Load spots</button>
           </div>
         </section>
 
         <section id="results" hidden>
-          <div class="res-head"><h2 id="res-title"></h2><button id="fav-toggle" class="ghost fav-star" title="Zu den Favoriten hinzufügen">☆</button></div>
+          <div class="res-head"><h2 id="res-title"></h2><button id="fav-toggle" class="ghost fav-star" title="Add to favourites">☆</button></div>
           <p id="route-warn" class="route-warn" role="alert" hidden></p>
           <dl class="stats" id="stats"></dl>
-          <details class="more"><summary>Berechnungsgrundlage</summary><dl class="stats" id="stats-more"></dl></details>
-          <h3>Schwierigkeit: Gefälle &amp; Wucht</h3>
+          <details class="more"><summary>Calculation basis</summary><dl class="stats" id="stats-more"></dl></details>
+          <h3>Difficulty: gradient &amp; power</h3>
           <div class="grid2 rating">
-            <label>Bewertung
+            <label>Rating
               <select id="rate-mode">
-                <option value="combined" selected>Gefälle + Wucht (schwierigere)</option>
-                <option value="gradient">nur Gefälle</option>
-                <option value="power">nur Wucht (Gefälle × Abfluss)</option>
+                <option value="combined" selected>gradient + power (harder of both)</option>
+                <option value="gradient">gradient only</option>
+                <option value="power">power only (gradient × flow)</option>
               </select>
             </label>
-            <label>Abfluss für Wucht
+            <label>Flow for power
               <select id="q-src">
-                <option value="today" selected>heute am Pegel</option>
-                <option value="image" hidden>am Aufnahmetag (Pegel)</option>
-                <option value="own">eigener Wert …</option>
+                <option value="today" selected>today at gauge</option>
+                <option value="image" hidden>on capture date (gauge)</option>
+                <option value="own">own value …</option>
               </select>
             </label>
-            <input id="q-own" type="text" inputmode="decimal" placeholder="Abfluss in m³/s" hidden />
+            <input id="q-own" type="text" inputmode="decimal" placeholder="flow in m³/s" hidden />
           </div>
           <p id="rate-note" class="hint"></p>
           <ul id="classes" class="classes"></ul>
-          <h3>Stellen im Luftbild ansehen</h3>
+          <h3>View spots in the aerial image</h3>
           <div class="row tour">
-            <button id="tour-prev" class="ghost" aria-label="Vorherige Stelle">◀</button>
-            <button id="tour-next" aria-label="Nächste Stelle">▶</button>
+            <button id="tour-prev" class="ghost" aria-label="Previous spot">◀</button>
+            <button id="tour-next" aria-label="Next spot">▶</button>
             <span id="tour-label" class="hint"></span>
           </div>
-          <h3>Luftbild &amp; Wasserstand</h3>
-          <div id="flow-info" class="flow-info"><p class="hint">Wird geladen …</p></div>
-          <h3>Gefahrenstellen <span class="hint">(Indikator – vor Ort prüfen)</span></h3>
+          <h3>Aerial image &amp; water level</h3>
+          <div id="flow-info" class="flow-info"><p class="hint">Loading …</p></div>
+          <h3>Hazards <span class="hint">(indicator – check on site)</span></h3>
           <ul class="legend">
-            <li><span class="dia" style="background:#d62828;border-radius:50%"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"><path d="M2 9c2.5-3 5-3 7.5 0s5 3 7.5 0 3.5-2 5-1"/><path d="M2 16c2.5-3 5-3 7.5 0s5 3 7.5 0 3.5-2 5-1"/></svg></span> nicht einsehbare steile Klamm oder eigene Gefahrenstelle (Gefahr, Holz). Steile Abschnitte zeigt die Gefälle-Farbe.</li>
+            <li><span class="dia" style="background:#d62828;border-radius:50%"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"><path d="M2 9c2.5-3 5-3 7.5 0s5 3 7.5 0 3.5-2 5-1"/><path d="M2 16c2.5-3 5-3 7.5 0s5 3 7.5 0 3.5-2 5-1"/></svg></span> Hidden steep slot canyons or your own hazards (hazard, wood/strainer). Steep stretches are shown by the gradient colour.</li>
           </ul>
           <ol id="hz-list" class="hotspots"></ol>
-          <h3>Aus OpenStreetMap <span class="hint">(nicht geprüft)</span></h3>
+          <h3>From OpenStreetMap <span class="hint">(unverified)</span></h3>
           <ol id="osm-list" class="hotspots"></ol>
           <div id="ww-section" hidden>
-          <h3>Schwallstellen <span class="hint">(experimentell – Weißwasser im Luftbild)</span></h3>
+          <h3>Rapids <span class="hint">(experimental – whitewater in the aerial image)</span></h3>
           <ul class="legend">
-            <li><span class="dia" style="background:#0077b6;border-radius:50%"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"><path d="M2 9c2.5-3 5-3 7.5 0s5 3 7.5 0 3.5-2 5-1"/><path d="M2 16c2.5-3 5-3 7.5 0s5 3 7.5 0 3.5-2 5-1"/></svg></span> viel Weißwasser im Luftbild (Schwall, Walze, Wehr) – nur Markierung</li>
+            <li><span class="dia" style="background:#0077b6;border-radius:50%"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"><path d="M2 9c2.5-3 5-3 7.5 0s5 3 7.5 0 3.5-2 5-1"/><path d="M2 16c2.5-3 5-3 7.5 0s5 3 7.5 0 3.5-2 5-1"/></svg></span> lots of whitewater in the aerial image (rapid, hole, weir) – marker only</li>
           </ul>
           <ol id="ww-list" class="hotspots"></ol>
-          <details class="more"><summary>Bildquelle &amp; Hinweise</summary><p id="ww-meta" class="hint"></p></details>
-          <details class="more" id="ww-tune"><summary>Erkennung einstellen &amp; lernen</summary>
+          <details class="more"><summary>Image source &amp; notes</summary><p id="ww-meta" class="hint"></p></details>
+          <details class="more" id="ww-tune"><summary>Tune &amp; train detection</summary>
           <div class="row ww-sens">
-            <label for="ww-sens" title="Wie empfindlich Weißwasser als Schwallstelle markiert wird. Die Schwelle passt sich zusätzlich der Flussbreite an (breite Flüsse strenger).">Empfindlichkeit</label>
+            <label for="ww-sens" title="How sensitively whitewater is marked as a rapid. The threshold also adapts to river width (wide rivers stricter).">Sensitivity</label>
             <input type="range" id="ww-sens" min="1" max="9" step="1" value="5" aria-describedby="ww-sens-out" />
             <span id="ww-sens-out" class="hint"></span>
-            <label for="ww-mingrade" title="Mit gelerntem Modell nur Schwälle ab diesem Grad zeigen (lernt aus deinen Markierungen mit Grad)">Schwälle ab</label>
-            <select id="ww-mingrade"><option value="1">alle</option><option value="2">WW II</option><option value="3">WW III</option><option value="4">WW IV</option></select>
+            <label for="ww-mingrade" title="With a trained model, only show rapids from this class (learns from your graded markers)">Rapids from</label>
+            <select id="ww-mingrade"><option value="1">all</option><option value="2">Class II</option><option value="3">Class III</option><option value="4">Class IV</option></select>
           </div>
-          <p class="hint">Im Modus „Eigene Stellen“ lassen sich erkannte Stellen anklicken (bearbeiten/löschen) oder ziehen (verschieben). „kein Schwall“-Markierungen dienen nur dem Lernen.</p>
+          <p class="hint">In “My spots” mode, detected spots can be clicked (edit/delete) or dragged (move). “No rapid” markers are only used for training.</p>
           <div class="row ww-tools">
-            <button id="ww-learn" class="ghost" title="Modelle aus allen eigenen Markierungen lernen (je Grad)">Aus Markierungen lernen</button>
-            <button id="ww-export" class="ghost" title="Mit GitHub-Schlüssel direkt ins Repo, sonst als Datei">Markierungen exportieren</button>
+            <button id="ww-learn" class="ghost" title="Train models from all your markers (per class)">Learn from markers</button>
+            <button id="ww-export" class="ghost" title="Uploads directly to the repo with a GitHub key, otherwise saves a file">Export markers</button>
           </div>
           <p id="ww-learn-result" class="learn-result" hidden></p>
-          <details class="more"><summary>Markierungen verwalten</summary>
+          <details class="more"><summary>Manage markers</summary>
           <div class="row ww-tools">
-            <button id="ww-import" class="ghost">Importieren</button>
-            <button id="ww-reset" class="ghost" title="Gelernte Schwelle verwerfen (Markierungen bleiben)">Schwelle zurücksetzen</button>
-            <button id="ww-clear" class="ghost" title="Alle eigenen Markierungen in diesem Browser löschen (vorher exportieren!)">Alle Markierungen löschen</button>
+            <button id="ww-import" class="ghost">Import</button>
+            <button id="ww-reset" class="ghost" title="Discard the learned threshold (markers are kept)">Reset threshold</button>
+            <button id="ww-clear" class="ghost" title="Delete all your markers in this browser (export first!)">Delete all markers</button>
             <input type="file" id="ww-file" accept="application/json,.json" hidden />
           </div>
           <p id="ww-learn-info" class="hint"></p>
           </details>
           </details>
           </div>
-          <h3>Schluchten</h3>
+          <h3>Gorges</h3>
           <ul class="legend">
-            <li><span class="dia" style="background:#8e44ad">S</span> Schlucht (enges, tiefes Tal oder Fluss verdeckt)</li>
+            <li><span class="dia" style="background:#8e44ad">G</span> Gorge (narrow, deep valley or hidden river)</li>
           </ul>
           <ol id="narrows-list" class="hotspots"></ol>
-          <details class="more"><summary>Wie erkannt?</summary>
-            <p class="hint">Schlucht: Tal 20 m über dem Wasser schmal und tief (Höhenmodell) oder Fluss im Luftbild verdeckt zwischen steilen Hängen.</p>
+          <details class="more"><summary>How is it detected?</summary>
+            <p class="hint">Gorge: the valley is narrow and deep 20 m above the water (elevation model), or the river is hidden between steep slopes in the aerial image.</p>
             <p id="narrows-meta" class="hint"></p>
           </details>
         </section>
 
         <section id="export-panel" hidden>
-          <h2>Export &amp; Teilen</h2>
+          <h2>Export &amp; share</h2>
           <div class="export-opts">
-            <label class="check"><input type="checkbox" id="gpx-steep" checked /> Steile Abschnitte (ab 15 m/km) als eigene Tracks + Wegpunkt am Beginn</label>
-            <label class="check"><input type="checkbox" id="gpx-split" /> Ganze Strecke nach Gefälle in Abschnitte teilen</label>
-            <label class="check"><input type="checkbox" id="gpx-km" /> Kilometer-Wegpunkte</label>
+            <label class="check"><input type="checkbox" id="gpx-steep" checked /> Steep stretches (≥ 15 m/km) as separate tracks + waypoint at the start</label>
+            <label class="check"><input type="checkbox" id="gpx-split" /> Split the whole route into sections by gradient</label>
+            <label class="check"><input type="checkbox" id="gpx-km" /> Kilometre waypoints</label>
           </div>
           <div class="row exports">
-            <button id="exp-share" hidden title="GPX über das Teilen-Menü des Geräts senden – an eine GPS-App (Gaia GPS, Garmin Explore …) oder an andere Personen">Teilen …</button>
-            <button id="exp-link" class="ghost" title="Ganze Tour mit eigenen Stellen und Checklisten als Link – wer ihn öffnet, kann die Tour übernehmen">Tour-Link</button>
-            <button id="exp-report" class="ghost" title="Tourbericht zum Drucken oder als PDF sichern (Drucken → Als PDF sichern)">Bericht (PDF)</button>
-            <button id="exp-gpx" class="ghost" title="Ganze Tour als GPX (alle Flussabschnitte und Wege, eigene Stellen, Steilstrecken, Gefahren)">GPX</button>
+            <button id="exp-share" hidden title="Send the GPX via the device share menu – to a GPS app (Gaia GPS, Garmin Explore …) or to other people">Share …</button>
+            <button id="exp-link" class="ghost" title="The whole trip with your spots and checklists as a link – anyone who opens it can load the trip">Trip link</button>
+            <button id="exp-report" class="ghost" title="Trip report to print or save as PDF (Print → Save as PDF)">Report (PDF)</button>
+            <button id="exp-gpx" class="ghost" title="Whole trip as GPX (all river sections and routes, your spots, steep sections, hazards)">GPX</button>
             <button id="exp-csv" class="ghost">CSV</button>
             <button id="exp-geojson" class="ghost">GeoJSON</button>
           </div>
-          <input id="share-link-out" class="share-link-out" readonly hidden aria-label="Tour-Link" />
+          <input id="share-link-out" class="share-link-out" readonly hidden aria-label="Trip link" />
         </section>
 
-        <footer class="disclaimer">Gefälle = Indikator, keine Schwierigkeitsbewertung – vor Ort prüfen. <span class="credits">Daten: © OpenStreetMap-Mitwirkende, Copernicus Sentinel-2 (ESA), AWS Terrain Tiles, Kartverket (CC BY 4.0).</span></footer>
+        <footer class="disclaimer">Gradient = indicator, not a difficulty rating – check on site. <span class="credits">Data: © OpenStreetMap contributors, Copernicus Sentinel-2 (ESA), AWS Terrain Tiles, Kartverket (CC BY 4.0).</span></footer>
       </aside>
 
       <main id="main">
         <div id="map"></div>
         <!-- Handy: wichtigste Werkzeuge direkt unter der Karte (Knöpfe lösen die Knöpfe der Seitenleiste aus) -->
-        <nav id="mobile-bar" class="mobile-bar" aria-label="Werkzeuge">
+        <nav id="mobile-bar" class="mobile-bar" aria-label="Tools">
           <div id="mobile-sum" class="mobile-sum" hidden><span id="mobile-sum-text"></span> <button id="mobile-sum-go" class="ghost">Details ↓</button></div>
           <p id="mobile-help" class="mobile-help" hidden></p>
           <div id="mobile-set-row" class="mobile-set-row" hidden>
-            <button id="mobile-set" class="mobile-set">⊕ Hier setzen</button>
-            <button data-proxy="#finish-draw" class="mb-finish">Fertig</button>
+            <button id="mobile-set" class="mobile-set">⊕ Set here</button>
+            <button data-proxy="#finish-draw" class="mb-finish">Done</button>
           </div>
           <div class="mobile-btns">
-            <button data-proxy='[data-mode="route"]' class="mb-river">Ein-/Aus</button>
-            <button data-proxy="#hike-btn" class="mb-hike">Weg</button>
+            <button data-proxy='[data-mode="route"]' class="mb-river">In / out</button>
+            <button data-proxy="#hike-btn" class="mb-hike">Hike</button>
             <button data-proxy="#draw-btn" class="mb-hike">Track</button>
-            <button data-proxy="#own-btn">Stellen</button>
-            <button data-proxy="#undo" title="Rückgängig" aria-label="Rückgängig">↶</button>
-            <button id="mobile-more-btn" title="Mehr" aria-label="Mehr" aria-expanded="false">⋯</button>
+            <button data-proxy="#own-btn">Spots</button>
+            <button data-proxy="#undo" title="Undo" aria-label="Undo">↶</button>
+            <button id="mobile-more-btn" title="More" aria-label="More" aria-expanded="false">⋯</button>
           </div>
           <div id="mobile-more" class="mobile-more" hidden>
-            <button data-scroll="#fav-list">★ Favoriten</button>
-            <button data-scroll="#search">Ort suchen</button>
+            <button data-scroll="#fav-list">★ Favourites</button>
+            <button data-scroll="#search">Search place</button>
             <button data-proxy="#exp-gpx" data-more>GPX</button>
-            <button data-proxy="#exp-link" data-more>Tour-Link</button>
-            <button data-proxy="#exp-report" data-more>Bericht (PDF)</button>
-            <button data-proxy="#camp-btn" data-more>Zeltplatz-Filter</button>
-            <button data-proxy="#reset" class="mb-danger">Zurücksetzen</button>
+            <button data-proxy="#exp-link" data-more>Trip link</button>
+            <button data-proxy="#exp-report" data-more>Report (PDF)</button>
+            <button data-proxy="#camp-btn" data-more>Campsite filter</button>
+            <button data-proxy="#reset" class="mb-danger">Reset</button>
           </div>
         </nav>
         <div id="crosshair" class="crosshair" hidden aria-hidden="true"></div>
         <div id="map-loading" class="map-loading" hidden aria-hidden="true"></div>
-        <div id="basemap" class="basemap" role="group" aria-label="Kartenhintergrund">
-          <button data-base="esri" class="on" title="Hochauflösendes Luft-/Satellitenbild (Esri World Imagery, je nach Region 0,25–1 m)">Luftbild</button>
+        <div id="basemap" class="basemap" role="group" aria-label="Base map">
+          <button data-base="esri" class="on" title="High-resolution aerial/satellite imagery (Esri World Imagery, 0.25–1 m depending on region)">Aerial</button>
           <button data-base="s2">Sentinel-2</button>
           <button data-base="topo">Topo</button>
           <label><input type="checkbox" id="terrain" /> 3D</label>
-          <span id="rot" class="rot" hidden title="Drehen auch mit rechter Maustaste bzw. Strg + Ziehen, mit zwei Fingern oder Umschalt + Pfeiltasten">
-            <button id="rot-left" aria-label="Karte nach links drehen">⟲</button>
-            <button id="rot-right" aria-label="Karte nach rechts drehen">⟳</button>
-            <button id="rot-orbit" title="Langsam um die Kartenmitte kreisen (Klick in die Karte stoppt)">Rundflug</button>
-            <button id="rot-north" aria-label="Norden oben" title="Norden oben">N</button>
+          <span id="rot" class="rot" hidden title="You can also rotate with the right mouse button or Ctrl + drag, with two fingers or with Shift + arrow keys">
+            <button id="rot-left" aria-label="Rotate map left">⟲</button>
+            <button id="rot-right" aria-label="Rotate map right">⟳</button>
+            <button id="rot-orbit" title="Slowly orbit the map centre (click the map to stop)">Orbit</button>
+            <button id="rot-north" aria-label="North up" title="North up">N</button>
           </span>
-          <span id="img-date" class="img-date" title="Quelle, Aufnahmedatum und Auflösung des Luftbilds in der Kartenmitte"></span>
-          <span id="ext-view" class="ext-view" hidden title="Dieselbe Stelle in anderen Luftbildern ansehen (neues Fenster) – oft feiner aufgelöst oder anderes Aufnahmedatum">
-            Schärfer ↗ <a id="ext-gmaps" target="_blank" rel="noopener">Google Maps</a> · <a id="ext-gearth" target="_blank" rel="noopener">Google Earth</a> · <a id="ext-apple" target="_blank" rel="noopener">Apple</a>
+          <span id="img-date" class="img-date" title="Source, capture date and resolution of the aerial image at the map centre"></span>
+          <span id="ext-view" class="ext-view" hidden title="View the same spot in other imagery (new window) – often sharper or a different capture date">
+            Sharper ↗ <a id="ext-gmaps" target="_blank" rel="noopener">Google Maps</a> · <a id="ext-gearth" target="_blank" rel="noopener">Google Earth</a> · <a id="ext-apple" target="_blank" rel="noopener">Apple</a>
           </span>
         </div>
-        <button id="sidebar-toggle" class="sidebar-toggle" title="Seitenleiste ein-/ausklappen (mehr Platz für die Karte)" aria-expanded="true">‹</button>
+        <button id="sidebar-toggle" class="sidebar-toggle" title="Collapse/expand the sidebar (more room for the map)" aria-expanded="true">‹</button>
         <div id="profile-wrap" hidden>
-          <button id="profile-toggle" class="profile-toggle" title="Höhenprofil ein-/ausklappen (mehr Platz für die Karte)" aria-expanded="true">▾ Höhenprofil</button>
+          <button id="profile-toggle" class="profile-toggle" title="Collapse/expand the elevation profile (more room for the map)" aria-expanded="true">▾ Elevation profile</button>
           <div id="profile"></div>
         </div>
       </main>

@@ -9,16 +9,16 @@ import { overpass } from "./osm";
 export type OsmPlaceKind = "rapid" | "waterfall" | "weir" | "dam" | "lock" | "put_in" | "egress" | "access" | "portage" | "hazard";
 
 export const OSM_KIND: Record<OsmPlaceKind, { text: string; color: string; /** Wegpunkt-Symbol (Garmin/Gaia) */ sym: string }> = {
-  rapid: { text: "Stromschnelle", color: "#457b9d", sym: "Caution" },
-  waterfall: { text: "Wasserfall", color: "#e76f51", sym: "Danger Area" },
-  weir: { text: "Wehr", color: "#e76f51", sym: "Danger Area" },
-  dam: { text: "Staudamm", color: "#e76f51", sym: "Danger Area" },
-  lock: { text: "Schleuse", color: "#e76f51", sym: "Caution" },
-  hazard: { text: "Gefahr", color: "#e76f51", sym: "Danger Area" },
-  put_in: { text: "Einstieg", color: "#2a9d8f", sym: "Boat Ramp" },
-  egress: { text: "Ausstieg", color: "#2a9d8f", sym: "Boat Ramp" },
-  access: { text: "Ein-/Ausstieg", color: "#2a9d8f", sym: "Boat Ramp" },
-  portage: { text: "Umtragen", color: "#6d597a", sym: "Trail Head" },
+  rapid: { text: "Rapid", color: "#457b9d", sym: "Caution" },
+  waterfall: { text: "Waterfall", color: "#e76f51", sym: "Danger Area" },
+  weir: { text: "Weir", color: "#e76f51", sym: "Danger Area" },
+  dam: { text: "Dam", color: "#e76f51", sym: "Danger Area" },
+  lock: { text: "Lock", color: "#e76f51", sym: "Caution" },
+  hazard: { text: "Hazard", color: "#e76f51", sym: "Danger Area" },
+  put_in: { text: "Put-in", color: "#2a9d8f", sym: "Boat Ramp" },
+  egress: { text: "Take-out", color: "#2a9d8f", sym: "Boat Ramp" },
+  access: { text: "Access point", color: "#2a9d8f", sym: "Boat Ramp" },
+  portage: { text: "Portage", color: "#6d597a", sym: "Trail Head" },
 };
 
 export interface OsmPlace {
@@ -113,4 +113,4 @@ export async function loadOsmPlaces(line: LngLat[], fetchFn: typeof fetch = fetc
 
 /** Kurztext, z. B. „Stromschnelle · WW III (OSM) · Pianser Schwall“ */
 export const osmPlaceText = (o: OsmPlace) =>
-  `${OSM_KIND[o.kind].text}${o.grade ? ` · WW ${o.grade}` : ""}${o.name ? ` · ${o.name}` : ""}`;
+  `${OSM_KIND[o.kind].text}${o.grade ? ` · Class ${o.grade}` : ""}${o.name ? ` · ${o.name}` : ""}`;

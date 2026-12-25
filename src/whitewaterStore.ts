@@ -45,7 +45,7 @@ export function exportJson(labels: WhitewaterLabel[], params: WhitewaterParams, 
 /** Liest eine exportierte Datei; wirft bei falschem Format. */
 export function parseImport(text: string): { labels: WhitewaterLabel[]; params: WhitewaterParams | null; models: WwModel[] } {
   const j = JSON.parse(text) as { format?: string; labels?: unknown; params?: unknown; model?: unknown; models?: unknown };
-  if (j.format !== EXPORT_FORMAT) throw new Error("Keine Schwallstellen-Datei dieser App.");
+  if (j.format !== EXPORT_FORMAT) throw new Error("Not a rapids file of this app.");
   return { labels: validLabels(j.labels), params: validParams(j.params), models: validModels(j.models ?? j.model ?? null) };
 }
 

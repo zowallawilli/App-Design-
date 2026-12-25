@@ -2,12 +2,12 @@
 // im Tour-Link, im GPX (Beschreibung des Tracks) und im Tourbericht.
 
 export const NOTE_FIELDS = [
-  ["permit", "Genehmigung", "z. B. Befahrungsregeln, Permit, Schonzeiten"],
-  ["shuttle", "Shuttle / Anreise", "Fahrzeug, Taxi, Bus, Treffpunkt"],
-  ["exits", "Notausstiege", "wo man den Fluss verlassen kann"],
-  ["cell", "Mobilfunk / Notruf", "Netz, Satellit, Notrufnummer"],
-  ["lit", "Literatur / Quellen", "Führer, Website, Kontakt vor Ort"],
-  ["note", "Notiz", "alles andere"],
+  ["permit", "Permit", "e.g. paddling rules, permit, closed seasons"],
+  ["shuttle", "Shuttle / travel", "vehicle, taxi, bus, meeting point"],
+  ["exits", "Emergency exits", "where you can leave the river"],
+  ["cell", "Mobile / emergency", "coverage, satellite, emergency number"],
+  ["lit", "Guidebook / sources", "guidebook, website, local contact"],
+  ["note", "Note", "anything else"],
 ] as const;
 
 export type NoteKey = (typeof NOTE_FIELDS)[number][0];

@@ -378,12 +378,12 @@ const clip = (lines: LngLat[][], bb: [number, number, number, number]) =>
 
 export async function findHike(inp: HikeInput, a: LngLat, b: LngLat): Promise<HikeResult[]> {
   const bb = hikeBbox(a, b);
-  inp.onProgress?.("Verbindungsweg: Höhenmodell laden …");
+  inp.onProgress?.("Hike route: loading elevation model …");
   const g = await loadGrid(bb, inp.loader, inp.maxCells ?? 1_200_000, 13);
   const kind = new Uint8Array(g.w * g.h);
   let pathCount = 0;
   if (inp.layers) {
-    inp.onProgress?.("Verbindungsweg: Wege, Gewässer und Gletscher aus OSM …");
+    inp.onProgress?.("Hike route: paths, water and glaciers from OSM …");
     const L = await inp.layers(bb).catch(() => null);
     if (L) {
       rasterPolygons(g, L.glacier, kind, 3);
@@ -398,11 +398,11 @@ export async function findHike(inp: HikeInput, a: LngLat, b: LngLat): Promise<Hi
   }
   const sources = cellsOf(g, clip(inp.from, bb));
   const targets = cellsOf(g, clip(inp.to, bb));
-  if (!sources.length || !targets.length) throw new Error("Start oder Ziel liegt außerhalb des Ausschnitts.");
-  inp.onProgress?.("Verbindungsweg: beste Route suchen …");
+  if (!sources.length || !targets.length) throw new Error("Start or end is outside the area.");
+  inp.onProgress?.("Hike route: searching for the best route …");
   await new Promise((r) => setTimeout(r, 0));
   const res = hikeRoutes(g, kind, sources, targets, inp.alternatives ?? 2);
-  if (!res.length) throw new Error("Keine begehbare Verbindung gefunden (zu steil oder außerhalb des Ausschnitts).");
+  if (!res.length) throw new Error("No walkable connection found (too steep or outside the area).");
   res.forEach((r) => (r.noPaths = pathCount === 0));
   return res;
 }

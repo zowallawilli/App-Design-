@@ -12,7 +12,7 @@ export const latTile = (lat: number, z: number) => { const r = (lat * Math.PI) /
 /** benannte Flüsse, die die Strecke berühren (Nebenflüsse bzw. der Fluss, in den sie mündet) */
 /** Eigene Strecke: Flussname übernehmen (Titel, Tour-Liste, Dateiname beim Export) – nur solange kein Name bekannt ist */
 export function setRiverName(owner: Cur, name: string) {
-  if (!name || !/^(Eigene|Gezeichnete) Strecke$/.test(owner.name)) return;
+  if (!name || !/^(Eigene|Gezeichnete) Strecke$|^(Your|Drawn) section$/.test(owner.name)) return;
   owner.name = name;
   const t = trip.find((x) => x.cur === owner);
   if (t?.last) t.last.name = name;
@@ -24,7 +24,7 @@ export function setRiverName(owner: Cur, name: string) {
 export async function riverNameFromNominatim(owner: Cur, p: LngLat) {
   try {
     const url = `https://nominatim.openstreetmap.org/reverse?format=json&zoom=17&lat=${p[1].toFixed(5)}&lon=${p[0].toFixed(5)}`;
-    const r = (await (await fetch(url, { headers: { "Accept-Language": "de" } })).json()) as { category?: string; class?: string; name?: string };
+    const r = (await (await fetch(url, { headers: { "Accept-Language": "en" } })).json()) as { category?: string; class?: string; name?: string };
     if ((r.category ?? r.class) === "waterway" && r.name) setRiverName(owner, r.name);
   } catch { /* bleibt „Eigene Strecke“ */ }
 }
@@ -105,7 +105,7 @@ export async function analyzeTrib(name: string, at: LngLat, contact: LngLat) {
   resetAll();
   const id = runId;
   setBusy(true);
-  setStatus(`${name}: Flusslauf bis zur Mündung nachziehen …`);
+  setStatus(`${name}: tracing the river to the confluence …`);
   try {
     const sec = await traceSection(at, contact, id);
     if (id !== runId) return;

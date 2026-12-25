@@ -47,7 +47,7 @@ export function renderProfile(
   const STRIP = stretches.length ? 18 : 0;
   const m = { l: 48, r: 12, t: 18, b: 34 + STRIP };
   const iw = W - m.l - m.r, ih = H - m.t - m.b;
-  const svg = el("svg", { width: W, height: H, viewBox: `0 0 ${W} ${H}`, class: "profile-svg", role: "img", "aria-label": "Längsprofil" }, container);
+  const svg = el("svg", { width: W, height: H, viewBox: `0 0 ${W} ${H}`, class: "profile-svg", role: "img", "aria-label": "Elevation profile" }, container);
 
   const zs = a.profile.flatMap((p) => [p.z, p.floor]);
   let zMin = Math.min(...zs), zMax = Math.max(...zs);
@@ -68,8 +68,8 @@ export function renderProfile(
   for (let d = 0; d <= a.length + 1; d += dStep) {
     el("text", { x: x(d), y: H - m.b + STRIP + 16, "text-anchor": "middle" }, g).textContent = `${(d / 1000).toFixed(dStep < 1000 ? 1 : 0)}`;
   }
-  el("text", { x: W - m.r, y: H - 4, "text-anchor": "end", class: "axis-label" }, g).textContent = "km ab Einstieg";
-  el("text", { x: 4, y: 2, "dominant-baseline": "hanging", class: "axis-label" }, g).textContent = "m ü. M.";
+  el("text", { x: W - m.r, y: H - 4, "text-anchor": "end", class: "axis-label" }, g).textContent = "km from put-in";
+  el("text", { x: 4, y: 2, "dominant-baseline": "hanging", class: "axis-label" }, g).textContent = "m a.s.l.";
 
   // Engstellen/Schluchten als Bänder am unteren Rand
   for (const f of narrows?.features ?? []) {
@@ -101,7 +101,7 @@ export function renderProfile(
   const stripG = el("g", { class: "img-strip" }, svg);
   // Beschriftung links neben der Leiste (Nutzer 02.12.2026): Pegel/Wasserstand zum Bilddatum
   if (stretches.length)
-    el("text", { x: m.l - 6, y: m.t + ih + 3 + (STRIP - 4) / 2, "text-anchor": "end", "dominant-baseline": "central", class: "axis-label strip-label" }, stripG).textContent = "Pegel";
+    el("text", { x: m.l - 6, y: m.t + ih + 3 + (STRIP - 4) / 2, "text-anchor": "end", "dominant-baseline": "central", class: "axis-label strip-label" }, stripG).textContent = "Gauge";
   stretches.forEach((st, k) => {
     const g2 = el("g", { class: "img-stretch", "data-k": k, tabindex: 0, role: "button" }, stripG);
     el("title", {}, g2).textContent = st.title;
@@ -134,7 +134,7 @@ export function renderProfile(
     cursor.setAttribute("x2", String(cx));
     cursor.setAttribute("visibility", "visible");
     const sec = narrows?.sections.reduce((b, q) => (Math.abs(q.d - d) < Math.abs(b.d - d) ? q : b));
-    const width = sec?.width != null ? ` · Breite ~${sec.width} m` : narrows?.satellite ? " · Fluss im Bild nicht sichtbar" : "";
+    const width = sec?.width != null ? ` · width ~${sec.width} m` : narrows?.satellite ? " · river not visible in the image" : "";
     const main = `km ${(d / 1000).toFixed(2)} · ${Math.round(p.z)} m · ${seg.gradient.toFixed(1)} m/km`;
     tip.textContent = "";
     // schmale Anzeige (Handy): zweite Zeile statt rechts abgeschnitten
@@ -149,7 +149,7 @@ export function renderProfile(
     tip.setAttribute("visibility", "visible");
   };
   const hit = el("rect", { x: m.l, y: m.t, width: iw, height: ih, fill: "transparent", class: "profile-hit" }, svg);
-  el("title", {}, hit).textContent = "Klick: Karte springt zu dieser Stelle";
+  el("title", {}, hit).textContent = "Click: map jumps to this spot";
   const dAt = (ev: MouseEvent) => {
     const r = svg.getBoundingClientRect();
     return Math.max(0, Math.min(a.length, (((ev.clientX - r.left) * (W / r.width) - m.l) / iw) * a.length));
@@ -197,7 +197,7 @@ export function renderHikeProfile(
   const H = container.clientHeight || 220;
   const m = { l: 48, r: 12, t: 22, b: 34 };
   const iw = W - m.l - m.r, ih = H - m.t - m.b;
-  const svg = el("svg", { width: W, height: H, viewBox: `0 0 ${W} ${H}`, class: "profile-svg", role: "img", "aria-label": "Höhenprofil Verbindungsweg" }, container);
+  const svg = el("svg", { width: W, height: H, viewBox: `0 0 ${W} ${H}`, class: "profile-svg", role: "img", "aria-label": "Elevation profile of the hike route" }, container);
   const L = dist[dist.length - 1] || 1;
   // gleitender Mittelwert über ±40 m gegen Treppenstufen des Rasters
   const z = elev.map((_, i) => {
@@ -220,8 +220,8 @@ export function renderHikeProfile(
   }
   const dStep = niceStep(L / 1000, 6) * 1000;
   for (let d = 0; d <= L + 1; d += dStep) el("text", { x: x(d), y: H - m.b + 16, "text-anchor": "middle" }, g).textContent = `${(d / 1000).toFixed(dStep < 1000 ? 1 : 0)}`;
-  el("text", { x: W - m.r, y: H - 4, "text-anchor": "end", class: "axis-label" }, g).textContent = "km ab Start (zu Fuß)";
-  el("text", { x: 4, y: m.t - 8, "dominant-baseline": "hanging", class: "axis-label" }, g).textContent = "m ü. M.";
+  el("text", { x: W - m.r, y: H - 4, "text-anchor": "end", class: "axis-label" }, g).textContent = "km from start (on foot)";
+  el("text", { x: 4, y: m.t - 8, "dominant-baseline": "hanging", class: "axis-label" }, g).textContent = "m a.s.l.";
 
   // Abschnitte ~100 m: Steigung und Farbe
   const chunks: { i0: number; i1: number; pct: number }[] = [];
@@ -265,7 +265,7 @@ export function renderHikeProfile(
     tip.setAttribute("visibility", "visible");
   };
   const hit = el("rect", { x: m.l, y: m.t, width: iw, height: ih, fill: "transparent", class: "profile-hit" }, svg);
-  el("title", {}, hit).textContent = "Klick: Karte springt zu dieser Stelle";
+  el("title", {}, hit).textContent = "Click: map jumps to this spot";
   const dAt = (ev: MouseEvent) => {
     const r = svg.getBoundingClientRect();
     return Math.max(0, Math.min(L, (((ev.clientX - r.left) * (W / r.width) - m.l) / iw) * L));

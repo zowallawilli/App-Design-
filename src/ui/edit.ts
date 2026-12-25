@@ -86,14 +86,14 @@ export async function applyEdit(r: RouteEdit, changed: number[]) {
       renderTour();
       renderEditHandles();
       requestAnimationFrame(drawChart);
-      setStatus("Verbindungsweg angepasst.");
+      setStatus("Hike route adjusted.");
       return;
     }
   } catch (e) {
     Object.assign(r, before);
     if (id !== runId || isCancel(e)) return;
     setBusy(false);
-    setStatus(`Neu berechnen fehlgeschlagen: ${(e as Error).message}`, true);
+    setStatus(`Recalculation failed: ${(e as Error).message}`, true);
     if (current) showResults();
     return;
   }
@@ -102,8 +102,8 @@ export async function applyEdit(r: RouteEdit, changed: number[]) {
   const line = joinParts(r.parts);
   src("river").setData({ type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: line } });
   const ls = lastSection;
-  const src0 = (ls?.source ?? "Eigene Linie + Höhenmodell").replace(/ · von Hand angepasst$/, "");
-  await runAnalysis(line, current?.name ?? ls?.name ?? "Eigene Strecke", `${src0} · von Hand angepasst`, "", ls?.literature);
+  const src0 = (ls?.source ?? "Own line + elevation model").replace(/ · (von Hand angepasst|adjusted by hand)$/, "");
+  await runAnalysis(line, current?.name ?? ls?.name ?? "Your section", `${src0} · adjusted by hand`, "", ls?.literature);
 }
 
 export async function moveAnchor(i: number, p: LngLat) {
@@ -136,7 +136,7 @@ export function insertAnchor(p: LngLat) {
   if (r.offTrail) r.offTrail.splice(best.k, 1, r.offTrail[best.k], r.offTrail[best.k]);
   r.anchors.splice(best.k + 1, 0, best.point);
   renderEditHandles();
-  setStatus("Wegpunkt eingefügt – jetzt ziehen, um die Strecke anzupassen.");
+  setStatus("Waypoint inserted – now drag it to adjust the route.");
 }
 
 export async function deleteAnchor(i: number) {
@@ -164,7 +164,7 @@ export function renderEditHandles() {
     if (end && !weg) return;
     const el = document.createElement("div");
     el.className = `route-handle${weg ? " weg" : ""}`;
-    el.title = end ? (i === 0 ? "Start: ziehen = verschieben" : "Ziel: ziehen = verschieben") : "Wegpunkt: ziehen = verschieben, Klick = löschen";
+    el.title = end ? (i === 0 ? "Start: drag = move" : "End: drag = move") : "Waypoint: drag = move, click = delete";
     const mk = new maplibregl.Marker({ element: el, draggable: true }).setLngLat(a).addTo(map);
     let dragged = false;
     mk.on("dragstart", () => (dragged = true));
@@ -175,7 +175,7 @@ export function renderEditHandles() {
       if (end) return;
       const box = document.createElement("div");
       box.className = "ww-popup";
-      box.innerHTML = `<button class="ghost danger" data-del>Wegpunkt löschen</button>`;
+      box.innerHTML = `<button class="ghost danger" data-del>Delete waypoint</button>`;
       const pop = new maplibregl.Popup({ closeButton: true, maxWidth: "220px" }).setLngLat(a).setDOMContent(box).addTo(map);
       box.querySelector("button")!.addEventListener("click", () => { pop.remove(); void deleteAnchor(i); });
     });
@@ -186,7 +186,7 @@ export function renderEditHandles() {
 /** Klick auf die Linie: Info und „Wegpunkt hier einfügen“ */
 export function insertPopup(at: maplibregl.LngLat, html: string) {
   const box = document.createElement("div");
-  box.innerHTML = `${html}<div class="row" style="margin-top:6px"><button class="ghost" data-ins>Wegpunkt hier einfügen</button></div>`;
+  box.innerHTML = `${html}<div class="row" style="margin-top:6px"><button class="ghost" data-ins>Insert waypoint here</button></div>`;
   const pop = new maplibregl.Popup({ closeButton: true, maxWidth: "260px" }).setLngLat(at).setDOMContent(box).addTo(map);
   box.querySelector("button[data-ins]")!.addEventListener("click", () => { pop.remove(); insertAnchor([at.lng, at.lat]); });
 }

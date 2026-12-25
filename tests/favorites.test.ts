@@ -71,7 +71,7 @@ describe("Favoriten", () => {
 
   it("Name aus Ein- und Ausstiegsort", () => {
     expect(sectionName("Sanna", "Pians", "Landeck")).toBe("Sanna · Pians – Landeck");
-    expect(sectionName("Sanna", "Landeck", "Landeck")).toBe("Sanna bei Landeck");
+    expect(sectionName("Sanna", "Landeck", "Landeck")).toBe("Sanna near Landeck");
     expect(sectionName("Sanna", null, null)).toBe("Sanna");
   });
 });

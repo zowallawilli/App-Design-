@@ -76,10 +76,10 @@ const to3794 = proj4("EPSG:4326", "EPSG:3794");
 export const ORTHO_SOURCES: OrthoSource[] = [
   {
     id: "basemap-at",
-    name: "basemap.at Orthofoto (Österreich)",
-    attribution: "Orthofoto: basemap.at",
+    name: "basemap.at orthophoto (Austria)",
+    attribution: "Orthophoto: basemap.at",
     license: "CC BY 4.0",
-    year: "lt. Bildaufdruck",
+    year: "per image imprint",
     resolution: 0.4,
     esriMatch: /Land |data\.gv\.at|BEV|basemap/i,
     covers: (p) => inPoly(p, AUSTRIA),
@@ -90,7 +90,7 @@ export const ORTHO_SOURCES: OrthoSource[] = [
     // GURS-Orthofoto DOF 2023 (CC BY 4.0), als Kachelcache (EPSG:3794) öffentlich auf dem
     // ArcGIS-Portal der slowenischen Finanzverwaltung (FURS); CORS freigegeben.
     id: "gurs-dof2023",
-    name: "GURS DOF 2023 (Slowenien)",
+    name: "GURS DOF 2023 (Slovenia)",
     attribution: "Javne informacije Slovenije, Geodetska uprava RS, DOF 2023",
     license: "CC BY 4.0",
     year: "2023",
@@ -114,10 +114,10 @@ const tileBbox3857 = (x: number, y: number, z: number) => {
 ORTHO_SOURCES.push({
   // Náttúrufræðistofnun (NÁTT, ehem. LMÍ): landesweites Luftbild-Mosaik ≥ 25 cm, CC BY 4.0, WMS (mapcache) mit CORS
   id: "natt-loftmynd",
-  name: "NÁTT Grunnkort Loftmynd (Island)",
+  name: "NÁTT Grunnkort Loftmynd (Iceland)",
   attribution: "Náttúrufræðistofnun, Grunnkort – Loftmynd",
   license: "CC BY 4.0",
-  year: "je nach Gebiet",
+  year: "varies by area",
   resolution: 0.4,
   esriMatch: /^$/, // Esri zeigt in Island andere Bilder → Aufnahmetag unbekannt
   covers: (p) => inPoly(p, ICELAND),
@@ -138,8 +138,8 @@ ORTHO_SOURCES.push({
   id: "naip",
   name: "NAIP (USA)",
   attribution: "USDA Farm Service Agency, NAIP; USGS The National Map",
-  license: "gemeinfrei (Public Domain)",
-  year: "je nach Bundesstaat",
+  license: "Public domain",
+  year: "varies by state",
   resolution: 0.6,
   esriMatch: /NAIP|USDA|FSA/i,
   covers: (p) => inPoly(p, USA),
@@ -254,7 +254,7 @@ export async function sampleStrip(
     }
   }
   const keys = [...tiles.keys()];
-  if (opts.maxTiles && keys.length > opts.maxTiles) throw new Error(`Strecke zu lang für die Weißwasser-Suche (${keys.length} Bildkacheln, max. ${opts.maxTiles}).`);
+  if (opts.maxTiles && keys.length > opts.maxTiles) throw new Error(`Route too long for the whitewater search (${keys.length} image tiles, max. ${opts.maxTiles}).`);
   let done = 0;
   const work = async (key: string) => {
     const [x, y] = key.split("/").map(Number);
@@ -627,10 +627,10 @@ export function describeSpots(
     const gradient = ctx.gradientAt?.(s.dPeak);
     const hazard = (ctx.steps ?? []).some((st) => st.d1 >= s.d0 - 50 && st.d0 <= s.d1 + 50);
     const notes: string[] = [];
-    if (bend >= 60) notes.push(`in scharfer Kurve (${Math.round(bend)}°)`);
-    if (narrowing !== undefined && narrowing <= 0.7) notes.push(`Flussbett verengt (~${Math.round(narrowing * 100)} % der üblichen Breite)`);
-    if (gradient !== undefined && gradient >= 30) notes.push(`steil (${Math.round(gradient)} m/km)`);
-    if (hazard) notes.push("an einer möglichen Abbruchkante (Wasserfall/Stufe/Wehr)");
+    if (bend >= 60) notes.push(`in a sharp bend (${Math.round(bend)}°)`);
+    if (narrowing !== undefined && narrowing <= 0.7) notes.push(`riverbed narrowed (~${Math.round(narrowing * 100)} % of the usual width)`);
+    if (gradient !== undefined && gradient >= 30) notes.push(`steep (${Math.round(gradient)} m/km)`);
+    if (hazard) notes.push("at a possible drop (waterfall/ledge/weir)");
     return { ...s, center, bend, narrowing, gradient, hazard, notes };
   });
 }
@@ -643,19 +643,19 @@ export type LabelKind = "schwall" | "walze" | "wehr" | "gefahr" | "kiesbank" | "
   | "holz" | "umtragen" | "zugang" | "lager" | "notiz";
 /** Arten eigener Stellen. `plan` = reine Planungsangabe (Umtragen, Lager …) – zählt nie fürs Lernen der Erkennung. */
 export const LABEL_KINDS: { id: LabelKind; text: string; schwall: boolean; plan?: boolean }[] = [
-  { id: "schwall", text: "Stromschnelle", schwall: true },
-  { id: "walze", text: "Walze / Loch", schwall: true },
-  { id: "wehr", text: "Wehr", schwall: true },
-  { id: "gefahr", text: "Gefahrenstelle", schwall: true },
-  { id: "kiesbank", text: "Kiesbank / Blöcke", schwall: false },
-  { id: "bruecke", text: "Brücke / Schatten", schwall: false },
-  { id: "ruhig", text: "ruhiges Wasser", schwall: false },
-  { id: "sonstiges", text: "sonstiges", schwall: false },
-  { id: "holz", text: "Holz / Baum", schwall: false, plan: true },
-  { id: "umtragen", text: "Umtragen", schwall: false, plan: true },
-  { id: "zugang", text: "Ein-/Ausstieg", schwall: false, plan: true },
-  { id: "lager", text: "Lagerplatz", schwall: false, plan: true },
-  { id: "notiz", text: "Notiz", schwall: false, plan: true },
+  { id: "schwall", text: "Rapid", schwall: true },
+  { id: "walze", text: "Hole", schwall: true },
+  { id: "wehr", text: "Weir", schwall: true },
+  { id: "gefahr", text: "Hazard", schwall: true },
+  { id: "kiesbank", text: "Gravel bar / boulders", schwall: false },
+  { id: "bruecke", text: "Bridge / shadow", schwall: false },
+  { id: "ruhig", text: "calm water", schwall: false },
+  { id: "sonstiges", text: "other", schwall: false },
+  { id: "holz", text: "Wood / strainer", schwall: false, plan: true },
+  { id: "umtragen", text: "Portage", schwall: false, plan: true },
+  { id: "zugang", text: "Access point", schwall: false, plan: true },
+  { id: "lager", text: "Campsite", schwall: false, plan: true },
+  { id: "notiz", text: "Note", schwall: false, plan: true },
 ];
 /** reine Planungsangabe (kein Bildbefund „Schwall/kein Schwall“) */
 export const isPlanKind = (k?: LabelKind) => !!k && !!LABEL_KINDS.find((x) => x.id === k)?.plan;
@@ -664,7 +664,7 @@ export const isHazardKind = (k?: LabelKind) => k === "gefahr" || k === "holz";
 export const GRADES = ["I", "II", "III", "IV", "V", "VI"] as const;
 export type Grade = (typeof GRADES)[number];
 export const labelText = (l: Pick<WhitewaterLabel, "schwall" | "kind" | "grade">) =>
-  `${LABEL_KINDS.find((k) => k.id === l.kind)?.text ?? (l.schwall ? "Schwall" : "kein Schwall")}${l.schwall && l.grade && (!l.kind || l.kind === "schwall" || l.kind === "walze") ? ` · WW ${l.grade}` : ""}${!l.schwall && l.kind && !isPlanKind(l.kind) ? " (kein Schwall)" : ""}`;
+  `${LABEL_KINDS.find((k) => k.id === l.kind)?.text ?? (l.schwall ? "Rapid" : "no rapid")}${l.schwall && l.grade && (!l.kind || l.kind === "schwall" || l.kind === "walze") ? ` · Class ${l.grade}` : ""}${!l.schwall && l.kind && !isPlanKind(l.kind) ? " (no rapid)" : ""}`;
 
 /** Bildmerkmale an einer Markierung (aus der Analyse zum Zeitpunkt der Markierung) – damit lernt das Modell
  *  über alle Flüsse hinweg, auch wenn die Strecke später nicht mehr geladen ist. */
@@ -706,7 +706,7 @@ export interface WwModel {
 }
 /** Stufen, für die je ein Modell gelernt wird (ab WW I … ab WW IV) */
 export const GRADE_STEPS = [1, 2, 3, 4] as const;
-export const gradeName = (k: number) => (k <= 1 ? "alle Schwälle" : `ab WW ${GRADES[k - 1]}`);
+export const gradeName = (k: number) => (k <= 1 ? "all rapids" : `Class ${GRADES[k - 1]} and up`);
 /** Ziel einer Markierung für die Stufe k: true = Schwall mindestens Grad k, false = darunter bzw. kein Schwall,
  *  null = unbekannt (Schwall ohne Grad bei k ≥ 2 – zählt dort nicht). */
 export function gradeTarget(l: Pick<WhitewaterLabel, "schwall" | "grade" | "kind">, k: number): boolean | null {
@@ -786,13 +786,13 @@ export function applyLabels(
     .filter((s) => !labels.some((l) => !l.label.schwall && inSpot(s, l.d)))
     .map((s) => {
       const own = labels.find((l) => l.label.schwall && inSpot(s, l.d));
-      return own ? { ...s, own: own.label, notes: [`von dir markiert: ${labelText(own.label)}`, ...s.notes] } : s;
+      return own ? { ...s, own: own.label, notes: [`marked by you: ${labelText(own.label)}`, ...s.notes] } : s;
     });
   for (const l of labels) {
     if (!l.label.schwall || out.some((s) => inSpot(s, l.d))) continue;
     out.push({
       d0: l.d - 15, d1: l.d + 15, dPeak: l.d, center: l.p, peakFrac: 0, meanFrac: 0, peakDensity: 0, area: 0, width: null,
-      strong: l.label.kind === "gefahr", own: l.label, notes: [`eigene Markierung: ${labelText(l.label)}`],
+      strong: l.label.kind === "gefahr", own: l.label, notes: [`your marker: ${labelText(l.label)}`],
     });
   }
   return out.sort((a, b) => a.d0 - b.d0);
@@ -879,7 +879,7 @@ export interface Breakline {
   drop: number;
   excess: number;
   /** deutlich: scharfe Kante und ≥ 10 m Höhenverlust */
-  confidence: "deutlich" | "möglich";
+  confidence: "clear" | "possible";
 }
 
 /** Weißanteil je Meter in einem Band von ±`half` m um den Querversatz `offset` (m) zur Linie.
@@ -968,7 +968,7 @@ export function findBreaklines(
     if (drop < params.minDrop || excess < params.minDrop * 0.6) continue;
     out.push({
       d, center: strip.p[pk.i], above: pk.above, below: pk.below, drop, excess,
-      confidence: pk.jump >= 0.6 && drop >= 10 ? "deutlich" : "möglich",
+      confidence: pk.jump >= 0.6 && drop >= 10 ? "clear" : "possible",
     });
   }
   return out;

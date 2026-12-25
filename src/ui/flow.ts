@@ -25,7 +25,7 @@ export function clearGaugeMarker() {
   gaugeMarker?.remove();
   gaugeMarker = null;
 }
-export const TENDENCY_COLOR: Record<string, string> = { "eher niedrig": "#ef8a62", unauffällig: "#4d9221", "eher erhöht": "#4393c3", "eher hoch": "#2166ac" };
+export const TENDENCY_COLOR: Record<string, string> = { "rather low": "#ef8a62", normal: "#4d9221", "slightly high": "#4393c3", "high": "#2166ac" };
 
 export async function loadFlowInfo(a: Analysis, _id: number) {
   const pts = a.profile.map((p) => ({ d: p.d, p: p.p }));
@@ -47,7 +47,7 @@ export async function loadFlowInfo(a: Analysis, _id: number) {
     // Wetterabfrage eingefroren (Nutzer 26.11.2026): Hinweise nur aus Jahreszeit, Aufnahmedatum und Regime.
     // (Einzugsgebiet-Anzeige auf Nutzerwunsch 27.11.2026 entfernt – Regime grob aus Gletschern und Höhe oberhalb.)
     const [{ match: gauge0, errors: gaugeErrors }, iceKm2, maxElev] = await Promise.all([
-      withTimeout(matchGauge(line, series, dates, fetch, catchment.fallback ? undefined : catchment.river).catch((e) => ({ match: null, errors: [String(e)] })), 30000, { match: null, errors: ["Pegelabfrage: Zeitüberschreitung (30 s)"] }),
+      withTimeout(matchGauge(line, series, dates, fetch, catchment.fallback ? undefined : catchment.river).catch((e) => ({ match: null, errors: [String(e)] })), 30000, { match: null, errors: ["gauge query: timeout (30 s)"] }),
       // nur Gletscher an den flussaufwärts verfolgten Flussläufen (nicht im Umkreis – sonst zählen Nachbartäler mit)
       catchment.fallback ? Promise.resolve(0) : withTimeout(glacierAreaNearLines([...catchment.lines, line.slice(0, 1)], 5), 15000, undefined),
       withTimeout(catchmentMaxElevation(line, catchment), 15000, undefined),
@@ -106,29 +106,29 @@ export function ratingQ(): { q: number | null; label: string } {
   const src = $<HTMLSelectElement>("q-src").value;
   if (src === "own") {
     const v = Number($<HTMLInputElement>("q-own").value.replace(",", "."));
-    return v > 0 ? { q: v, label: `eigener Wert ${v} m³/s` } : { q: null, label: "eigenen Abfluss eingeben" };
+    return v > 0 ? { q: v, label: `own value ${v} m³/s` } : { q: null, label: "enter your own flow" };
   }
   const g = f?.gauge;
   if (src === "image" && g) {
     const im = f!.imagery.find((x) => g.onDates.has(x.date));
     if (im) {
       const q = g.onDates.get(im.date)!;
-      return { q, label: `am Aufnahmetag ${im.date.split("-").reverse().join(".")} ${g.gauge.estimate ? "≈" : "gemessen"} ${fmtQ1(q)} m³/s (Pegel ${g.gauge.name})` };
+      return { q, label: `on capture date ${fmtDate(im.date)} ${g.gauge.estimate ? "≈" : "measured"} ${fmtQ1(q)} m³/s (gauge ${g.gauge.name})` };
     }
-    return { q: null, label: "kein Pegelwert am Aufnahmetag" };
+    return { q: null, label: "no gauge reading on capture date" };
   }
   if (g?.latest)
     return {
       q: g.latest.q,
       label: g.gauge.estimate
-        ? `heute ≈ ${fmtQ1(g.latest.q)} m³/s am Pegel ${g.gauge.name} (${g.gauge.estimate.label})`
-        : `heute gemessen am Pegel ${g.gauge.name}: ${fmtQ1(g.latest.q)} m³/s`,
+        ? `today ≈ ${fmtQ1(g.latest.q)} m³/s at gauge ${g.gauge.name} (${g.gauge.estimate.label})`
+        : `today measured at gauge ${g.gauge.name}: ${fmtQ1(g.latest.q)} m³/s`,
     };
-  return { q: null, label: f ? "kein Pegel – eigenen Abfluss eintragen" : "Pegel werden gesucht" };
+  return { q: null, label: f ? "no gauge – enter your own flow" : "searching gauges" };
 }
 
 export function fmtQ1(q: number) {
-  return (q >= 10 ? q.toFixed(0) : q.toFixed(1)).replace(".", ",");
+  return q >= 10 ? q.toFixed(0) : q.toFixed(1);
 }
 
 export function updateQOptions() {
@@ -148,44 +148,44 @@ export function stamp(time: string) {
   const t = Date.parse(time);
   if (!Number.isFinite(t)) return { text: time, stale: false };
   const d = new Date(t);
-  const text = `${String(d.getDate()).padStart(2, "0")}.${String(d.getMonth() + 1).padStart(2, "0")}. ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+  const text = `${d.getDate()} ${["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][d.getMonth()]} ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
   return { text, stale: Date.now() - t > 26 * 3600e3 };
 }
 
 /** Aktueller Pegelwert als Text: Abfluss, sonst Wasserstand in cm; veraltete Werte markiert */
 export function valueText(g: Gauge, r: Reading | null, withTime = false): string {
-  const fmt = (q: number) => (q >= 10 ? q.toFixed(0) : q.toFixed(1)).replace(".", ",");
+  const fmt = (q: number) => (q >= 10 ? q.toFixed(0) : q.toFixed(1));
   const st = (time: string) => {
     const s = stamp(time);
-    return s.stale ? ` <span class="stale">veraltet, Stand ${s.text}</span>` : withTime ? ` <span class="hint">(${s.text})</span>` : "";
+    return s.stale ? ` <span class="stale">outdated, as of ${s.text}</span>` : withTime ? ` <span class="hint">(${s.text})</span>` : "";
   };
   if (r) return `${g.estimate ? "≈ " : ""}<b>${fmt(r.q)} m³/s</b>${st(r.time)}`;
-  if (g.levelCm) return `<b>${fmt(g.levelCm.cm)} cm</b> <span class="hint">Wasserstand, kein Abfluss veröffentlicht</span>${st(g.levelCm.time)}`;
-  return `<span class="hint">kein aktueller Wert</span>`;
+  if (g.levelCm) return `<b>${fmt(g.levelCm.cm)} cm</b> <span class="hint">water level, no flow published</span>${st(g.levelCm.time)}`;
+  return `<span class="hint">no current value</span>`;
 }
 
 export function renderFlowInfo() {
   const el = $("flow-info");
   const f = current?.flow;
   if (!current || !f) {
-    el.innerHTML = `<p class="hint">Wird geladen …</p>`;
+    el.innerHTML = `<p class="hint">Loading …</p>`;
     return;
   }
-  const fmtQ = (q: number) => (q >= 10 ? q.toFixed(0) : q.toFixed(1)).replace(".", ",");
+  const fmtQ = (q: number) => (q >= 10 ? q.toFixed(0) : q.toFixed(1));
   const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
   const gm = f.gauge;
   const est = gm?.gauge.estimate;
-  const estHint = est ? `<br><span class="hint">${{ oberhalb: "geschätzt aus Pegeln oberhalb", unterhalb: "geschätzt aus Pegel unterhalb", zwischen: "geschätzt aus Pegeln ober- und unterhalb" }[est.method]}</span>` : "";
+  const estHint = est ? `<br><span class="hint">${{ oberhalb: "estimated from gauges upstream", unterhalb: "estimated from the gauge downstream", zwischen: "estimated from gauges up- and downstream" }[est.method]}</span>` : "";
   const measured = (d: string) => {
     const q = gm?.onDates.get(d);
     if (q !== undefined) return `${est ? "≈ " : ""}<b>${fmtQ(q)} m³/s</b>${estHint}`;
-    if (!gm) return `<span class="hint">kein Pegel</span>`;
-    if (gm.gauge.provider === "TIROL") return `<span class="hint">kein Wert (Tiroler Archiv erst ab ${fmtDate(TIROL_ARCHIVE_START)})</span>`;
-    return `<span class="hint">${hasHistory(gm.gauge.provider) ? "kein Wert für diesen Tag" : "Anbieter hat keine Werte der Vergangenheit"}</span>`;
+    if (!gm) return `<span class="hint">no gauge</span>`;
+    if (gm.gauge.provider === "TIROL") return `<span class="hint">no value (Tyrol archive only from ${fmtDate(TIROL_ARCHIVE_START)})</span>`;
+    return `<span class="hint">${hasHistory(gm.gauge.provider) ? "no value for this day" : "provider has no historical values"}</span>`;
   };
   const hints = (d: string) => {
     const c = f.conditions.get(d);
-    if (!c) return `<span class="hint">keine Hinweise</span>`;
+    if (!c) return `<span class="hint">no notes</span>`;
     return (
       `<span class="lvl" style="background:${TENDENCY_COLOR[c.tendency]}">${c.tendency}</span>` +
       `<ul class="wx">${c.hints.map((h) => `<li>${h.effect > 0 ? "▲" : h.effect < 0 ? "▼" : "•"} ${esc(h.text)}</li>`).join("")}` +
@@ -193,15 +193,15 @@ export function renderFlowInfo() {
     );
   };
   const day = (title: string, sub: string, gauge: string, d: string, k?: number) =>
-    `<div class="day"${k !== undefined ? ` data-sec="${k}" title="Auf der Karte zeigen"` : ""}><div class="day-head">` +
+    `<div class="day"${k !== undefined ? ` data-sec="${k}" title="Show on map"` : ""}><div class="day-head">` +
     `${k !== undefined ? `<span class="sec-chip" style="background:${IMG_COLORS[k % IMG_COLORS.length]}">B${k + 1}</span> ` : ""}<b>${title}</b> <span class="hint">${sub}</span></div>` +
-    `<div class="day-row"><span class="k">Pegel</span><span class="q">${gauge}</span></div>` +
-    `<div class="day-row"><span class="k">Hinweise</span><span>${hints(d)}</span></div></div>`;
+    `<div class="day-row"><span class="k">Gauge</span><span class="q">${gauge}</span></div>` +
+    `<div class="day-row"><span class="k">Notes</span><span>${hints(d)}</span></div></div>`;
   const rows = f.imagery
     .map((im, k) =>
       day(
-        `Luftbild ${fmtDate(im.date)}`,
-        `km ${(im.d0 / 1000).toFixed(1)}–${(im.d1 / 1000).toFixed(1)} · ${esc(captureNote(im.provider, im.name))} · ${esc(im.provider)} · ${im.resolution.toString().replace(".", ",")} m`,
+        `Aerial image ${fmtDate(im.date)}`,
+        `km ${(im.d0 / 1000).toFixed(1)}–${(im.d1 / 1000).toFixed(1)} · ${esc(captureNote(im.provider, im.name))} · ${esc(im.provider)} · ${im.resolution} m`,
         measured(im.date),
         im.date,
         k,
@@ -209,48 +209,48 @@ export function renderFlowInfo() {
     )
     .join("");
   const today = day(
-    `Heute ${fmtDate(f.today)}`,
+    `Today ${fmtDate(f.today)}`,
     "",
-    gm ? `${valueText(gm.gauge, gm.latest, true)}${gm.latest ? estHint : ""}` : `<span class="hint">kein Pegel</span>`,
+    gm ? `${valueText(gm.gauge, gm.latest, true)}${gm.latest ? estHint : ""}` : `<span class="hint">no gauge</span>`,
     f.today,
   );
   // Verhältnis heute ÷ Aufnahmetag nur aus gemessenen Werten
   const measuredFirst = f.imagery.map((im) => ({ im, q: gm?.onDates.get(im.date) })).find((x) => x.q !== undefined);
   const ratio =
     measuredFirst && gm?.latest
-      ? `<p class="hint">Heute fließt laut Pegel etwa <b>${(gm.latest.q / measuredFirst.q!).toFixed(1).replace(".", ",")}×</b> so viel Wasser wie am Aufnahmetag des Luftbilds (${fmtDate(measuredFirst.im.date)}: ${fmtQ(measuredFirst.q!)} m³/s ${est ? "geschätzt aus Nachbarpegeln" : "gemessen"}).</p>`
+      ? `<p class="hint">According to the gauge, today's flow is about <b>${(gm.latest.q / measuredFirst.q!).toFixed(1)}×</b> the flow on the capture date of the aerial image (${fmtDate(measuredFirst.im.date)}: ${fmtQ(measuredFirst.q!)} m³/s ${est ? "estimated from neighbouring gauges" : "measured"}).</p>`
       : "";
-  const PROVIDER_LABEL: Record<string, string> = { SMHI: "SMHI (Schweden)", SYKE: "SYKE (Finnland)", NVE: "NVE (Norwegen)", PEGELONLINE: "PEGELONLINE (WSV)", BAFU: "BAFU (Schweiz)", ARSO: "ARSO (Slowenien)", TIROL: "Hydrographischer Dienst Tirol", HUBEAU: "Hub'Eau (Frankreich)", BZ: "Hydrographisches Amt Südtirol" };
+  const PROVIDER_LABEL: Record<string, string> = { SMHI: "SMHI (Sweden)", SYKE: "SYKE (Finland)", NVE: "NVE (Norway)", PEGELONLINE: "PEGELONLINE (WSV, Germany)", BAFU: "FOEN/BAFU (Switzerland)", ARSO: "ARSO (Slovenia)", TIROL: "Hydrographic Service Tyrol (Austria)", HUBEAU: "Hub'Eau (France)", BZ: "Hydrographic Office South Tyrol (Italy)" };
   const cal = gm
-    ? `<p class="hint"><b>Offizieller Pegel:</b> <a href="${gm.gauge.url}" target="_blank" rel="noopener">${esc(gm.gauge.name)}</a>${gm.gauge.river ? ` (${esc(gm.gauge.river)})` : ""} · ${PROVIDER_LABEL[gm.gauge.provider]} · ${gm.gauge.distanceKm < 0.1 ? "an der Strecke" : `${gm.gauge.distanceKm.toFixed(1).replace(".", ",")} km von der Linie`}` +
+    ? `<p class="hint"><b>Official gauge:</b> <a href="${gm.gauge.url}" target="_blank" rel="noopener">${esc(gm.gauge.name)}</a>${gm.gauge.river ? ` (${esc(gm.gauge.river)})` : ""} · ${PROVIDER_LABEL[gm.gauge.provider]} · ${gm.gauge.distanceKm < 0.1 ? "on the route" : `${gm.gauge.distanceKm.toFixed(1)} km from the line`}` +
       `${gm.gauge.note ? ` · ${esc(gm.gauge.note)}` : ""}.` +
-      (gm.unverified ? ` <span class="stale">Flusszuordnung ungeprüft (Vergleichsdaten nicht abrufbar) – Gewässername prüfen.</span>` : "") +
-      (!gm.latest ? " Dieser Pegel veröffentlicht keinen Abfluss (nur die Wasserstandsklasse) – für die Wucht-Bewertung bitte einen eigenen Wert eintragen." : "") +
-      `${gm.others.length ? ` Weitere Pegel an der Strecke: ${gm.others.map((o, i) => `<a href="${o.url}" target="_blank" rel="noopener">${esc(o.name)}</a>${o.river && o.river !== gm.gauge.river ? ` (${esc(o.river)})` : ""} ${valueText(o, gm.othersLatest[i])}`).join(", ")}.` : ""}</p>`
-    : `<p class="hint">Kein offizieller Pegel mit Abfluss an dieser Strecke gefunden. Der Wasserstand lässt sich dann nur grob aus Jahreszeit und Regime einschätzen (Spalte „Hinweise“).</p>`;
+      (gm.unverified ? ` <span class="stale">river assignment unverified (comparison data unavailable) – check the river name.</span>` : "") +
+      (!gm.latest ? " This gauge publishes no flow (only the water level class) – for the power rating please enter your own value." : "") +
+      `${gm.others.length ? ` Other gauges on the route: ${gm.others.map((o, i) => `<a href="${o.url}" target="_blank" rel="noopener">${esc(o.name)}</a>${o.river && o.river !== gm.gauge.river ? ` (${esc(o.river)})` : ""} ${valueText(o, gm.othersLatest[i])}`).join(", ")}.` : ""}</p>`
+    : `<p class="hint">No official gauge with flow found on this route. The water level can then only be roughly estimated from season and regime (“Notes”).</p>`;
   const links = (gm ? [] : officialGauges(current.analysis.profile[0].p))
     .map((g) => `<a href="${g.url}" target="_blank" rel="noopener">${g.label}</a>`)
     .join(" · ");
   el.innerHTML =
-    (f.regime ? `<p class="regime"><b>Abflussregime:</b> ${esc(f.regime.text)}</p>` : "") +
+    (f.regime ? `<p class="regime"><b>Flow regime:</b> ${esc(f.regime.text)}</p>` : "") +
     (!gm ? satHtml(current) : "") + // ohne Pegel: Satellit gleich oben
     (f.imagery.length || gm
       ? `<div class="days">${rows}${today}</div>`
-      : `<p class="hint">Keine Bilddaten verfügbar${f.error ? ` (${esc(f.error)})` : ""}.</p>`) +
+      : `<p class="hint">No image data available${f.error ? ` (${esc(f.error)})` : ""}.</p>`) +
     ratio +
     (gm ? satHtml(current) : "") + // mit Pegel: Satellit nach den Messwerten
     // kurz sichtbar: welcher Pegel (bzw. keiner) und Warnungen; alles Weitere eingeklappt
     `<p class="hint">${gm
-      ? `Pegel: <a href="${gm.gauge.url}" target="_blank" rel="noopener">${esc(gm.gauge.name)}</a>${gm.others.length ? ` + ${gm.others.length} weitere` : ""}` +
-        (gm.unverified ? ` · <span class="stale">Flusszuordnung ungeprüft</span>` : "") +
-        (!gm.latest ? " · veröffentlicht keinen Abfluss" : "")
-      : `Kein Pegel mit gemessenem Wert an diesem Fluss – Hinweise aus Jahreszeit, Aufnahmedatum und Regime`}.</p>` +
-    `<details class="more"${f.catchOpen ? " open" : ""}><summary>Pegel &amp; Quellen</summary>` +
+      ? `Gauge: <a href="${gm.gauge.url}" target="_blank" rel="noopener">${esc(gm.gauge.name)}</a>${gm.others.length ? ` + ${gm.others.length} more` : ""}` +
+        (gm.unverified ? ` · <span class="stale">river assignment unverified</span>` : "") +
+        (!gm.latest ? " · publishes no flow" : "")
+      : `No gauge with a measured value on this river – notes from season, capture date and regime`}.</p>` +
+    `<details class="more"${f.catchOpen ? " open" : ""}><summary>Gauges &amp; sources</summary>` +
     cal +
-    `<p class="hint">Luftbild: Datum und Hinweise beziehen sich auf das <b>Detailbild bei stärkster Vergrößerung</b>; beim Herauszoomen zeigt Esri teils andere Aufnahmen (z. B. mit Schnee) – die Kopfzeile warnt dann. ` +
-    `Pegel: nur gemessene Werte offizieller Messstellen am selben Fluss (keine Schätzungen). ` +
-    `Hinweise: übliche Jahreszeit der Region am Aufnahmetag und heute, dazu das Regime grob aus Gletschern und Höhe oberhalb (${catchText(f)}); eine Tendenz, keine Abflussmessung. ` +
-    `${links ? ` Pegel vor Ort nachsehen: ${links}.` : ""}</p></details>`;
+    `<p class="hint">Aerial image: date and notes refer to the <b>detail image at the highest zoom</b>; when you zoom out, Esri sometimes shows other images (e.g. with snow) – the header then warns you. ` +
+    `Gauges: only measured values from official stations on the same river (no estimates). ` +
+    `Notes: typical season of the region on the capture date and today, plus the regime roughly from glaciers and elevation upstream (${catchText(f)}); a tendency, not a flow measurement. ` +
+    `${links ? ` Look up local gauges: ${links}.` : ""}</p></details>`;
   el.querySelector("details.more")?.addEventListener("toggle", (e) => (f.catchOpen = (e.target as HTMLDetailsElement).open));
   const satN = current.sat?.status === "done" ? current.sat.now : null;
   if (satN) el.querySelector("#sat-toggle")?.addEventListener("click", () => void toggleSatImage(satN));
@@ -263,12 +263,12 @@ export function renderFlowInfo() {
   if (gm) {
     const el = document.createElement("button");
     el.className = "gauge-marker";
-    el.innerHTML = `${icon("pegel", 13, "#fff")}<span>Pegel</span>`;
-    el.title = `Offizieller Pegel ${gm.gauge.name}${gm.latest ? ` – ${fmtQ(gm.latest.q)} m³/s` : ""}`;
+    el.innerHTML = `${icon("pegel", 13, "#fff")}<span>Gauge</span>`;
+    el.title = `Official gauge ${gm.gauge.name}${gm.latest ? ` – ${fmtQ(gm.latest.q)} m³/s` : ""}`;
     el.addEventListener("click", (ev) => {
       ev.stopPropagation();
       new maplibregl.Popup({ closeButton: true }).setLngLat([gm.gauge.lon, gm.gauge.lat])
-        .setHTML(`<strong>Pegel ${esc(gm.gauge.name)}</strong>${gm.gauge.river ? `<br>${esc(gm.gauge.river)}` : ""}<br>${valueText(gm.gauge, gm.latest, true)}<br><a href="${gm.gauge.url}" target="_blank" rel="noopener">beim Anbieter ansehen ↗</a>`)
+        .setHTML(`<strong>Gauge ${esc(gm.gauge.name)}</strong>${gm.gauge.river ? `<br>${esc(gm.gauge.river)}` : ""}<br>${valueText(gm.gauge, gm.latest, true)}<br><a href="${gm.gauge.url}" target="_blank" rel="noopener">view at provider ↗</a>`)
         .addTo(map);
     });
     // unterhalb des Punkts, damit Ein-/Ausstieg-Schilder (oberhalb) das Symbol nicht verdecken
@@ -283,9 +283,9 @@ export const IMG_COLORS = ["#e76f51", "#2a9d8f", "#e9c46a", "#9b5de5", "#f15bb5"
 /** Wo gilt das Wetter? Kurzer Text für die Fußnote. */
 export function catchText(f: FlowInfo): string {
   const c = f.catchment;
-  if (!c || c.fallback) return "Umkreis von ~15 km um den Einstieg, Fluss nicht weiter verfolgbar";
+  if (!c || c.fallback) return "radius of ~15 km around the put-in, river could not be traced further";
   const parts = [c.river, ...c.tributaries].filter(Boolean).join(", ");
-  return `Einzugsgebiet oberhalb des Einstiegs: ${parts}`;
+  return `catchment above the put-in: ${parts}`;
 }
 
 export let imgMarkers: maplibregl.Marker[] = [];
@@ -310,8 +310,8 @@ export function drawImageStretches() {
     el.className = "img-marker";
     el.style.background = IMG_COLORS[k % IMG_COLORS.length];
     const c = f.conditions.get(im.date);
-    el.textContent = `B${k + 1} · ${im.date.split("-").reverse().join(".")}${c ? ` · ${c.tendency}` : ""}`;
-    el.title = "Bildabschnitt – Klick zeigt die Hinweise";
+    el.textContent = `B${k + 1} · ${fmtDate(im.date)}${c ? ` · ${c.tendency}` : ""}`;
+    el.title = "Image section – click to show the notes";
     el.addEventListener("click", (e) => {
       e.stopPropagation();
       document.querySelector(`#flow-info .day[data-sec="${k}"]`)?.scrollIntoView({ behavior: "smooth", block: "center" });
@@ -349,12 +349,12 @@ export async function loadSat(a: Analysis) {
 
 function satHtml(c: Cur): string {
   const s = c.sat;
-  const head = `<b>Aktuelles Satellitenbild</b>`;
-  if (!s) return `<div class="sat-now">${head} <span class="hint">wird gesucht …</span></div>`;
-  if (s.status === "error") return `<div class="sat-now">${head} <span class="hint">nicht verfügbar (${s.message.replace(/</g, "&lt;")})</span></div>`;
-  if (!s.now) return `<div class="sat-now">${head} <span class="hint">keine wolkenfreie Sentinel-2-Aufnahme der letzten 60 Tage über dem Fluss</span></div>`;
-  return `<div class="sat-now">${head} <span class="hint">Sentinel-2 vom ${fmtDate(s.now.date)} · 10 m</span> ` +
-    `<button class="ghost sat-btn" id="sat-toggle" type="button">${satShown ? "Bild ausblenden" : "Bild einblenden"}</button></div>`;
+  const head = `<b>Latest satellite image</b>`;
+  if (!s) return `<div class="sat-now">${head} <span class="hint">searching …</span></div>`;
+  if (s.status === "error") return `<div class="sat-now">${head} <span class="hint">not available (${s.message.replace(/</g, "&lt;")})</span></div>`;
+  if (!s.now) return `<div class="sat-now">${head} <span class="hint">no cloud-free Sentinel-2 image over the river in the last 60 days</span></div>`;
+  return `<div class="sat-now">${head} <span class="hint">Sentinel-2, ${fmtDate(s.now.date)} · 10 m</span> ` +
+    `<button class="ghost sat-btn" id="sat-toggle" type="button">${satShown ? "Hide image" : "Show image"}</button></div>`;
 }
 let satShown = false;
 let satFor: SatNow | null = null;

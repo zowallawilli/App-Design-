@@ -16,11 +16,11 @@ export function hazards(): Hazard[] {
   const ww = current.ww?.status === "done" ? current.ww : undefined;
   const out: Hazard[] = [];
   for (const b of ww?.breaks ?? [])
-    out.push({ d: b.d, center: b.center, kind: "kante", title: "mögliche Abbruchkante (Wasserfall, Stufe, Wehr)", text: `${breakText(b)} · Erkennung ${b.confidence} – unbedingt vorher besichtigen` });
+    out.push({ d: b.d, center: b.center, kind: "kante", title: "possible drop (waterfall, ledge, weir)", text: `${breakText(b)} · detection ${b.confidence} – scout before running` });
   // eigene Stelle „Gefahrenstelle“ bzw. „Holz / Baum“ gilt immer (weltweit, ohne Luftbild-Auswertung)
   for (const x of ownOnRoute(OWN_HAZARD_OFF)) {
     if (!isHazardKind(x.l.kind)) continue;
-    out.push({ d: x.at.d, center: x.l.p, kind: "eigene", title: `eigene Stelle: ${labelText(x.l)}`, text: x.l.note ?? "von dir markiert" });
+    out.push({ d: x.at.d, center: x.l.p, kind: "eigene", title: `my spot: ${labelText(x.l)}`, text: x.l.note ?? "marked by you" });
   }
   // 1b) Steilstufe im Höhenmodell, an der das Luftbild deutliches Weißwasser zeigt
   for (const st of a.steps) {
@@ -28,8 +28,8 @@ export function hazards(): Hazard[] {
     const s = (ww?.spots ?? []).find((w) => w.strong && w.d1 >= st.d0 - 50 && w.d0 <= st.d1 + 50);
     if (!s) continue;
     out.push({
-      d: s.dPeak, center: s.center, kind: "stufe-weiss", title: "Stufe mit Weißwasser",
-      text: `${st.drop.toFixed(0)} m Höhenverlust auf ${Math.round(st.d1 - st.d0)} m im Höhenmodell und im Luftbild deutliches Weißwasser (${Math.round(s.peakFrac * 100)} % der Wasserfläche) – möglicher Katarakt, Wasserfall oder Wehr; vorher besichtigen`,
+      d: s.dPeak, center: s.center, kind: "stufe-weiss", title: "drop with whitewater",
+      text: `${st.drop.toFixed(0)} m elevation loss over ${Math.round(st.d1 - st.d0)} m in the elevation model and clear whitewater in the aerial image (${Math.round(s.peakFrac * 100)} % of the water surface) – possible cataract, waterfall or weir – scout first`,
     });
   }
   // 2) nicht einsehbar: mit offenem Orthofoto nur dort, wo auch das hochaufgelöste Bild kein Wasser zeigt
@@ -55,8 +55,8 @@ export function hazards(): Hazard[] {
       const mid = (d0 + d1) / 2;
       const center = a.profile.reduce((b, q) => (Math.abs(q.d - mid) < Math.abs(b.d - mid) ? q : b)).p;
       out.push({
-        d: mid, center, kind: "uneinsehbar", title: "nicht einsehbar – mögliche Klamm",
-        text: `km ${(d0 / 1000).toFixed(2)}–${(d1 / 1000).toFixed(2)}: Fluss ${ww?.bins ? "auch im hochaufgelösten Luftbild" : "im Satellitenbild"} nicht sichtbar, Tal eng und beidseitig steil, Gefälle bis ${g.toFixed(0)} m/km${step ? `, Stufe ${step.drop.toFixed(0)} m im Höhenmodell` : ""} – Verlauf, Befahrbarkeit, Ausstiege und Umtragen vor Ort klären`,
+        d: mid, center, kind: "uneinsehbar", title: "not visible – possible slot canyon",
+        text: `km ${(d0 / 1000).toFixed(2)}–${(d1 / 1000).toFixed(2)}: river not visible ${ww?.bins ? "even in the high-resolution aerial image" : "in the satellite image"}, valley narrow and steep on both sides, gradient up to ${g.toFixed(0)} m/km${step ? `, ${step.drop.toFixed(0)} m drop in the elevation model` : ""} – check course, runnability, exits and portages on site`,
       });
     }
   }
@@ -66,11 +66,11 @@ export function hazards(): Hazard[] {
 export function renderHazards() {
   const list = $("hz-list");
   const hz = hazards();
-  list.innerHTML = hz.length ? "" : `<li class="hint">Keine Gefahrenstellen gefunden.</li>`;
+  list.innerHTML = hz.length ? "" : `<li class="hint">No hazards found.</li>`;
   hz.forEach((h, i) => {
     const li = document.createElement("li");
     const b = document.createElement("button");
-    b.innerHTML = `<span class="id ww-id" style="background:#d62828">${WAVE_SVG("#fff", 14)}</span><span>Gefahrenstelle · ${h.title} · km ${(h.d / 1000).toFixed(2)}</span><span class="meta">${h.text}</span>`;
+    b.innerHTML = `<span class="id ww-id" style="background:#d62828">${WAVE_SVG("#fff", 14)}</span><span>Hazard · ${h.title} · km ${(h.d / 1000).toFixed(2)}</span><span class="meta">${h.text}</span>`;
     b.addEventListener("click", () => focusHazard(i));
     li.appendChild(b);
     list.appendChild(li);
@@ -79,8 +79,8 @@ export function renderHazards() {
     el.className = "hz-marker";
     el.style.cssText = "background:#d62828;width:26px;height:26px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 2px #d62828,0 1px 4px #0009;padding:0;cursor:pointer;display:grid;place-items:center";
     el.innerHTML = WAVE_SVG("#fff", 16);
-    el.setAttribute("aria-label", "Gefahrenstelle");
-    el.title = `Gefahrenstelle km ${(h.d / 1000).toFixed(2)}: ${h.title} – ${h.text}`;
+    el.setAttribute("aria-label", "Hazard");
+    el.title = `Hazard km ${(h.d / 1000).toFixed(2)}: ${h.title} – ${h.text}`;
     el.addEventListener("click", (ev) => { ev.stopPropagation(); focusHazard(i); });
     markers.push(new maplibregl.Marker({ element: el }).setLngLat(h.center).addTo(map));
   });
@@ -121,19 +121,19 @@ export function renderOsm() {
   const list = $("osm-list");
   const o = current?.osm;
   list.innerHTML = "";
-  if (!o || o.status === "loading") list.innerHTML = `<li class="hint loading-inline"><span class="spin"></span> Wird aus OpenStreetMap geladen …</li>`;
-  else if (o.status === "off") list.innerHTML = `<li class="hint">Ausgeschaltet (Analyse-Parameter).</li>`;
+  if (!o || o.status === "loading") list.innerHTML = `<li class="hint loading-inline"><span class="spin"></span> Loading from OpenStreetMap …</li>`;
+  else if (o.status === "off") list.innerHTML = `<li class="hint">Switched off (analysis settings).</li>`;
   else if (o.status === "error") {
-    list.innerHTML = `<li class="hint">${o.message ?? "OpenStreetMap nicht erreichbar"} <button class="ghost osm-retry">Erneut laden</button></li>`;
+    list.innerHTML = `<li class="hint">${o.message ?? "OpenStreetMap unreachable"} <button class="ghost osm-retry">Reload</button></li>`;
     list.querySelector(".osm-retry")?.addEventListener("click", () => current && void loadOsm(current.analysis, runId));
   }
-  else if (!o.places.length) list.innerHTML = `<li class="hint">An dieser Strecke ist in OSM nichts eingetragen (Stromschnelle, Wehr, Wasserfall, Ein-/Ausstieg) – das heißt nicht, dass dort nichts ist.</li>`;
+  else if (!o.places.length) list.innerHTML = `<li class="hint">Nothing is mapped in OSM along this route (rapid, weir, waterfall, access point) – that does not mean there is nothing there.</li>`;
   o?.places.forEach((q, i) => {
     const st = OSM_KIND[q.kind];
     const li = document.createElement("li");
     const b = document.createElement("button");
     b.innerHTML = `<span class="id ww-id" style="background:${st.color};border-radius:5px;font-size:9px;color:#fff">${OSM_ICON(q)}</span><span>${osmPlaceText(q)} · ${kmTxt(q.d)}</span>` +
-      `<span class="meta">aus OSM, nicht geprüft${q.note ? ` · ${escapeHtml(q.note)}` : ""}${q.offset > 60 ? ` · ${Math.round(q.offset)} m neben dem Fluss` : ""}</span>`;
+      `<span class="meta">from OSM, unverified${q.note ? ` · ${escapeHtml(q.note)}` : ""}${q.offset > 60 ? ` · ${Math.round(q.offset)} m off the river` : ""}</span>`;
     b.addEventListener("click", () => focusOsm(i));
     li.appendChild(b);
     const ln = document.createElement("a");
@@ -141,15 +141,15 @@ export function renderOsm() {
     ln.target = "_blank";
     ln.rel = "noopener";
     ln.className = "hint osm-link";
-    ln.textContent = "in OSM ansehen ↗";
+    ln.textContent = "view in OSM ↗";
     li.appendChild(ln);
     list.appendChild(li);
     const el = document.createElement("button");
     el.className = "osm-marker";
     el.style.background = st.color;
     el.innerHTML = OSM_ICON(q);
-    el.setAttribute("aria-label", `${st.text} aus OpenStreetMap`);
-    el.title = `${osmPlaceText(q)} · ${kmTxt(q.d)} – aus OpenStreetMap, nicht geprüft${q.note ? ` (${q.note})` : ""}`;
+    el.setAttribute("aria-label", `${st.text} from OpenStreetMap`);
+    el.title = `${osmPlaceText(q)} · ${kmTxt(q.d)} – from OpenStreetMap, unverified${q.note ? ` (${q.note})` : ""}`;
     el.addEventListener("click", (ev) => { ev.stopPropagation(); focusOsm(i); });
     markers.push(new maplibregl.Marker({ element: el }).setLngLat(q.p).addTo(map));
   });
@@ -174,11 +174,11 @@ export function resetTourIndex() {
 export function tourStops() {
   if (!current) return [];
   const stops = [
-    ...hazards().map((h, i) => ({ d: h.d, label: `Gefahrenstelle · ${h.title}`, go: () => focusHazard(i) })),
+    ...hazards().map((h, i) => ({ d: h.d, label: `Hazard · ${h.title}`, go: () => focusHazard(i) })),
     ...(current.narrows?.features ?? []).map((f, i) => ({ d: (f.d0 + f.d1) / 2, label: f.title, go: () => focusNarrow(i) })),
-    ...(current.ww?.spots ?? []).flatMap((w, i) => (w.hazard || w.own ? [] : [{ d: w.dPeak, label: "Schwallstelle", go: () => focusWw(i) }])),
-    ...ownOnRoute().flatMap((x) => (isHazardKind(x.l.kind) && x.at.offset <= OWN_HAZARD_OFF ? [] : [{ d: x.at.d, label: `Eigene Stelle · ${labelText(x.l)}`, go: () => { map.flyTo({ center: x.l.p, zoom: DETAIL_ZOOM, duration: 900 }); chart?.highlight(x.at.d); } }])),
-    ...(current.osm?.places ?? []).map((o, i) => ({ d: o.d, label: `${osmPlaceText(o)} (OSM, nicht geprüft)`, go: () => focusOsm(i) })),
+    ...(current.ww?.spots ?? []).flatMap((w, i) => (w.hazard || w.own ? [] : [{ d: w.dPeak, label: "Rapid", go: () => focusWw(i) }])),
+    ...ownOnRoute().flatMap((x) => (isHazardKind(x.l.kind) && x.at.offset <= OWN_HAZARD_OFF ? [] : [{ d: x.at.d, label: `My spot · ${labelText(x.l)}`, go: () => { map.flyTo({ center: x.l.p, zoom: DETAIL_ZOOM, duration: 900 }); chart?.highlight(x.at.d); } }])),
+    ...(current.osm?.places ?? []).map((o, i) => ({ d: o.d, label: `${osmPlaceText(o)} (OSM, unverified)`, go: () => focusOsm(i) })),
   ];
   return stops.sort((x, y) => x.d - y.d);
 }

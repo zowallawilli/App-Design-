@@ -18,11 +18,11 @@ import { DETAIL_ZOOM } from "../ui/places";
 export const WW_STYLE = (s: WhitewaterSpot) => (s.hazard || s.own?.kind === "gefahr" ? "#d62828" : s.own && !s.area ? "#2a9d8f" : "#0077b6");
 
 export const breakText = (b: Breakline) =>
-  `Weißwasser/Gischt setzt schlagartig ein (${Math.round(b.above * 100)} % → ${Math.round(b.below * 100)} % der Flussmitte), Höhenmodell ${b.drop.toFixed(0)} m Höhenverlust`;
+  `whitewater/spray starts abruptly (${Math.round(b.above * 100)} % → ${Math.round(b.below * 100)} % of the river centre), elevation model ${b.drop.toFixed(0)} m elevation loss`;
 
 export const kmRange = (s: WhitewaterSpot) => `km ${(s.d0 / 1000).toFixed(2)}–${(s.d1 / 1000).toFixed(2)}`;
 
-export const OPEN_SOURCES_TEXT = "Ausgewertet werden nur offen lizenzierte Orthofotos: Österreich (basemap.at), Slowenien (GURS DOF 2023), USA (NAIP), Island (NÁTT, nur Teile). Esri, Google, Apple u. a. dürfen nur angezeigt werden; Sentinel-2 ist für Stromschnellen zu grob.";
+export const OPEN_SOURCES_TEXT = "Only openly licensed orthophotos are analysed: Austria (basemap.at), Slovenia (GURS DOF 2023), USA (NAIP), Iceland (NÁTT, partly). Esri, Google, Apple etc. may only be displayed; Sentinel-2 is too coarse for rapids.";
 
 export const wwCache = new Map<string, WwState>();
 
@@ -52,10 +52,10 @@ export async function runWhitewater(a: Analysis, id: number) {
   try {
     const strip = await sampleStrip(line, source, browserDecoder, {
       maxTiles: 6000,
-      onProgress: (done, total) => progress(`Weißwasser-Suche im Orthofoto: Bildkacheln ${done}/${total} …`),
+      onProgress: (done, total) => progress(`Whitewater search in the orthophoto: image tiles ${done}/${total} …`),
     });
     if (id !== runId || current?.analysis !== a) return;
-    progress("Weißwasser-Suche: Auswertung …");
+    progress("Whitewater search: analysing …");
     await new Promise((r) => setTimeout(r, 0));
     const prof = whitewaterProfile(strip);
     const zm = monotoneDecreasing(a.profile.map((p) => p.floor));
@@ -69,7 +69,7 @@ export async function runWhitewater(a: Analysis, id: number) {
     const fine = new ElevationSampler(compositeTileLoader(demSource()), 15);
     const zf = new Map<number, (d: number) => number>();
     for (const c of cands) {
-      progress(`Gefahrenstellen: Höhenverlust an möglicher Kante km ${(c.d / 1000).toFixed(2)} …`);
+      progress(`Hazards: elevation loss at possible drop km ${(c.d / 1000).toFixed(2)} …`);
       zf.set(c.i, await localProfile(strip, c, (pts) => fine.elevations(pts)).catch(() => zAt));
     }
     const breaks = findBreaklines(strip, zAt, undefined, cands, (c, d) => (zf.get(c.i) ?? zAt)(d));
@@ -110,10 +110,10 @@ export function wwImageAt(d: number): { date: string; measured?: number; tendenc
 }
 
 export const WATER_HINT: Record<Conditions["tendency"], string> = {
-  "eher niedrig": "Bild vermutlich bei eher niedrigem Wasserstand – bei mehr Wasser können weitere Schwälle entstehen, Blöcke liegen frei.",
-  "unauffällig": "Wasserstand beim Bildflug laut Wetter und Jahreszeit unauffällig.",
-  "eher erhöht": "Bild vermutlich bei eher erhöhtem Wasserstand – Weißwasser eher ausgeprägt.",
-  "eher hoch": "Bild vermutlich bei hohem Wasserstand – Weißwasser stark ausgeprägt, bei Normalwasser ruhiger.",
+  "rather low": "Image probably taken at rather low water – more rapids may form at higher flows; boulders are exposed.",
+  "normal": "Water level at the time of the image was normal for the weather and season.",
+  "slightly high": "Image probably taken at slightly high water – whitewater more pronounced than usual.",
+  "high": "Image probably taken at high water – whitewater very pronounced, calmer at normal flow.",
 };
 
 export function renderWhitewater(a: Analysis) {
@@ -124,40 +124,40 @@ export function renderWhitewater(a: Analysis) {
   $<HTMLElement>("ww-sens").parentElement!.hidden = !(ww?.status === "done" && ww.bins && imageUsable(ww.bins));
   list.innerHTML = "";
   if (!ww || ww.status === "loading") {
-    list.innerHTML = `<li class="hint">${ww ? `Wird im Orthofoto (${ww.source?.name}) gesucht …` : "Wird berechnet …"}</li>`;
+    list.innerHTML = `<li class="hint">${ww ? `Searching in the orthophoto (${ww.source?.name}) …` : "Computing …"}</li>`;
     meta.textContent = "";
   } else if (ww.status === "off") {
-    list.innerHTML = `<li class="hint">Ausgeschaltet (Analyse-Parameter).</li>`;
+    list.innerHTML = `<li class="hint">Switched off (analysis settings).</li>`;
     meta.textContent = "";
   } else if (ww.status === "none") {
-    list.innerHTML = `<li class="hint ww-noimg"><b>Kein auswertbares Luftbild für diese Region</b> – Schwälle bitte selbst im Luftbild prüfen (◀ ▶, „Schärfer ↗“).</li>`;
-    meta.textContent = `Das angezeigte Luftbild darf nur angezeigt, nicht ausgewertet werden; Gefälle und Schluchten bleiben als Indikatoren. ${OPEN_SOURCES_TEXT}`;
+    list.innerHTML = `<li class="hint ww-noimg"><b>No analysable aerial image for this region</b> – please check rapids yourself in the aerial image (◀ ▶, “Sharper ↗”).</li>`;
+    meta.textContent = `The displayed aerial image may only be shown, not analysed; gradient and gorges remain as indicators. ${OPEN_SOURCES_TEXT}`;
   } else if (ww.status === "error") {
-    list.innerHTML = `<li class="hint">Weißwasser-Suche fehlgeschlagen: ${ww.message}</li>`;
+    list.innerHTML = `<li class="hint">Whitewater search failed: ${ww.message}</li>`;
     meta.textContent = "";
   } else if (ww.bins && !imageUsable(ww.bins)) {
-    list.innerHTML = `<li class="hint ww-noimg"><b>Offenes Luftbild deckt diese Strecke nicht ab</b> – Schwälle bitte selbst im Luftbild prüfen (◀ ▶, „Schärfer ↗“).</li>`;
-    meta.textContent = `${ww.source?.name ?? "Bildquelle"}: ohne Bilddaten an dieser Strecke (z. B. außerhalb des Mosaiks). ${OPEN_SOURCES_TEXT}`;
+    list.innerHTML = `<li class="hint ww-noimg"><b>Open aerial imagery does not cover this route</b> – please check rapids yourself in the aerial image (◀ ▶, “Sharper ↗”).</li>`;
+    meta.textContent = `${ww.source?.name ?? "Image source"}: no image data on this route (e.g. outside the mosaic). ${OPEN_SOURCES_TEXT}`;
   } else {
-    if (!ww.spots.length) list.innerHTML = `<li class="hint">Keine Stellen über der Schwelle (${effParams().spotDensity.toFixed(1).replace(".", ",")} m² Weißwasser je Flussmeter, Empfindlichkeit ${wwSensitivity}).</li>`;
+    if (!ww.spots.length) list.innerHTML = `<li class="hint">No spots above the threshold (${effParams().spotDensity.toFixed(1)} m² whitewater per metre of river, sensitivity ${wwSensitivity}).</li>`;
     ww.spots.forEach((s, i) => {
       const li = document.createElement("li");
       const b = document.createElement("button");
       b.innerHTML =
-        `<span class="id ww-id" style="background:${WW_STYLE(s)}">${WAVE_SVG("#fff", 14)}</span><span>${s.hazard || s.own?.kind === "gefahr" ? "Gefahrenstelle" : "Schwallstelle"} · ${kmRange(s)}${s.own ? " ✓" : ""}</span>` +
-        `<span class="meta">${s.area ? `${Math.round(s.area)} m² Weißwasser · ${Math.round(s.peakFrac * 100)} % der Wasserfläche` : "nur eigene Markierung"}${s.notes.length ? ` · ${s.notes.map((n) => n.replace(/ \(~?\d+ % der üblichen Breite\)/, "")).join(" · ")}` : ""}</span>`;
+        `<span class="id ww-id" style="background:${WW_STYLE(s)}">${WAVE_SVG("#fff", 14)}</span><span>${s.hazard || s.own?.kind === "gefahr" ? "Hazard" : "Rapid"} · ${kmRange(s)}${s.own ? " ✓" : ""}</span>` +
+        `<span class="meta">${s.area ? `${Math.round(s.area)} m² whitewater · ${Math.round(s.peakFrac * 100)} % of the water surface` : "your marker only"}${s.notes.length ? ` · ${s.notes.map((n) => n.replace(/ \(~?\d+ % of the usual width\)/, "")).join(" · ")}` : ""}</span>`;
       b.addEventListener("click", () => focusWw(i));
       li.appendChild(b);
       list.appendChild(li);
     });
     const img = wwImageAt(a.length / 2) ?? wwImageAt(0);
     meta.innerHTML =
-      `Quelle: ${ww.source!.name} (${ww.source!.license}, ${ww.source!.attribution}), Bilddaten für ${Math.round((ww.coverage ?? 0) * 100)} % der Strecke. ` +
+      `Source: ${ww.source!.name} (${ww.source!.license}, ${ww.source!.attribution}), image data for ${Math.round((ww.coverage ?? 0) * 100)} % of the route. ` +
       (img
-        ? `Aufnahmetag ${fmtDate(img.date)} (laut Metadaten desselben Bildflugs)${img.measured !== undefined ? `, am Pegel gemessen ${fmtQ1(img.measured)} m³/s` : ""}. ` +
+        ? `Captured ${fmtDate(img.date)} (according to the metadata of the same flight)${img.measured !== undefined ? `, measured at the gauge ${fmtQ1(img.measured)} m³/s` : ""}. ` +
           (img.tendency ? `${WATER_HINT[img.tendency]} ` : "")
-        : current?.flow ? "Aufnahmetag unbekannt – Wasserstand beim Bildflug nicht bestimmbar. " : "") +
-      `Weißwasser hängt stark vom Abfluss ab; markiert werden helle, körnige Flächen im Wasser (auch Wehre). Ein Indikator, keine Schwierigkeitsbewertung – Stellen vor Ort besichtigen.`;
+        : current?.flow ? "Capture date unknown – water level at the time of the image cannot be determined. " : "") +
+      `Whitewater depends strongly on flow; bright, grainy areas in the water are marked (including weirs). An indicator, not a difficulty rating – scout the spots on site.`;
   }
   // Marker (im Modus „Stellen markieren“ verschieb- und bearbeitbar)
   wwMarkers.length = 0; // Liste wird in main.ts geteilt – leeren statt neu zuweisen
@@ -167,8 +167,8 @@ export function renderWhitewater(a: Analysis) {
     el.className = "ww-marker";
     el.style.cssText = `background:${WW_STYLE(s)};width:24px;height:24px;border-radius:50%;border:2px solid #fff;box-shadow:0 1px 3px #0008;padding:0;cursor:pointer;display:grid;place-items:center`;
     el.innerHTML = WAVE_SVG("#fff", 15);
-    el.setAttribute("aria-label", s.hazard ? "Gefahrenstelle" : "Schwallstelle");
-    el.title = `${s.hazard ? "Gefahrenstelle" : "Schwallstelle"} ${kmRange(s)}: Weißwasser im Luftbild ${Math.round(s.area)} m²${s.notes.length ? `, ${s.notes.join(", ")}` : ""}`;
+    el.setAttribute("aria-label", s.hazard ? "Hazard" : "Rapid");
+    el.title = `${s.hazard ? "Hazard" : "Rapid"} ${kmRange(s)}: whitewater in the aerial image ${Math.round(s.area)} m²${s.notes.length ? `, ${s.notes.join(", ")}` : ""}`;
     const mk = new maplibregl.Marker({ element: el, draggable: mode === "ww-label" }).setLngLat(s.center).addTo(map);
     let dragged = false;
     el.addEventListener("click", (ev) => {
@@ -192,12 +192,12 @@ export function focusWw(i: number) {
   chart?.highlight(s.dPeak);
 }
 
-export const SENS_TEXT = (v: number) => (v <= 2 ? "nur große Schwälle" : v <= 4 ? "eher große" : v === 5 ? "Standard" : v <= 7 ? "auch kleinere" : "auch kleine");
+export const SENS_TEXT = (v: number) => (v <= 2 ? "large rapids only" : v <= 4 ? "mostly large" : v === 5 ? "default" : v <= 7 ? "smaller ones too" : "small ones too");
 
 export function renderSensitivity() {
   $<HTMLInputElement>("ww-sens").value = String(wwSensitivity);
   const w = current?.ww?.bins ? typicalWidth(current.ww.bins) : null;
-  $("ww-sens-out").textContent = `${SENS_TEXT(wwSensitivity)}${w ? ` · Fluss ~${Math.round(w)} m breit${Math.abs(widthFactor(w) - 1) > 0.02 ? ` (Schwelle ×${widthFactor(w).toFixed(2).replace(".", ",")})` : ""}` : ""}`;
+  $("ww-sens-out").textContent = `${SENS_TEXT(wwSensitivity)}${w ? ` · river ~${Math.round(w)} m wide${Math.abs(widthFactor(w) - 1) > 0.02 ? ` (threshold ×${widthFactor(w).toFixed(2)})` : ""}` : ""}`;
 }
 
 /** sichtbare Rückmeldung zu Lernen/Upload (bleibt stehen, bis zur nächsten Aktion) */

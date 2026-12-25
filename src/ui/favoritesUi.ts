@@ -18,8 +18,8 @@ export function favSource(t: TourItem | undefined): FavSrc | null {
 export function toggleFavorite(f: FavSrc) {
   const old = findFavorite(favs, f.line);
   favs = old ? removeFavorite(favs, old.id) : addFavorite(favs, { name: f.name, line: f.line, edit: f.edit, source: f.source, literature: f.literature });
-  if (!saveFavorites(favs)) setStatus("Favoriten konnten im Browser nicht gespeichert werden (privater Modus/Speicher voll).", true);
-  else setStatus(old ? `„${f.name}“ aus den Favoriten entfernt.` : `„${f.name}“ zu den Favoriten hinzugefügt.`);
+  if (!saveFavorites(favs)) setStatus("Favourites could not be saved in the browser (private mode / storage full).", true);
+  else setStatus(old ? `“${f.name}” removed from favourites.` : `“${f.name}” added to favourites.`);
   renderFavs();
   renderTour();
   // eindeutiger Name: Ein- und Ausstiegsort dazu (Referenznamen mit „·“ haben sie schon)
@@ -46,28 +46,28 @@ export function updateFavToggle() {
   const on = !!f && !!findFavorite(favs, f.line);
   btn.classList.toggle("on", on);
   btn.textContent = on ? "★" : "☆";
-  btn.title = on ? "Aus den Favoriten entfernen" : "Zu den Favoriten hinzufügen";
+  btn.title = on ? "Remove from favourites" : "Add to favourites";
 }
 
 export function renderFavs() {
   const list = $("fav-list");
   list.innerHTML = "";
   if (!favs.length) {
-    list.innerHTML = `<li class="hint">Noch keine Favoriten – analysierten Abschnitt mit ☆ hinzufügen.</li>`;
+    list.innerHTML = `<li class="hint">No favourites yet – add an analysed section with ☆.</li>`;
   }
   for (const f of favs) {
     const li = document.createElement("li");
     const b = document.createElement("button");
     b.className = "ghost fav-load";
-    b.title = "Abschnitt neu analysieren und an die Tour anhängen";
-    b.innerHTML = `<b>${escapeHtml(f.name)}</b><span class="meta">${fmtKm(f.lengthM)}${f.literature ? ` · ${escapeHtml(f.literature)}` : ""} · ▶ analysieren</span>`;
+    b.title = "Re-analyse the section and append it to the trip";
+    b.innerHTML = `<b>${escapeHtml(f.name)}</b><span class="meta">${fmtKm(f.lengthM)}${f.literature ? ` · ${escapeHtml(f.literature)}` : ""} · ▶ analyse</span>`;
     b.addEventListener("click", () => void loadFavorite(f));
     const ren = document.createElement("button");
     ren.className = "ghost fav-ren";
-    ren.title = "Umbenennen";
+    ren.title = "Rename";
     ren.textContent = "✎";
     ren.addEventListener("click", () => {
-      const n = prompt("Name des Favoriten:", f.name);
+      const n = prompt("Favourite name:", f.name);
       if (n === null || !n.trim()) return;
       favs = renameFavorite(favs, f.id, n);
       saveFavorites(favs);
@@ -75,10 +75,10 @@ export function renderFavs() {
     });
     const del = document.createElement("button");
     del.className = "ghost fav-del";
-    del.title = "Aus den Favoriten löschen";
+    del.title = "Delete from favourites";
     del.textContent = "✕";
     del.addEventListener("click", () => {
-      if (!confirm(`„${f.name}“ aus den Favoriten löschen?`)) return;
+      if (!confirm(`Delete “${f.name}” from favourites?`)) return;
       favs = removeFavorite(favs, f.id);
       saveFavorites(favs);
       renderFavs();

@@ -27,7 +27,7 @@ export function metadataService(fetchFn: typeof fetch = fetch): Promise<string> 
       .then((r) => r.json())
       .then((d: { services: { name: string }[] }) => {
         const names = d.services.map((s) => s.name).filter((n) => /^World_Imagery_Metadata_\d{4}_r\d+$/.test(n)).sort();
-        if (!names.length) throw new Error("Keine Bild-Metadaten gefunden");
+        if (!names.length) throw new Error("no image metadata found");
         return `${META_ROOT}/${names[names.length - 1]}/MapServer`;
       });
     serviceUrl.catch(() => (serviceUrl = null));
@@ -63,7 +63,7 @@ export async function imageryAt(p: LngLat, zoom: number | "max" = "max", fetchFn
       for (let attempt = 0; attempt < 2; attempt++) {
         try {
           const d = (await (await fetchFn(url)).json()) as { error?: unknown; features?: { attributes: Record<string, string | number> }[] };
-          if (d.error) throw new Error("Esri-Metadaten: Fehler");
+          if (d.error) throw new Error("Esri metadata: error");
           return d.features?.map((f) => f.attributes) ?? [];
         } catch {
           if (attempt === 0) await new Promise((r) => setTimeout(r, 800));
@@ -124,7 +124,7 @@ export async function imageryAtMany(points: LngLat[], fetchFn: typeof fetch = fe
       });
       const res = await fetchFn(`${base}/${l}/query?${q}`);
       const d = (await res.json()) as { error?: unknown; features?: { attributes: Attrs; geometry?: { rings: number[][][] } }[] };
-      if (d.error || !d.features) throw new Error("Esri-Metadaten: Sammelabfrage fehlgeschlagen");
+      if (d.error || !d.features) throw new Error("Esri metadata: batch query failed");
       return d.features;
     }),
   );
