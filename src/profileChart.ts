@@ -47,7 +47,7 @@ export function renderProfile(
   const STRIP = stretches.length ? 18 : 0;
   const m = { l: 48, r: 12, t: 18, b: 34 + STRIP };
   const iw = W - m.l - m.r, ih = H - m.t - m.b;
-  const svg = el("svg", { width: W, height: H, viewBox: `0 0 ${W} ${H}`, class: "profile-svg", role: "img", "aria-label": "Longitudinal profile" }, container);
+  const svg = el("svg", { width: W, height: H, viewBox: `0 0 ${W} ${H}`, class: "profile-svg", role: "img", "aria-label": "Elevation profile" }, container);
 
   const zs = a.profile.flatMap((p) => [p.z, p.floor]);
   let zMin = Math.min(...zs), zMax = Math.max(...zs);

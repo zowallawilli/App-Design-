@@ -265,8 +265,8 @@ export async function updateImageDate() {
     const other = info && ref && ref.date !== info.date;
     el.textContent = info
       ? `${info.date ? `Image: ${fmtDate(info.date)}` : "Overview image without capture date"} · ${info.resolution} m · ${info.provider}${cond ? ` · water level ${cond.tendency}` : ""}` +
-        (other ? ` · ⚠ different image than the detail view (gauge/water level info refers to ${fmtDate(ref!.date)}) – zoom in` : "") +
-        (capped ? " · Esri only upscaled here – possibly sharper at Google/Apple ↗" : "")
+        (other ? ` · ⚠ different image from the detail view (gauge/water level info refers to ${fmtDate(ref!.date)}) – zoom in` : "") +
+        (capped ? " · Esri imagery only upscaled here – Google/Apple may be sharper ↗" : "")
       : "";
     el.classList.toggle("warn", !!other);
   } catch {
@@ -435,9 +435,9 @@ const MODE_HELP: Record<Mode, string> = {
   "route-out": "Click the take-out – the river course in between is traced automatically and added as another section of the trip (previous rivers are kept).",
   "hike-a": "Hike route: click the start point.",
   "hike-b": "Hike route: click the end point – the app finds the route with the shortest walking time (prefers paths, avoids steep slopes, bogs and river crossings without a bridge).",
-  draw: "Own hiking track: click into the map point by point. Double-click or “Done” finishes. Esc cancels.",
-  "ww-label": "My spots: click into the map to add a spot (type, class, note). Click a spot = edit/delete, drag = move. Click beside the window to close it. Saved in this browser, included in the GPX. Esc or “My spots” again ends the mode.",
-  wave: "Zoom far into the aerial image and click the crests of a wave train one after another (at least 3) – across the crests, i.e. in flow direction. Double-click or “Finish measurement” evaluates. Esc cancels.",
+  draw: "Own hiking track: click on the map point by point. Double-click or “Done” finishes. Esc cancels.",
+  "ww-label": "My spots: click on the map to add a spot (type, class, note). Click a spot = edit/delete, drag = move. Click beside the window to close it. Saved in this browser, included in the GPX. Esc or “My spots” again ends the mode.",
+  wave: "Zoom far into the aerial image and click the crests of a wave train one after another (at least 3) – across the crests, i.e. along the flow. Double-click or “Finish measurement” evaluates. Esc cancels.",
 };
 
 export function setMode(m: Mode) {
@@ -873,7 +873,7 @@ export function showResults() {
     const st = NARROW_STYLE[f.kind];
     const li = document.createElement("li");
     const b = document.createElement("button");
-    const short = f.detail.replace(/ · \d+ indications: [^·]+?(?= ·|$)/, "").replace(" · check portage/exit, be sure to scout", " · scout");
+    const short = f.detail.replace(/ · \d+ indications: [^·]+?(?= ·|$)/, "").replace(" · check portage/exit, scout first", " · scout");
     b.innerHTML = `<span class="id" style="color:${st.color === "#111111" ? "var(--fg)" : st.color}">${st.letter}</span><span>${f.title}</span><span class="meta">${short}</span>`;
     b.title = f.detail;
     b.addEventListener("click", () => focusNarrow(i));
@@ -1184,14 +1184,14 @@ function finishWave() {
         measuredQ !== undefined
           ? `flow on capture date ${current.flow.gauge!.gauge.estimate ? "≈" : ""} ${measuredQ.toFixed(measuredQ < 10 ? 1 : 0)} m³/s (${current.flow.gauge!.gauge.estimate ? "estimated from neighbouring gauges" : "measured"}, gauge ${current.flow.gauge!.gauge.name})`
           : c
-            ? `no gauge reading on capture date – water level by weather/season ${c.tendency}`
+            ? `no gauge reading on capture date – water level from weather/season: ${c.tendency}`
             : "";
     }
   }
   const html =
     `<strong>Wave spacing avg. ${lambda.toFixed(1)} m</strong> (${pts.length} crests, spread ${spread.toFixed(1)} m)<br>` +
     `→ current ≈ <b>${vTxt} m/s</b> (${(vr.min * 3.6).toFixed(0)}${vr.max - vr.min < 0.15 ? "" : `–${(vr.max * 3.6).toFixed(0)}`} km/h, depending on water depth ${f1(WAVE_DEPTHS[0])}–${f1(WAVE_DEPTHS[1])} m)<br>` +
-    (vr.shallowMatters ? `<span style="color:var(--muted)">Long waves: in shallow water rather slower (lower value).</span><br>` : "") +
+    (vr.shallowMatters ? `<span style="color:var(--muted)">Long waves: in shallow water the current tends to be slower (lower value).</span><br>` : "") +
     `wave height at most ≈ ${(lambda / 7).toFixed(1)} m (steeper waves break)<br>` +
     `<span style="color:var(--muted)">Applies to standing waves, measured across the crests. ${img ? `Image ${img}` : ""}${imgFlow ? ` · ${imgFlow}` : ""}</span>`;
   new maplibregl.Popup({ maxWidth: "320px" }).setLngLat(pts[pts.length - 1]).setHTML(html).addTo(map);
@@ -1234,7 +1234,7 @@ async function finishDraw() {
     setStatus("Own hiking track created – drag waypoints, click the line = insert waypoint.");
   } catch (e) {
     setBusy(false);
-    setStatus(`Wandertrack: ${(e as Error).message}`, true);
+    setStatus(`Hiking track: ${(e as Error).message}`, true);
   }
 }
 $("finish-draw").addEventListener("click", () => void finishDraw());

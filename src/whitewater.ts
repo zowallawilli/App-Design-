@@ -77,7 +77,7 @@ export const ORTHO_SOURCES: OrthoSource[] = [
   {
     id: "basemap-at",
     name: "basemap.at orthophoto (Austria)",
-    attribution: "Orthofoto: basemap.at",
+    attribution: "Orthophoto: basemap.at",
     license: "CC BY 4.0",
     year: "per image imprint",
     resolution: 0.4,
@@ -138,7 +138,7 @@ ORTHO_SOURCES.push({
   id: "naip",
   name: "NAIP (USA)",
   attribution: "USDA Farm Service Agency, NAIP; USGS The National Map",
-  license: "gemeinfrei (Public Domain)",
+  license: "Public domain",
   year: "varies by state",
   resolution: 0.6,
   esriMatch: /NAIP|USDA|FSA/i,

@@ -18,11 +18,11 @@ export interface GradientClass {
  */
 export const GRADIENT_CLASSES: GradientClass[] = [
   { id: "flat", min: 0, label: "< 3 m/km · flat", hint: "mostly flatwater, no whitewater", color: "#2b83ba" },
-  { id: "moderate", min: 3, label: "3–8 m/km · moderate", hint: "mostly Class I", color: "#64bc9c" },
-  { id: "marked", min: 8, label: "8–15 m/km · marked", hint: "mostly Class II", color: "#c7e57e" },
+  { id: "moderate", min: 3, label: "3–8 m/km · gentle", hint: "mostly Class I", color: "#64bc9c" },
+  { id: "marked", min: 8, label: "8–15 m/km · moderate", hint: "mostly Class II", color: "#c7e57e" },
   { id: "steep", min: 15, label: "15–30 m/km · steep", hint: "Class II–III, some rapids harder", color: "#fdc861" },
-  { id: "verysteep", min: 30, label: "30–60 m/km · very steep", hint: "Class III–IV, creek – scout the rapids", color: "#f46d43" },
-  { id: "extreme", min: 60, label: "> 60 m/km · extreme", hint: "Class IV+, drops and falls – often portage", color: "#b2182b" },
+  { id: "verysteep", min: 30, label: "30–60 m/km · very steep", hint: "Class III–IV, creeking – scout the rapids", color: "#f46d43" },
+  { id: "extreme", min: 60, label: "> 60 m/km · extreme", hint: "Class IV+, drops and waterfalls – portages likely", color: "#b2182b" },
 ];
 
 export function classify(gradient: number): GradientClass {

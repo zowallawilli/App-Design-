@@ -110,10 +110,10 @@ export function wwImageAt(d: number): { date: string; measured?: number; tendenc
 }
 
 export const WATER_HINT: Record<Conditions["tendency"], string> = {
-  "rather low": "Image probably taken at rather low water – with more water further rapids may form; boulders are exposed.",
-  "normal": "Water level at the time of the image unremarkable according to weather and season.",
-  "slightly high": "Image probably taken at slightly raised water – whitewater rather pronounced.",
-  "high": "Image probably taken at high water – whitewater strongly pronounced, calmer at normal flow.",
+  "rather low": "Image probably taken at rather low water – more rapids may form at higher flows; boulders are exposed.",
+  "normal": "Water level at the time of the image was normal for the weather and season.",
+  "slightly high": "Image probably taken at slightly high water – whitewater more pronounced than usual.",
+  "high": "Image probably taken at high water – whitewater very pronounced, calmer at normal flow.",
 };
 
 export function renderWhitewater(a: Analysis) {

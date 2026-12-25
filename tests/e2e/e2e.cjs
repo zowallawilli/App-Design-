@@ -213,7 +213,7 @@ const retried = [];
       shown = await page.evaluate(() => (window.__map.getLayer('sat-now') ? window.__map.getLayoutProperty('sat-now', 'visibility') : 'keine Ebene'));
       await page.click('#sat-toggle').catch(() => {});
     }
-    check('Aktuelles Satellitenbild: Datum, Bild einblendbar', (/Sentinel-2 of \d{1,2} [A-Z][a-z]{2} \d{4}/.test(st) && shown === 'visible') || /no cloud-free|not available/.test(st), `${shown} · ${st.slice(0, 200)}`);
+    check('Aktuelles Satellitenbild: Datum, Bild einblendbar', (/Sentinel-2, \d{1,2} [A-Z][a-z]{2} \d{4}/.test(st) && shown === 'visible') || /no cloud-free|not available/.test(st), `${shown} · ${st.slice(0, 200)}`);
     check('Aktuelles Satellitenbild: keine Deutung (Schnee/Eis/Wasser/Abfluss)', !/m³|\bsnow|\bice\b|frozen|water volume/i.test(st));
   }
   check('Regime (Gletscher/Schnee/Regen) statt Wetterdaten', /Flow regime: (Glacial river|Snowmelt|Rain)/.test(fi) && !/Open-Meteo|weather data|mm rain/.test(fi), fi.slice(0, 200));
@@ -533,7 +533,7 @@ const retried = [];
     await p2.waitForFunction(() => window.__map && window.__map.loaded());
     const hint2 = await p2.isVisible('#first-hint');
     await p2.click('#first-hint-ok').catch(() => {});
-    await p2.waitForFunction(() => /Shared trip taken over/.test(document.querySelector('#status').textContent), null, { timeout: 300000 }).catch(() => {});
+    await p2.waitForFunction(() => /Shared trip opened/.test(document.querySelector('#status').textContent), null, { timeout: 300000 }).catch(() => {});
     const t5 = (await p2.textContent('#tour-list')).replace(/\s+/g, ' ');
     const n2 = await p2.locator('#tour-list > li').count();
     const trip2 = await p2.evaluate(() => localStorage.getItem('packraft.trip') || '');

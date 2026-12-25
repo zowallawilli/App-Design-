@@ -69,7 +69,7 @@ function riverHtml(i: number, a: Analysis, name: string, t: (typeof trip)[number
     `<p class="rp-small">Gauge: ${g ? `${esc(g.gauge.name)} – ${valueText(g.gauge, g.latest, true)}` : "no gauge found on the same river"}` +
     `${f?.imagery?.length ? ` · aerial image: ${f.imagery.map((s) => (s.date ? fmtDate(s.date) : "no date")).join(", ")}` : ""}` +
     `${f?.regime ? ` · ${esc(f.regime.text)}` : ""}</p>` +
-    (cur.sat?.status === "done" && cur.sat.now ? `<p class="rp-small">Latest satellite image: Sentinel-2 of ${fmtDate(cur.sat.now.date)}</p>` : "") +
+    (cur.sat?.status === "done" && cur.sat.now ? `<p class="rp-small">Latest satellite image: Sentinel-2, ${fmtDate(cur.sat.now.date)}</p>` : "") +
     (rows.length ? `<h4>Spots along the route</h4><ul class="rp-list">${rows.join("")}</ul>` : `<p class="rp-small">No marked spots.</p>`) +
     notesHtml(t.notes) + `</section>`;
 }

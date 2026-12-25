@@ -160,7 +160,7 @@ export async function analyzeNarrows(profile: ProfilePoint[], o: NarrowsOptions)
   for (const i of idx)
     for (const side of [-90, 90])
       for (let k = 1; k <= nSide; k++) qpts.push(destination(profile[i].p, k * demStep, head[i] + side));
-  const zq = await o.elevations(qpts, (a, b) => say(`Talquerschnitte ${Math.round((a / b) * 100)} %`));
+  const zq = await o.elevations(qpts, (a, b) => say(`Valley cross-sections ${Math.round((a / b) * 100)} %`));
   idx.forEach((i, j) => {
     const base = j * 2 * nSide;
     const left = zq.slice(base, base + nSide), right = zq.slice(base + nSide, base + 2 * nSide);
@@ -245,7 +245,7 @@ export async function analyzeNarrows(profile: ProfilePoint[], o: NarrowsOptions)
       center: centerOf(i0, i1),
       title: `Gorge: ${Math.round(profile[i1].d - profile[i0].d)} m long`,
       detail:
-        `km ${km(profile[i0].d)}–${km(profile[i1].d)} · only ~${Math.round(wmin)} m wide 20 m above the water, ~${Math.round(dep)} m deep · portage difficult` +
+        `km ${km(profile[i0].d)}–${km(profile[i1].d)} · only ~${Math.round(wmin)} m wide 20 m above the water, ~${Math.round(dep)} m deep · difficult portage` +
         (demStep > 5 ? " (coarse elevation model: real width usually smaller)" : ""),
     };
   });
@@ -271,7 +271,7 @@ export async function analyzeNarrows(profile: ProfilePoint[], o: NarrowsOptions)
         d1: profile[i1].d,
         center: centerOf(i0, i1),
         title: `Possible slot canyon: river hidden for ${Math.round(profile[i1].d - profile[i0].d)} m`,
-        detail: `km ${km(profile[i0].d)}–${km(profile[i1].d)} · hidden in the satellite image (shadow, trees or very narrow), slopes ~${Math.round(dep)} m high · be sure to scout`,
+        detail: `km ${km(profile[i0].d)}–${km(profile[i1].d)} · hidden in the satellite image (shadow, trees or very narrow), slopes ~${Math.round(dep)} m high · scout first`,
       };
     });
   }
@@ -302,7 +302,7 @@ export function mergeGorges(features: NarrowFeature[], profile: ProfilePoint[], 
         d1,
         center,
         title: `${hasKlamm ? "Gorge/slot canyon stretch" : "Gorge stretch"}: ${Math.round(d1 - d0)} m`,
-        detail: `km ${km(d0)}–${km(d1)} · ${cur.length} indications: ${cur.map((f) => f.title.split(":")[0].replace("Possible ", "")).join(", ")} · check portage/exit, be sure to scout`,
+        detail: `km ${km(d0)}–${km(d1)} · ${cur.length} indications: ${cur.map((f) => f.title.split(":")[0].replace("Possible ", "")).join(", ")} · check portage/exit, scout first`,
       });
     }
     cur = [];

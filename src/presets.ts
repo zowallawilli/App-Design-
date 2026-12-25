@@ -94,7 +94,7 @@ export const PRESETS: Preset[] = [
   {
     id: "sjoa-ridderspranget",
     name: "Sjoa · Ridderspranget – Åsengjuvet put-in",
-    description: "Uppermost Sjoa section from the Ridderspranget slot canyon (three falls at the put-in).",
+    description: "Uppermost Sjoa section from the Ridderspranget slot canyon (three drops at the put-in).",
     literature: "Class V at Ridderspranget",
     seed: [9.12, 61.69],
     putIn: RIDDER,
@@ -105,7 +105,7 @@ export const PRESETS: Preset[] = [
     id: "sjoa-asengjuvet",
     name: "Sjoa · Åsengjuvet",
     description: "12 km continuous gorge, demanding and hard to leave.",
-    literature: "Class III–IV (+), harder with a lot of water",
+    literature: "Class III–IV (+), harder at high water",
     seed: [9.24, 61.73],
     putIn: ASENG_IN,
     takeOut: ASENG_OUT,

@@ -31,7 +31,7 @@ export function checkOffRiver(profile: { d: number; z: number; p: LngLat }[], wa
 
 export function offRiverText(o: OffRiver): string {
   const parts = [
-    ...o.stretches.map((s) => `km ${fmtKm(s.d0)}–${fmtKm(s.d1)} is away from any water (avg. ${Math.round(s.grad)} m/km)`),
+    ...o.stretches.map((s) => `km ${fmtKm(s.d0)}–${fmtKm(s.d1)} is far from any water (avg. ${Math.round(s.grad)} m/km)`),
     ...o.ends.map((e) => `${e.end} is ${e.m >= 1000 ? `${fmtKm(e.m)} km` : `${e.m} m`} from the nearest water`),
   ];
   return `Route probably leaves the river: ${parts.join("; ")}. Gradient there is not meaningful – place put-in/take-out directly on the river (drag the label).`;

@@ -3,7 +3,7 @@ import { summaryText, touchText } from "../src/ui/mobile";
 
 describe("Handy-Texte", () => {
   it("ersetzt Click durch Tap und lässt Tastatur-Hinweise weg", () => {
-    const t = touchText("Own hiking track: click into the map point by point. Double-click or “Done” finishes. Esc cancels.");
+    const t = touchText("Own hiking track: click on the map point by point. Double-click or “Done” finishes. Esc cancels.");
     expect(t).toBe("Own hiking track: tap the map point by point. “Done” finishes.");
     expect(touchText("Click the put-in on the river.")).toBe("Tap the put-in on the river.");
     expect(touchText("Click a spot = edit/delete. Esc or “My spots” again ends the mode.")).toBe("Tap a spot = edit/delete.");

@@ -16,7 +16,7 @@ export function hazards(): Hazard[] {
   const ww = current.ww?.status === "done" ? current.ww : undefined;
   const out: Hazard[] = [];
   for (const b of ww?.breaks ?? [])
-    out.push({ d: b.d, center: b.center, kind: "kante", title: "possible drop (waterfall, ledge, weir)", text: `${breakText(b)} · detection ${b.confidence} – be sure to scout beforehand` });
+    out.push({ d: b.d, center: b.center, kind: "kante", title: "possible drop (waterfall, ledge, weir)", text: `${breakText(b)} · detection ${b.confidence} – scout before running` });
   // eigene Stelle „Gefahrenstelle“ bzw. „Holz / Baum“ gilt immer (weltweit, ohne Luftbild-Auswertung)
   for (const x of ownOnRoute(OWN_HAZARD_OFF)) {
     if (!isHazardKind(x.l.kind)) continue;
@@ -29,7 +29,7 @@ export function hazards(): Hazard[] {
     if (!s) continue;
     out.push({
       d: s.dPeak, center: s.center, kind: "stufe-weiss", title: "drop with whitewater",
-      text: `${st.drop.toFixed(0)} m elevation loss over ${Math.round(st.d1 - st.d0)} m in the elevation model and clear whitewater in the aerial image (${Math.round(s.peakFrac * 100)} % of the water surface) – possible cataract, waterfall or weir; scout beforehand`,
+      text: `${st.drop.toFixed(0)} m elevation loss over ${Math.round(st.d1 - st.d0)} m in the elevation model and clear whitewater in the aerial image (${Math.round(s.peakFrac * 100)} % of the water surface) – possible cataract, waterfall or weir – scout first`,
     });
   }
   // 2) nicht einsehbar: mit offenem Orthofoto nur dort, wo auch das hochaufgelöste Bild kein Wasser zeigt

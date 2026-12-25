@@ -20,7 +20,7 @@ export function touchText(t: string): string {
     .filter((s) => !/\bEsc\b|Ctrl|⌘/.test(s))
     .join(" ")
     .replace(/Double-click or “(Done|Finish measurement)”/g, "“$1”")
-    .replace(/\bclick into the map\b/g, "tap the map")
+    .replace(/\bclick (?:into|on) the map\b/g, "tap the map")
     .replace(/\bClick\b/g, "Tap")
     .replace(/\bclick\b/g, "tap")
     .trim();

@@ -45,7 +45,7 @@ async function loadTile(z: number, x: number, y: number, fetchFn: typeof fetch):
   const url = (await template(fetchFn)).replace("{z}", String(z)).replace("{x}", String(x)).replace("{y}", String(y));
   const res = await fetchFn(url);
   if (res.status === 404 || res.status === 204) return [];
-  if (!res.ok) throw new Error(`Vektorkachel HTTP ${res.status}`);
+  if (!res.ok) throw new Error(`Vector tile HTTP ${res.status}`);
   const vt = new VectorTile(new Pbf(new Uint8Array(await res.arrayBuffer())));
   const out: WaterFeature[] = [];
   for (const layerName of ["waterway", "water"] as const) {
@@ -346,7 +346,7 @@ export async function campLayersInBbox(bbox: [number, number, number, number], f
           const out = { water: [] as LngLat[][], waterHoles: [] as LngLat[][], woodHoles: [] as LngLat[][], rivers: [] as LngLat[][], streams: [] as LngLat[][], wetland: [] as LngLat[][], wood: [] as LngLat[][], built: [] as LngLat[][], roads: [] as LngLat[][] };
           const res = await fetchFn(tmpl.replace("{z}", String(z)).replace("{x}", String(x)).replace("{y}", String(y)));
           if (res.status === 404 || res.status === 204) return out;
-          if (!res.ok) throw new Error(`Vektorkachel HTTP ${res.status}`);
+          if (!res.ok) throw new Error(`Vector tile HTTP ${res.status}`);
           const vt = new VectorTile(new Pbf(new Uint8Array(await res.arrayBuffer())));
           const each = (name: string, fn: (props: Record<string, unknown>, g: GeoJSON.Geometry) => void) => {
             const l = vt.layers[name];

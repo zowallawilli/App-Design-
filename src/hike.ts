@@ -398,7 +398,7 @@ export async function findHike(inp: HikeInput, a: LngLat, b: LngLat): Promise<Hi
   }
   const sources = cellsOf(g, clip(inp.from, bb));
   const targets = cellsOf(g, clip(inp.to, bb));
-  if (!sources.length || !targets.length) throw new Error("Start or end lies outside the area.");
+  if (!sources.length || !targets.length) throw new Error("Start or end is outside the area.");
   inp.onProgress?.("Hike route: searching for the best route …");
   await new Promise((r) => setTimeout(r, 0));
   const res = hikeRoutes(g, kind, sources, targets, inp.alternatives ?? 2);

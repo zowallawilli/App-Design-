@@ -370,7 +370,7 @@ export async function traceRiver(putIn: LngLat, takeOut: LngLat, inpIn: RouteInp
   const parts: RouteResult[] = [];
   for (let k = 0; k < pieces; k++) {
     const a = k === 0 ? putIn : cut(k), b = k === pieces - 1 ? takeOut : cut(k + 1);
-    const say = (m: string) => inp.onProgress?.(`Feinabgleich ${k + 1}/${pieces}: ${m}`);
+    const say = (m: string) => inp.onProgress?.(`Refining ${k + 1}/${pieces}: ${m}`);
     try {
       const span = haversine(a, b) / 1000;
       const r = await traceOnce(a, b, { ...inp, onProgress: say }, Math.max(0.012, (span / 111) * 0.4));

@@ -77,12 +77,12 @@ export async function loadEsriTile(url: string, signal?: AbortSignal): Promise<A
   const canScale = typeof OffscreenCanvas !== "undefined" && typeof createImageBitmap === "function";
   if (k === 0 || !canScale) {
     const r = await fetch(tileUrl(z, x, y), { signal });
-    if (!r.ok) throw new Error(`Esri-Kachel ${r.status}`);
+    if (!r.ok) throw new Error(`Esri tile HTTP ${r.status}`);
     return r.arrayBuffer();
   }
   const c = ancestorCrop(z, x, y, k);
   const r = await fetch(tileUrl(c.z, c.x, c.y), { signal });
-  if (!r.ok) throw new Error(`Esri-Kachel ${r.status}`);
+  if (!r.ok) throw new Error(`Esri tile HTTP ${r.status}`);
   const bmp = await createImageBitmap(await r.blob(), c.sx, c.sy, c.size, c.size, { resizeWidth: 256, resizeHeight: 256, resizeQuality: "high" });
   const cv = new OffscreenCanvas(256, 256);
   cv.getContext("2d")!.drawImage(bmp, 0, 0);

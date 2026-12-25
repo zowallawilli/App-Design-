@@ -225,7 +225,7 @@ export function addLabelAt(p: LngLat, opts: { detected?: boolean; edit?: Whitewa
     `<div class="row wrap">${LABEL_KINDS.filter((k) => k.schwall && isGraded(k.id) && k.id !== "walze").map(btn).join("")}</div>` + // „Walze / Loch“ ausgeblendet (Nutzer 30.11.2026), alte Markierungen bleiben lesbar
     `<div class="lbl-sec">Planning <span class="hint">(no class)</span></div><div class="row wrap lbl-plan">${LABEL_KINDS.filter((k) => k.plan || (k.schwall && !isGraded(k.id))).map(btn).join("")}</div>` +
     (auto
-      ? `<div class="lbl-sec">no rapid <span class="hint">(to train the detection)</span></div><div class="row wrap">${learnKinds.map(btn).join("")}</div>` +
+      ? `<div class="lbl-sec">No rapid <span class="hint">(to train the detection)</span></div><div class="row wrap">${learnKinds.map(btn).join("")}</div>` +
         `<label class="lbl-show"><input type="checkbox" class="lbl-show-cb"${!old || old.show ? " checked" : ""}> show on the map <span class="hint">(otherwise training only)</span></label>`
       : "") +
     `<input class="lbl-note" maxlength="200" placeholder="Note (optional, Enter saves)" value="${escapeHtml(old?.note ?? "")}">` +

@@ -99,9 +99,9 @@
             </label>
             <label>Confined valley from
               <select id="opt-conf">
-                <option value="15">15 m slope</option>
-                <option value="20" selected>20 m slope</option>
-                <option value="35">35 m slope</option>
+                <option value="15">15 m rise</option>
+                <option value="20" selected>20 m rise</option>
+                <option value="35">35 m rise</option>
               </select>
             </label>
           </div>
@@ -181,7 +181,7 @@
           <div id="flow-info" class="flow-info"><p class="hint">Loading …</p></div>
           <h3>Hazards <span class="hint">(indicator – check on site)</span></h3>
           <ul class="legend">
-            <li><span class="dia" style="background:#d62828;border-radius:50%"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"><path d="M2 9c2.5-3 5-3 7.5 0s5 3 7.5 0 3.5-2 5-1"/><path d="M2 16c2.5-3 5-3 7.5 0s5 3 7.5 0 3.5-2 5-1"/></svg></span> hidden steep slot canyon or your own hazard (hazard, wood). Steep sections are shown by the gradient colour.</li>
+            <li><span class="dia" style="background:#d62828;border-radius:50%"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"><path d="M2 9c2.5-3 5-3 7.5 0s5 3 7.5 0 3.5-2 5-1"/><path d="M2 16c2.5-3 5-3 7.5 0s5 3 7.5 0 3.5-2 5-1"/></svg></span> Hidden steep slot canyons or your own hazards (hazard, wood/strainer). Steep stretches are shown by the gradient colour.</li>
           </ul>
           <ol id="hz-list" class="hotspots"></ol>
           <h3>From OpenStreetMap <span class="hint">(unverified)</span></h3>
@@ -204,7 +204,7 @@
           <p class="hint">In “My spots” mode, detected spots can be clicked (edit/delete) or dragged (move). “No rapid” markers are only used for training.</p>
           <div class="row ww-tools">
             <button id="ww-learn" class="ghost" title="Train models from all your markers (per class)">Learn from markers</button>
-            <button id="ww-export" class="ghost" title="With a GitHub key directly to the repo, otherwise as a file">Export markers</button>
+            <button id="ww-export" class="ghost" title="Uploads directly to the repo with a GitHub key, otherwise saves a file">Export markers</button>
           </div>
           <p id="ww-learn-result" class="learn-result" hidden></p>
           <details class="more"><summary>Manage markers</summary>
@@ -220,11 +220,11 @@
           </div>
           <h3>Gorges</h3>
           <ul class="legend">
-            <li><span class="dia" style="background:#8e44ad">G</span> Gorge (narrow, deep valley or river hidden)</li>
+            <li><span class="dia" style="background:#8e44ad">G</span> Gorge (narrow, deep valley or hidden river)</li>
           </ul>
           <ol id="narrows-list" class="hotspots"></ol>
           <details class="more"><summary>How is it detected?</summary>
-            <p class="hint">Gorge: valley narrow and deep 20 m above the water (elevation model), or river hidden between steep slopes in the aerial image.</p>
+            <p class="hint">Gorge: the valley is narrow and deep 20 m above the water (elevation model), or the river is hidden between steep slopes in the aerial image.</p>
             <p id="narrows-meta" class="hint"></p>
           </details>
         </section>
@@ -232,13 +232,13 @@
         <section id="export-panel" hidden>
           <h2>Export &amp; share</h2>
           <div class="export-opts">
-            <label class="check"><input type="checkbox" id="gpx-steep" checked /> Steep sections (from 15 m/km) as separate tracks + waypoint at the start</label>
+            <label class="check"><input type="checkbox" id="gpx-steep" checked /> Steep stretches (≥ 15 m/km) as separate tracks + waypoint at the start</label>
             <label class="check"><input type="checkbox" id="gpx-split" /> Split the whole route into sections by gradient</label>
             <label class="check"><input type="checkbox" id="gpx-km" /> Kilometre waypoints</label>
           </div>
           <div class="row exports">
             <button id="exp-share" hidden title="Send the GPX via the device share menu – to a GPS app (Gaia GPS, Garmin Explore …) or to other people">Share …</button>
-            <button id="exp-link" class="ghost" title="The whole trip with your spots and checklists as a link – whoever opens it can take over the trip">Trip link</button>
+            <button id="exp-link" class="ghost" title="The whole trip with your spots and checklists as a link – anyone who opens it can load the trip">Trip link</button>
             <button id="exp-report" class="ghost" title="Trip report to print or save as PDF (Print → Save as PDF)">Report (PDF)</button>
             <button id="exp-gpx" class="ghost" title="Whole trip as GPX (all river sections and routes, your spots, steep sections, hazards)">GPX</button>
             <button id="exp-csv" class="ghost">CSV</button>
@@ -285,7 +285,7 @@
           <button data-base="s2">Sentinel-2</button>
           <button data-base="topo">Topo</button>
           <label><input type="checkbox" id="terrain" /> 3D</label>
-          <span id="rot" class="rot" hidden title="Also rotate with the right mouse button or Ctrl + drag, with two fingers or Shift + arrow keys">
+          <span id="rot" class="rot" hidden title="You can also rotate with the right mouse button or Ctrl + drag, with two fingers or with Shift + arrow keys">
             <button id="rot-left" aria-label="Rotate map left">⟲</button>
             <button id="rot-right" aria-label="Rotate map right">⟳</button>
             <button id="rot-orbit" title="Slowly orbit the map centre (click the map to stop)">Orbit</button>

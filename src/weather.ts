@@ -226,7 +226,7 @@ export function weatherHints(w: WeatherWindow, date = w.time[w.time.length - 1] 
 
   if (r3 >= 30 || share >= 0.5) hints.push({ text: `Heavy rain across the area (~${mm(r3)} in ${rd.now} days).`, effect: 2 });
   else if (r3max >= 40) hints.push({ text: `Locally heavy rain (up to ~${mm(r3max)}), not across the whole area.`, effect: 1 });
-  else if (heavyEarlier) hints.push({ text: `Heavy rain ${heavyEarlier.ago} days before (~${mm(heavyEarlier.sum)}) – possibly still raised.`, effect: 1 });
+  else if (heavyEarlier) hints.push({ text: `Heavy rain ${heavyEarlier.ago} days before (~${mm(heavyEarlier.sum)}) – water may still be high.`, effect: 1 });
   else if (r7 >= 40) hints.push({ text: `Wet week before (~${mm(r7)} rain).`, effect: 1 });
   else if (r3 >= 12) hints.push({ text: `Some rain in the days before (~${mm(r3)}).`, effect: 0 });
   if (melt) hints.push({ text: `Snowmelt: snow cover shrank from ~${Math.round(melt.from * 100)} to ~${Math.round(melt.to * 100)} cm.`, effect: melt.from - melt.to >= 0.3 ? 2 : 1 });
@@ -240,7 +240,7 @@ export function weatherHints(w: WeatherWindow, date = w.time[w.time.length - 1] 
   }
   if (snowfall7 >= 10 && temp5 < 1) hints.push({ text: `Fresh snow with frost (~${Math.round(snowfall7)} cm) – only takes effect when it thaws.`, effect: 0 });
   if (r14 < 8 && !melt && !thaw && !(glacial && t3000 >= 3)) hints.push({ text: `Two weeks almost dry (~${mm(r14)}).`, effect: -1 });
-  if (!hints.length) hints.push({ text: `Weather before unremarkable (~${mm(r7)} rain in 7 days).`, effect: 0 });
+  if (!hints.length) hints.push({ text: `Weather in the days before unremarkable (~${mm(r7)} rain in 7 days).`, effect: 0 });
   return hints;
 }
 

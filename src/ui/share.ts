@@ -45,7 +45,7 @@ export function initShare() {
       if (navigator.share && matchMedia("(pointer: coarse)").matches) { await navigator.share({ title: "Packraft trip", url }); how = "shared"; }
       else { await navigator.clipboard.writeText(url); how = "copied to the clipboard"; }
     } catch { how = ""; }
-    setStatus(`Trip link ${how || "created – select and copy it below"} (${trip.length} section${trip.length === 1 ? "" : "s"}, ${url.length.toLocaleString("en")} characters). Whoever opens it sees this trip with your spots.`);
+    setStatus(`Trip link ${how || "created – select and copy it below"} (${trip.length} section${trip.length === 1 ? "" : "s"}, ${url.length.toLocaleString("en")} characters). Anyone who opens it sees this trip with your spots.`);
   });
 }
 
@@ -63,7 +63,7 @@ export async function openSharedTour(): Promise<boolean> {
     return false;
   }
   const n = data.trip.items.length, nl = data.labels?.length ?? 0;
-  const ok = confirm(`Take over the shared trip? (${n} section${n === 1 ? "" : "s"}${nl ? `, ${nl} spots` : ""})\nYour current trip will be replaced – can be undone with ↶.`);
+  const ok = confirm(`Open the shared trip? (${n} section${n === 1 ? "" : "s"}${nl ? `, ${nl} spots` : ""})\nYour current trip will be replaced – can be undone with ↶.`);
   if (!ok) return false;
   pushUndo();
   resetAll(true);
@@ -72,6 +72,6 @@ export async function openSharedTour(): Promise<boolean> {
     saveLabels(wwLabels);
     afterLabelChange();
   }
-  await restoreTrip(data.trip, "Shared trip taken over");
+  await restoreTrip(data.trip, "Shared trip opened");
   return true;
 }

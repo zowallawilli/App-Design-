@@ -218,7 +218,7 @@ export function renderFlowInfo() {
   const measuredFirst = f.imagery.map((im) => ({ im, q: gm?.onDates.get(im.date) })).find((x) => x.q !== undefined);
   const ratio =
     measuredFirst && gm?.latest
-      ? `<p class="hint">According to the gauge, about <b>${(gm.latest.q / measuredFirst.q!).toFixed(1)}×</b> as much water flows today as on the capture date of the aerial image (${fmtDate(measuredFirst.im.date)}: ${fmtQ(measuredFirst.q!)} m³/s ${est ? "estimated from neighbouring gauges" : "measured"}).</p>`
+      ? `<p class="hint">According to the gauge, today's flow is about <b>${(gm.latest.q / measuredFirst.q!).toFixed(1)}×</b> the flow on the capture date of the aerial image (${fmtDate(measuredFirst.im.date)}: ${fmtQ(measuredFirst.q!)} m³/s ${est ? "estimated from neighbouring gauges" : "measured"}).</p>`
       : "";
   const PROVIDER_LABEL: Record<string, string> = { SMHI: "SMHI (Sweden)", SYKE: "SYKE (Finland)", NVE: "NVE (Norway)", PEGELONLINE: "PEGELONLINE (WSV, Germany)", BAFU: "FOEN/BAFU (Switzerland)", ARSO: "ARSO (Slovenia)", TIROL: "Hydrographic Service Tyrol (Austria)", HUBEAU: "Hub'Eau (France)", BZ: "Hydrographic Office South Tyrol (Italy)" };
   const cal = gm
@@ -247,7 +247,7 @@ export function renderFlowInfo() {
       : `No gauge with a measured value on this river – notes from season, capture date and regime`}.</p>` +
     `<details class="more"${f.catchOpen ? " open" : ""}><summary>Gauges &amp; sources</summary>` +
     cal +
-    `<p class="hint">Aerial image: date and notes refer to the <b>detail image at the highest zoom</b>; when zooming out Esri sometimes shows other images (e.g. with snow) – the header then warns you. ` +
+    `<p class="hint">Aerial image: date and notes refer to the <b>detail image at the highest zoom</b>; when you zoom out, Esri sometimes shows other images (e.g. with snow) – the header then warns you. ` +
     `Gauges: only measured values from official stations on the same river (no estimates). ` +
     `Notes: typical season of the region on the capture date and today, plus the regime roughly from glaciers and elevation upstream (${catchText(f)}); a tendency, not a flow measurement. ` +
     `${links ? ` Look up local gauges: ${links}.` : ""}</p></details>`;
@@ -353,7 +353,7 @@ function satHtml(c: Cur): string {
   if (!s) return `<div class="sat-now">${head} <span class="hint">searching …</span></div>`;
   if (s.status === "error") return `<div class="sat-now">${head} <span class="hint">not available (${s.message.replace(/</g, "&lt;")})</span></div>`;
   if (!s.now) return `<div class="sat-now">${head} <span class="hint">no cloud-free Sentinel-2 image over the river in the last 60 days</span></div>`;
-  return `<div class="sat-now">${head} <span class="hint">Sentinel-2 of ${fmtDate(s.now.date)} · 10 m</span> ` +
+  return `<div class="sat-now">${head} <span class="hint">Sentinel-2, ${fmtDate(s.now.date)} · 10 m</span> ` +
     `<button class="ghost sat-btn" id="sat-toggle" type="button">${satShown ? "Hide image" : "Show image"}</button></div>`;
 }
 let satShown = false;
