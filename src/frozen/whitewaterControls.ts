@@ -57,19 +57,19 @@ export function initWhitewaterControls() {
     const graded = withF.filter((l) => l.schwall && l.grade).length, ungraded = withF.filter((l) => l.schwall && !l.grade).length;
     const rows = res.map((r) => {
       const m = r.model;
-      const head = `<b>${gradeName(r.k)}</b>: ${r.pos} ${r.k === 1 ? "Schwall" : "ab diesem Grad"} / ${r.neg} ${r.k === 1 ? "kein Schwall" : "darunter oder kein Schwall"}`;
-      if (!m) return `${head} – zu wenige (je 5 nötig), feste Schwelle`;
-      return `${head} – Modell ${Math.round(m.acc * 100)} %, feste Schwelle ${Math.round((m.accFixed ?? 0) * 100)} % → ${modelUsable(m) ? "<b>Modell wird verwendet</b>" : "feste Schwelle bleibt"}`;
+      const head = `<b>${gradeName(r.k)}</b>: ${r.pos} ${r.k === 1 ? "rapid" : "at this class or above"} / ${r.neg} ${r.k === 1 ? "no rapid" : "below or no rapid"}`;
+      if (!m) return `${head} – too few (5 of each needed), fixed threshold`;
+      return `${head} – model ${Math.round(m.acc * 100)} %, fixed threshold ${Math.round((m.accFixed ?? 0) * 100)} % → ${modelUsable(m) ? "<b>model is used</b>" : "fixed threshold stays"}`;
     });
     const ok = wwModels.some((m) => modelUsable(m));
     showLearnResult(
-      `${ok ? "✓" : "✗"} Verarbeitet: ${withF.length} von ${wwLabels.length} Markierungen mit Luftbild-Merkmalen (${graded} Schwälle mit Grad, ${ungraded} ohne Grad – zählen nur bei „alle Schwälle“).<br>` +
+      `${ok ? "✓" : "✗"} Processed: ${withF.length} of ${wwLabels.length} markers with aerial image features (${graded} rapids with class, ${ungraded} without class – only count for “all rapids”).<br>` +
         rows.join("<br>") +
-        (wwLabels.length > withF.length ? `<br>${wwLabels.length - withF.length} Markierungen noch ohne Merkmale – die zugehörige Strecke auswerten und erneut lernen.` : "") +
-        `<br>Tipp: kleine, unwichtige Schwälle als „Stromschnelle WW I“ markieren statt „kein Schwall“ – dann lernt die App die Stärke.`,
+        (wwLabels.length > withF.length ? `<br>${wwLabels.length - withF.length} markers still without features – analyse the corresponding route and train again.` : "") +
+        `<br>Tip: mark small, unimportant rapids as “Rapid Class I” instead of “no rapid” – then the app learns their strength.`,
       ok,
     );
-    setStatus(ok ? "Modell(e) gelernt – Details unter den Schwallstellen." : "Gelernt, aber noch kein Modell besser als die feste Schwelle – Details unter den Schwallstellen.", !ok);
+    setStatus(ok ? "Model(s) trained – details below the rapids." : "Trained, but no model is better than the fixed threshold yet – details below the rapids.", !ok);
   });
   $("ww-reset").addEventListener("click", () => {
     wwParams = { ...DEFAULT_PARAMS };

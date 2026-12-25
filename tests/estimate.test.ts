@@ -17,7 +17,7 @@ describe("Abfluss aus Nachbarpegeln", () => {
     expect(e.terms.map((t) => t.name)).not.toContain("Innsbruck Reichenau"); // Sill mündet unterhalb des Pegels Innsbruck
     // Perjen liefert nur Restwasser (Kraftwerk Imst leitet bei Runserau aus) → Schätzung von unterhalb
     expect(e.method).toBe("unterhalb");
-    expect(e.note).toContain("Kraftwerksausleitung");
+    expect(e.note).toContain("hydropower diversion");
     expect(q).toBeGreaterThan(30);
     expect(q).toBeLessThan(80);
   });

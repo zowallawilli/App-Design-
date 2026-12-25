@@ -81,7 +81,7 @@ describe("Weißwasserprofil und Schwallstellen", () => {
     const prof = whitewaterProfile(strip);
     const [s] = describeSpots(findSpots(prof.bins), strip, prof.bins, { steps: [{ d0: 170, d1: 230 }], gradientAt: () => 45 });
     expect(s.hazard).toBe(true);
-    expect(s.notes.join(" ")).toMatch(/Abbruchkante/);
+    expect(s.notes.join(" ")).toMatch(/possible drop/);
     expect(s.notes.join(" ")).toMatch(/45 m\/km/);
   });
 });
@@ -170,7 +170,7 @@ describe("Abbruchkanten (Gefahrenstellen)", () => {
     expect(bl).toHaveLength(1);
     expect(Math.abs(bl[0].d - 300)).toBeLessThan(20);
     expect(bl[0].drop).toBeGreaterThan(14);
-    expect(bl[0].confidence).toBe("deutlich");
+    expect(bl[0].confidence).toBe("clear");
   });
   it("gleiche Kante ohne Höhenverlust (Schwall) → keine Gefahrenstelle", () => {
     expect(findBreaklines(sprayStrip(600, 300), fall(295, 0))).toHaveLength(0);
@@ -246,7 +246,7 @@ describe("Eigene Markierungen und lernendes Modell", () => {
     const out = applyLabels([spot(100, 150), spot(400, 450)], [L(120, false), L(430, true), L(800, true)]);
     expect(out).toHaveLength(2); // 100–150 ausgeblendet, 400–450 bestätigt, 800 neu
     expect(out[0].own?.grade).toBe("III");
-    expect(out[0].notes[0]).toMatch(/von dir markiert: Stromschnelle · WW III/);
+    expect(out[0].notes[0]).toMatch(/marked by you: Rapid · Class III/);
     expect(out[1].d0).toBe(785);
     expect(out[1].area).toBe(0);
     // Markierungen nur zum Lernen (ohne Häkchen „anzeigen“) ändern die Anzeige nicht

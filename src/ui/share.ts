@@ -32,20 +32,20 @@ export function initShare() {
   $("exp-link").addEventListener("click", async () => {
     const url = await tourLink();
     const out = $<HTMLInputElement>("share-link-out");
-    if (!url) return setStatus("Noch nichts zu teilen – zuerst einen Abschnitt analysieren oder Stellen setzen.", true);
+    if (!url) return setStatus("Nothing to share yet – analyse a section or add spots first.", true);
     out.value = url;
     out.hidden = false;
     out.select();
     if (url.length > MAX_LINK_CHARS) {
-      setStatus(`Tour-Link ist sehr lang (${Math.round(url.length / 1000)} 000 Zeichen) – manche Messenger kürzen ihn. Sicherer: GPX teilen.`, true);
+      setStatus(`The trip link is very long (${Math.round(url.length / 1000)},000 characters) – some messengers truncate it. Safer: share the GPX.`, true);
       return;
     }
     let how = "";
     try {
-      if (navigator.share && matchMedia("(pointer: coarse)").matches) { await navigator.share({ title: "Packraft-Tour", url }); how = "geteilt"; }
-      else { await navigator.clipboard.writeText(url); how = "in die Zwischenablage kopiert"; }
+      if (navigator.share && matchMedia("(pointer: coarse)").matches) { await navigator.share({ title: "Packraft trip", url }); how = "shared"; }
+      else { await navigator.clipboard.writeText(url); how = "copied to the clipboard"; }
     } catch { how = ""; }
-    setStatus(`Tour-Link ${how || "erstellt – unten markieren und kopieren"} (${trip.length} Abschnitt${trip.length === 1 ? "" : "e"}, ${Math.round(url.length / 100) / 10} 000 Zeichen). Wer ihn öffnet, sieht diese Tour mit deinen eigenen Stellen.`);
+    setStatus(`Trip link ${how || "created – select and copy it below"} (${trip.length} section${trip.length === 1 ? "" : "s"}, ${url.length.toLocaleString("en")} characters). Whoever opens it sees this trip with your spots.`);
   });
 }
 
@@ -57,13 +57,13 @@ export async function openSharedTour(): Promise<boolean> {
   let data: SharePayload;
   try {
     data = await decodeShare<SharePayload>(code);
-    if (data?.v !== 1 || !Array.isArray(data.trip?.items)) throw new Error("unbekanntes Format");
+    if (data?.v !== 1 || !Array.isArray(data.trip?.items)) throw new Error("unknown format");
   } catch (e) {
-    setStatus(`Tour-Link konnte nicht gelesen werden (${(e as Error).message}) – unvollständig kopiert?`, true);
+    setStatus(`The trip link could not be read (${(e as Error).message}) – copied incompletely?`, true);
     return false;
   }
   const n = data.trip.items.length, nl = data.labels?.length ?? 0;
-  const ok = confirm(`Geteilte Tour übernehmen? (${n} Abschnitt${n === 1 ? "" : "e"}${nl ? `, ${nl} eigene Stellen` : ""})\nDeine aktuelle Tour wird ersetzt – rückgängig mit ↶.`);
+  const ok = confirm(`Take over the shared trip? (${n} section${n === 1 ? "" : "s"}${nl ? `, ${nl} spots` : ""})\nYour current trip will be replaced – can be undone with ↶.`);
   if (!ok) return false;
   pushUndo();
   resetAll(true);
@@ -72,6 +72,6 @@ export async function openSharedTour(): Promise<boolean> {
     saveLabels(wwLabels);
     afterLabelChange();
   }
-  await restoreTrip(data.trip, "Geteilte Tour übernommen");
+  await restoreTrip(data.trip, "Shared trip taken over");
   return true;
 }

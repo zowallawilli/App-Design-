@@ -36,13 +36,13 @@ export async function uploadLabels(
   const r = await f(`https://api.github.com/repos/${UPLOAD_REPO}/contents/${path}`, {
     method: "PUT",
     headers: { Authorization: `Bearer ${token}`, Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28", "Content-Type": "application/json" },
-    body: JSON.stringify({ message: `Markierungen aus der App${opts.count !== undefined ? ` (${opts.count})` : ""}`, content: toBase64(json), branch: "main" }),
+    body: JSON.stringify({ message: `Markers from the app${opts.count !== undefined ? ` (${opts.count})` : ""}`, content: toBase64(json), branch: "main" }),
   });
   if (!r.ok) {
     const why =
-      r.status === 401 ? "GitHub-Schlüssel ungültig oder abgelaufen"
-      : r.status === 403 || r.status === 404 ? "der GitHub-Schlüssel hat keine Schreibrechte für dieses Repo (Contents: Read and write)"
-      : `GitHub meldet Fehler ${r.status}`;
+      r.status === 401 ? "GitHub key invalid or expired"
+      : r.status === 403 || r.status === 404 ? "the GitHub key has no write access to this repo (Contents: Read and write)"
+      : `GitHub reports error ${r.status}`;
     throw new Error(why);
   }
   const j = (await r.json()) as { content?: { html_url?: string } };

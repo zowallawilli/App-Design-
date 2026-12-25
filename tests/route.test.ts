@@ -75,7 +75,7 @@ describe("traceRiver", () => {
 
   it("folgt ohne Satellit dem Talboden des Höhenmodells", async () => {
     const r = await traceRiver(putIn, takeOut, { loader: valleyLoader, maxZoom: Z });
-    expect(r.sources).toEqual([expect.stringMatching(/^Höhenmodell/)]);
+    expect(r.sources).toEqual([expect.stringMatching(/^Elevation model/)]);
     expect(haversine(r.line[0], putIn)).toBeLessThan(150);
     expect(haversine(r.line[r.line.length - 1], takeOut)).toBeLessThan(150);
   });

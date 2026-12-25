@@ -71,7 +71,7 @@ const tileUrl = (z: number, x: number, y: number) => `${ESRI_IMAGERY}/tile/${z}/
 /** Kachel für MapLibre (addProtocol „esri://{z}/{y}/{x}“) laden – bei Bedarf aus gröberer Stufe vergrößert. */
 export async function loadEsriTile(url: string, signal?: AbortSignal): Promise<ArrayBuffer> {
   const m = /(\d+)\/(\d+)\/(\d+)$/.exec(url);
-  if (!m) throw new Error(`Kachel-URL unbekannt: ${url}`);
+  if (!m) throw new Error(`unknown tile URL: ${url}`);
   const [z, y, x] = [Number(m[1]), Number(m[2]), Number(m[3])];
   const k = await fallbackLevels(z, x, y).catch(() => 0);
   const canScale = typeof OffscreenCanvas !== "undefined" && typeof createImageBitmap === "function";

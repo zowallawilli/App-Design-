@@ -11,9 +11,9 @@ import { tileBounds3857, tileLngLatBounds } from "./dem";
 
 export type FineSource = "usgs" | "swiss" | "arcticdem";
 export const FINE_LABEL: Record<FineSource, string> = {
-  usgs: "USGS 3DEP (Lidar bis 1 m)",
+  usgs: "USGS 3DEP (lidar up to 1 m)",
   swiss: "swissALTI3D (2 m)",
-  arcticdem: "ArcticDEM (2 m, Oberflächenmodell)",
+  arcticdem: "ArcticDEM (2 m, surface model)",
 };
 const TILE = 256;
 type BBox = [number, number, number, number];
@@ -246,9 +246,9 @@ async function limited<T>(fn: () => Promise<T>): Promise<T> {
 /** Kachel der feinen Quelle (NaN = Lücke) oder null (keine Abdeckung); wirft bei Störung (dann globales Modell) */
 export function loadFineTile(src: FineSource, z: number, x: number, y: number, fetchFn: typeof fetch = fetch): Promise<Float32Array | null> {
   const br = breakers[src];
-  if (Date.now() < br.openUntil) return Promise.reject(new Error(br.lastError || "Dienst gestört"));
+  if (Date.now() < br.openUntil) return Promise.reject(new Error(br.lastError || "service disrupted"));
   return limited(async () => {
-    const timeout = new Promise<never>((_, rej) => setTimeout(() => rej(new Error("Zeitüberschreitung")), FINE_TIMEOUT[src]));
+    const timeout = new Promise<never>((_, rej) => setTimeout(() => rej(new Error("timeout")), FINE_TIMEOUT[src]));
     try {
       const job = src === "usgs" ? usgsTile(z, x, y, fetchFn) : src === "swiss" ? swissTile(z, x, y, fetchFn) : arcticTile(z, x, y);
       const t = await Promise.race([job, timeout]);

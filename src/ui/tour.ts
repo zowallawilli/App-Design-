@@ -16,18 +16,20 @@ import { $, type CachedCur, type RouteEdit, type TourItem, activate, active, ana
 export const TOUR_COLORS = ["#2e7d32", "#8e44ad", "#0097a7", "#6d4c41"];
 
  // zu Fuß: grün (Nutzer 30.11.2026), Alternativen violett/türkis/braun
+/** Standardnamen aus der früheren deutschen Oberfläche (gespeicherte Touren, Favoriten, Tour-Links) */
+export const englishName = (n: string) => n === "Eigene Strecke" ? "Your section" : n === "Gezeichnete Strecke" ? "Drawn section" : n;
 export const fmtH = (h: number) => `${Math.floor(h)}:${String(Math.round((h % 1) * 60)).padStart(2, "0")} h`;
 
-export const fmtElev = (m: number) => `${Math.round(m)} m`.replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+export const fmtElev = (m: number) => `${Math.round(m)} m`.replace(/\B(?=(\d{3})+(?!\d))/g, ",");
 
 export function itemTitle(t: TourItem, i: number): { title: string; meta: string } {
   if (t.kind === "fluss" && t.cur) {
     const a = t.cur.analysis;
-    return { title: `${i + 1} · ${t.cur.name}`, meta: `${fmtKm(a.length)} · ${Math.round(a.profile[0].z)} → ${Math.round(a.profile[a.profile.length - 1].z)} m · Ø ${a.meanGradient.toFixed(1).replace(".", ",")} m/km` };
+    return { title: `${i + 1} · ${t.cur.name}`, meta: `${fmtKm(a.length)} · ${Math.round(a.profile[0].z)} → ${Math.round(a.profile[a.profile.length - 1].z)} m · avg. ${a.meanGradient.toFixed(1)} m/km` };
   }
-  if (t.kind === "fluss") return { title: `${i + 1} · ${t.last?.name ?? "Fluss"}`, meta: "noch nicht geladen – anklicken zum Analysieren" };
+  if (t.kind === "fluss") return { title: `${i + 1} · ${t.last?.name ?? "River"}`, meta: "not loaded yet – click to analyse" };
   const r = t.hike?.[t.sel ?? 0];
-  return { title: `${i + 1} · ${t.own ? "Eigener Wandertrack" : "Verbindungsweg"} (zu Fuß)`, meta: r ? `${fmtKm(r.lengthM)} · ↑ ${Math.round(r.ascent)} m ↓ ${Math.round(r.descent)} m · ~${fmtH(r.hours)} · höchster Punkt ${fmtElev(r.maxElev)}` : "" };
+  return { title: `${i + 1} · ${t.own ? "Own hiking track" : "Hike route"} (on foot)`, meta: r ? `${fmtKm(r.lengthM)} · ↑ ${Math.round(r.ascent)} m ↓ ${Math.round(r.descent)} m · ~${fmtH(r.hours)} · high point ${fmtElev(r.maxElev)}` : "" };
 }
 
 /** Karte: inaktive Abschnitte blass in Gefällefarben, Verbindungswege gestrichelt orange */
@@ -49,7 +51,7 @@ export function renderTourLayer() {
     const el = document.createElement("button");
     el.className = "trip-tag";
     el.textContent = `${i + 1}${t.kind === "fluss" && t.cur ? ` ${t.cur.name}` : " ⇄"}`;
-    el.title = "Abschnitt anzeigen";
+    el.title = "Show section";
     el.addEventListener("click", (ev) => { ev.stopPropagation(); activate(i); });
     hikeMarkers.push(new maplibregl.Marker({ element: el, anchor: "bottom" }).setLngLat(line[Math.floor(line.length / 2)]).addTo(map));
   });
@@ -78,7 +80,7 @@ export function renderTour() {
     b.addEventListener("click", () => activate(i));
     const del = document.createElement("button");
     del.className = "ghost tour-del";
-    del.title = "Aus der Tour entfernen";
+    del.title = "Remove from trip";
     del.textContent = "✕";
     del.addEventListener("click", () => removeItem(i));
     // ☆/★: Flussabschnitt zu den Favoriten (Verbindungswege nicht)
@@ -88,7 +90,7 @@ export function renderTour() {
       const on = !!findFavorite(favs, fs.line);
       star.className = `ghost fav-star${on ? " on" : ""}`;
       star.textContent = on ? "★" : "☆";
-      star.title = on ? "Aus den Favoriten entfernen" : "Zu den Favoriten hinzufügen";
+      star.title = on ? "Remove from favourites" : "Add to favourites";
       star.addEventListener("click", () => toggleFavorite(fs));
     }
     li.append(b, star, del);
@@ -99,7 +101,7 @@ export function renderTour() {
       t.hike.forEach((r, k) => {
         const ab = document.createElement("button");
         ab.className = `ghost${k === (t.sel ?? 0) ? " sel" : ""}`;
-        ab.innerHTML = `<span class="sw" style="background:${TOUR_COLORS[k % TOUR_COLORS.length]}"></span> ${k ? `Alternative ${k}` : "Beste Route"}: ${fmtKm(r.lengthM)}, ↑ ${Math.round(r.ascent)} m ↓ ${Math.round(r.descent)} m, ~${fmtH(r.hours)}, höchster Punkt ${fmtElev(r.maxElev)}, ${Math.round(r.offTrail * 100)} % weglos${r.steep ? " · <b>nur über Steilgelände (> 33°) möglich</b>" : ""}${r.noPaths ? " · keine OSM-Wege im Ausschnitt" : ""}${r.crossesWater ? " · <b>quert Fluss/See ohne Brücke</b> (keine Alternative gefunden)" : ""}`;
+        ab.innerHTML = `<span class="sw" style="background:${TOUR_COLORS[k % TOUR_COLORS.length]}"></span> ${k ? `Alternative ${k}` : "Best route"}: ${fmtKm(r.lengthM)}, ↑ ${Math.round(r.ascent)} m ↓ ${Math.round(r.descent)} m, ~${fmtH(r.hours)}, high point ${fmtElev(r.maxElev)}, ${Math.round(r.offTrail * 100)} % off-trail${r.steep ? " · <b>only possible across steep terrain (> 33°)</b>" : ""}${r.noPaths ? " · no OSM paths in the area" : ""}${r.crossesWater ? " · <b>crosses river/lake without a bridge</b> (no alternative found)" : ""}`;
         ab.addEventListener("click", () => { t.sel = k; t.edit = hikeEditOf(r); setRouteEditRaw(t.edit); renderTour(); renderEditHandles(); requestAnimationFrame(drawChart); });
         const al = document.createElement("li");
         al.appendChild(ab);
@@ -109,8 +111,8 @@ export function renderTour() {
       if (t.hike.length > 1) {
         const keep = document.createElement("button");
         keep.className = "ghost keep-route";
-        keep.textContent = "Nur die gewählte Route behalten";
-        keep.title = "Alternativen löschen – nur der ausgewählte Verbindungsweg bleibt (rückgängig mit „Zurück“)";
+        keep.textContent = "Keep only the selected route";
+        keep.title = "Delete alternatives – only the selected hike route stays (can be undone)";
         keep.addEventListener("click", () => {
           pushUndo();
           const r = t.hike![t.sel ?? 0];
@@ -121,7 +123,7 @@ export function renderTour() {
           renderTour();
           renderEditHandles();
           requestAnimationFrame(drawChart);
-          setStatus("Alternativen gelöscht – nur die gewählte Route bleibt.");
+          setStatus("Alternatives deleted – only the selected route stays.");
         });
         li.appendChild(keep);
       }
@@ -132,7 +134,7 @@ export function renderTour() {
     if (r) { sumKm += r.lengthM; sumH += r.hours; }
   });
   if (campOn) scheduleCamp();
-  $("tour-sum").textContent = trip.length ? `Gesamt ${fmtKm(sumKm)}${sumH ? ` · Fußwege ~${fmtH(sumH)} (DIN 33466, ohne Pausen und Gepäckzuschlag)` : ""}` : "";
+  $("tour-sum").textContent = trip.length ? `Total ${fmtKm(sumKm)}${sumH ? ` · on foot ~${fmtH(sumH)} (DIN 33466, without breaks or extra for luggage)` : ""}` : "";
 }
 
 /** Checkliste des aktiven Abschnitts (aufklappbar); Eingaben werden sofort gespeichert, ohne die Liste neu zu bauen */
@@ -142,7 +144,7 @@ function checklistEl(t: TourItem): HTMLElement {
   const filled = notesText(t.notes);
   d.open = checklistOpen;
   d.addEventListener("toggle", () => (checklistOpen = d.open));
-  d.innerHTML = `<summary>Checkliste${filled ? ` <span class="hint">(${Object.keys(cleanNotes(t.notes) ?? {}).length} ausgefüllt)</span>` : ""}</summary>`;
+  d.innerHTML = `<summary>Checklist${filled ? ` <span class="hint">(${Object.keys(cleanNotes(t.notes) ?? {}).length} filled in)</span>` : ""}</summary>`;
   for (const [k, label, ph] of NOTE_FIELDS) {
     const lab = document.createElement("label");
     lab.className = "note-field";
@@ -206,14 +208,14 @@ export function saveTrip() {
     try {
       st.removeItem(TRIP_KEY);
       st.setItem(TRIP_KEY, tripPayload(true));
-      storageWarn("Browser-Speicher fast voll – Tour vereinfacht gespeichert (Linien ausgedünnt). Favoriten bleiben erhalten; nicht mehr gebrauchte Abschnitte oder Stellen löschen.");
+      storageWarn("Browser storage almost full – trip saved in simplified form (lines thinned). Favourites are kept; delete sections or spots you no longer need.");
     } catch {
-      storageWarn("Browser-Speicher voll – die Tour konnte nicht gespeichert werden (Favoriten bleiben erhalten). Bitte Abschnitte oder eigene Stellen löschen bzw. als GPX sichern.");
+      storageWarn("Browser storage full – the trip could not be saved (favourites are kept). Please delete sections or spots, or save as GPX.");
     }
     return;
   }
   const used = usedBytes(st);
-  storageWarn(used > QUOTA_BYTES * WARN_SHARE ? `Browser-Speicher zu ${Math.round((used / QUOTA_BYTES) * 100)} % belegt – nicht mehr gebrauchte Abschnitte oder Stellen löschen bzw. als GPX sichern.` : "");
+  storageWarn(used > QUOTA_BYTES * WARN_SHARE ? `Browser storage ${Math.round((used / QUOTA_BYTES) * 100)} % full – delete sections or spots you no longer need, or save as GPX.` : "");
 }
 
 /** dauerhafte Speicher-Warnung im Tour-Feld (Statuszeile wird von anderen Meldungen überschrieben) */
@@ -227,7 +229,7 @@ export function storageWarn(text: string) {
 export type SavedTrip = { v?: number; active: number; items: ({ kind: "fluss"; name: string; source: string; literature?: string; line: LngLat[]; edit: RouteEdit | null; notes?: Notes } | { kind: "weg"; own?: boolean; sel: number; hike: HikeResult[]; edit?: RouteEdit | null; notes?: Notes })[] };
 
 /** Tour aufbauen – aus dem Browser-Speicher oder (Tour-Link) aus übergebenen Daten */
-export async function restoreTrip(given?: SavedTrip, label = "Tour wiederhergestellt") {
+export async function restoreTrip(given?: SavedTrip, label = "Trip restored") {
   let saved: SavedTrip | null = given ?? null;
   if (!given) try { saved = JSON.parse(localStorage.getItem(TRIP_KEY) ?? "null"); } catch { saved = null; }
   if (!saved?.items?.length) return;
@@ -235,7 +237,8 @@ export async function restoreTrip(given?: SavedTrip, label = "Tour wiederhergest
   let fromCache = 0;
   try {
     for (const [k, it] of saved.items.entries()) {
-      setStatus(`Tour wird wiederhergestellt (${k + 1}/${saved.items.length}) …`);
+      if (it.kind === "fluss") it.name = englishName(it.name);
+      setStatus(`Restoring trip (${k + 1}/${saved.items.length}) …`);
       if (it.kind === "weg") {
         const withDist = (h: HikeResult): HikeResult => {
           const dist = [0];
@@ -267,5 +270,5 @@ export async function restoreTrip(given?: SavedTrip, label = "Tour wiederhergest
   const a = Math.min(Math.max(0, saved.active), trip.length - 1);
   if (trip[a]?.cur || trip[a]?.kind === "weg") activate(a);
   else renderTour();
-  setStatus(`${label}: ${trip.length} Abschnitt${trip.length === 1 ? "" : "e"}${fromCache ? ` (${fromCache} aus dem Zwischenspeicher, Pegel/Luftbild aktuell)` : ""}. „Zurücksetzen“ löscht sie.`);
+  setStatus(`${label}: ${trip.length} section${trip.length === 1 ? "" : "s"}${fromCache ? ` (${fromCache} from cache, gauges/aerial images up to date)` : ""}. “Reset” deletes it.`);
 }

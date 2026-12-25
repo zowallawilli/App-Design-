@@ -37,9 +37,9 @@ export function drawChart() {
     return {
       d0: im.d0, d1: im.d1, color: IMG_COLORS[k % IMG_COLORS.length],
       label: `B${k + 1} · ${date}${c ? ` · ${c.tendency}` : ""}`,
-      title: `Luftbild B${k + 1}: aufgenommen ${date}, km ${(im.d0 / 1000).toFixed(1)}–${(im.d1 / 1000).toFixed(1)}` +
-        `${c ? ` · Wasserstand laut Wetter/Jahreszeit ${c.tendency}${c.hints.length ? ` (${c.hints.map((h) => h.text).join("; ")})` : ""}` : ""}` +
-        " – Klick: Abschnitt auf der Karte und Hinweise zeigen",
+      title: `Aerial image B${k + 1}: captured ${date}, km ${(im.d0 / 1000).toFixed(1)}–${(im.d1 / 1000).toFixed(1)}` +
+        `${c ? ` · water level by weather/season ${c.tendency}${c.hints.length ? ` (${c.hints.map((h) => h.text).join("; ")})` : ""}` : ""}` +
+        " – click: show section on the map and notes",
     };
   });
   chart = renderProfile($("profile"), a, current.narrows, (d) => showCursor(d ?? selectedD),

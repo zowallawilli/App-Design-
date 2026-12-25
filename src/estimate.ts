@@ -48,7 +48,7 @@ function project(p: EstStation, a: EstStation, b: EstStation) {
   return { t, dist: Math.hypot(px - tc * bx, py - tc * by) * KM };
 }
 
-const fmt = (v: number) => (v < 10 ? v.toFixed(1) : v.toFixed(0)).replace(".", ",");
+const fmt = (v: number) => (v < 10 ? v.toFixed(1) : v.toFixed(0));
 const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
 
 /** Zubringer-Pegel, die zwischen a (oben) und b (unten) münden und zusammen höchstens `room` km² haben */
@@ -87,7 +87,7 @@ export function estimateFromNeighbours(target: EstStation, all: EstStation[], ma
       upEst = {
         method: "oberhalb",
         terms: src.map((s) => ({ id: s.id, name: s.name, w: k })),
-        label: `geschätzt aus Pegeln oberhalb: ${src.map((s) => s.name).join(" + ")}` + (k > 1.02 ? ` (Rest nach Einzugsgebiet ×${k.toFixed(2).replace(".", ",")})` : ""),
+        label: `estimated from gauges upstream: ${src.map((s) => s.name).join(" + ")}` + (k > 1.02 ? ` (remainder scaled by catchment ×${k.toFixed(2)})` : ""),
       };
     }
   }
@@ -103,16 +103,16 @@ export function estimateFromNeighbours(target: EstStation, all: EstStation[], ma
         downEst = {
           method: "unterhalb",
           terms: [{ id: down.id, name: down.name, w: k }, ...tr.map((s) => ({ id: s.id, name: s.name, w: -k }))],
-          label: `geschätzt aus Pegel unterhalb: ${down.name}${tr.length ? ` − ${tr.map((s) => s.name).join(" − ")}` : ""} (nach Einzugsgebiet ×${k.toFixed(2).replace(".", ",")})`,
+          label: `estimated from the gauge downstream: ${down.name}${tr.length ? ` − ${tr.map((s) => s.name).join(" − ")}` : ""} (scaled by catchment ×${k.toFixed(2)})`,
         };
     }
   }
   if (upEst && downEst && upQ < 0.5 * downQ)
     return {
       ...downEst,
-      note: `Die Pegel oberhalb ergeben nur ~${fmt(upQ)} m³/s – vermutlich Restwasserstrecke (Kraftwerksausleitung) oberhalb; deshalb aus dem Pegel unterhalb geschätzt (~${fmt(downQ)} m³/s). Momentwert: Bei Schwallbetrieb der Kraftwerke schwankt er über den Tag.`,
+      note: `The gauges upstream only add up to ~${fmt(upQ)} m³/s – probably a residual-flow stretch (hydropower diversion) upstream; therefore estimated from the gauge downstream (~${fmt(downQ)} m³/s). Instantaneous value: with hydropeaking it varies over the day.`,
     };
-  if (upEst) return downEst ? { ...upEst, note: `Gegenprobe aus Pegel unterhalb: ~${fmt(downQ)} m³/s.` } : upEst;
+  if (upEst) return downEst ? { ...upEst, note: `Cross-check from the gauge downstream: ~${fmt(downQ)} m³/s.` } : upEst;
   return downEst;
 }
 

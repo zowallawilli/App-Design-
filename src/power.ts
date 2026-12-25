@@ -26,11 +26,11 @@ export function powerClassIndex(omega: number): number {
 export type RatingMode = "gradient" | "power" | "combined";
 
 /** Legende für die Wucht-/kombinierte Bewertung: gleiche Farben, Beschriftung als Schwierigkeit. */
-const RATED_LABELS = ["Zahmwasser", "WW I", "WW II", "WW II–III", "WW III–IV", "WW IV+"];
+const RATED_LABELS = ["Flatwater", "Class I", "Class II", "Class II–III", "Class III–IV", "Class IV+"];
 export const RATED_CLASSES: GradientClass[] = GRADIENT_CLASSES.map((c, i) => ({
   ...c,
   label: RATED_LABELS[i],
-  hint: i === 0 ? "kein Wildwasser" : i >= 4 ? "Stellen besichtigen, Umtragen einplanen" : "",
+  hint: i === 0 ? "no whitewater" : i >= 4 ? "scout the rapids, plan for portages" : "",
 }));
 
 /**

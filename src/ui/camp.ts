@@ -24,7 +24,7 @@ export function campLines(): { line: LngLat[]; river: boolean; name: string; z?:
   return trip.flatMap((t, i): { line: LngLat[]; river: boolean; name: string; z?: number[] }[] => {
     if (t.kind === "fluss" && t.cur) return [{ line: t.cur.analysis.profile.map((q) => q.p), z: t.cur.analysis.profile.map((q) => q.z), river: true, name: `${i + 1} ${t.cur.name}` }];
     const r = t.hike?.[t.sel ?? 0];
-    return r ? [{ line: r.line, river: false, name: `${i + 1} Verbindungsweg` }] : [];
+    return r ? [{ line: r.line, river: false, name: `${i + 1} Hike route` }] : [];
   });
 }
 
@@ -46,7 +46,7 @@ export async function updateCamp() {
         layers: (bb) => campLayersInBbox(bb),
         s2: (g) => sentinelWater(g),
         cancelled: () => id !== campRun || !campOn,
-        onProgress: (d, n) => { if (id === campRun) { info.hidden = false; info.textContent = `Zeltplatz-Filter: ${l.name} (${k + 1}/${todo.length}) … ${Math.round((d / n) * 100)} %`; } },
+        onProgress: (d, n) => { if (id === campRun) { info.hidden = false; info.textContent = `Campsite filter: ${l.name} (${k + 1}/${todo.length}) … ${Math.round((d / n) * 100)} %`; } },
       }, undefined, l.z);
       if (id !== campRun || !campOn) return;
       campCache.set(campKey(l.line), f);
@@ -60,11 +60,11 @@ export async function updateCamp() {
   const n = new Set(features.map((f) => `${f.properties!.area}`)).size;
   info.hidden = false;
   info.innerHTML =
-    `<span class="camp-sw" style="background:#38b000"></span> potenziell geeignete Zeltfläche – Hochwasser selbst prüfen<br>` +
-    (features.length ? `${n} Fläche${n === 1 ? "" : "n"} gefunden. ` : "Keine geeignete Fläche gefunden. ") +
-    `Eben (&lt; ${Math.round(CAMP.maxSlope * 100)} %), ≤ ${CAMP.maxWaterM} m zum Wasser, Platz für ≥ 5 Zelte, kein Wald/Gebüsch (OSM + Satellitenbild)/Sumpf, ≥ ${CAMP.roadM} m von Straßen und ${CAMP.buildingM} m von Gebäuden. ` +
-    `Aus Höhenmodell und OSM – nicht geprüft, im Luftbild nachsehen. Lagerplatz über „Eigene Stellen“ setzen.` +
-    (failed ? ` <b>${failed} Abschnitt${failed === 1 ? "" : "e"} konnte${failed === 1 ? "" : "n"} nicht geladen werden.</b>` : "");
+    `<span class="camp-sw" style="background:#38b000"></span> potentially suitable camping area – check flood risk yourself<br>` +
+    (features.length ? `${n} area${n === 1 ? "" : "s"} found. ` : "No suitable area found. ") +
+    `Flat (&lt; ${Math.round(CAMP.maxSlope * 100)} %), ≤ ${CAMP.maxWaterM} m to water, room for ≥ 5 tents, no forest/scrub (OSM + satellite image)/bog, ≥ ${CAMP.roadM} m from roads and ${CAMP.buildingM} m from buildings. ` +
+    `From the elevation model and OSM – unverified, check in the aerial image. Set your campsite via “My spots”.` +
+    (failed ? ` <b>${failed} section${failed === 1 ? "" : "s"} could not be loaded.</b>` : "");
 }
 
 export function setCamp(on: boolean) {

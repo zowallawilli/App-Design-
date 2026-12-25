@@ -15,15 +15,15 @@ describe("export", async () => {
   });
   it("GPX hat Ein-/Ausstieg als Wegpunkte mit Höhe und ist gültiges XML-Gerüst", () => {
     const g = toGpx(a, "Fluss", undefined, [], [], { steep: false });
-    expect(g).toMatch(/<wpt [^>]+>\s*<ele>[\d.]+<\/ele>\s*<name>Einstieg Fluss<\/name>/);
-    expect(g).toContain("<name>Ausstieg Fluss</name>");
+    expect(g).toMatch(/<wpt [^>]+>\s*<ele>[\d.]+<\/ele>\s*<name>Put-in Fluss<\/name>/);
+    expect(g).toContain("<name>Take-out Fluss</name>");
     expect((g.match(/<wpt /g) ?? []).length).toBe(2);
     expect((g.match(/<\/wpt>/g) ?? []).length).toBe(2);
     expect(g).not.toContain("\\n");
   });
   it("eigene und OSM-Stellen erscheinen als Wegpunkte und im GeoJSON", () => {
     const pl = [
-      { d: 500, center: destination(o, 500, 90), title: "Umtragen km 0.50", text: "Eigene Stelle: Umtragen – links", sym: "Trail Head", type: "Eigene Stelle", source: "eigene" as const, kind: "umtragen" },
+      { d: 500, center: destination(o, 500, 90), title: "Umtragen km 0.50", text: "Eigene Stelle: Umtragen – links", sym: "Trail Head", type: "Eigene Stelle", source: "own" as const, kind: "umtragen" },
       { d: 1200, center: destination(o, 1200, 90), title: "Wehr km 1.20 (OSM)", text: "Wehr – aus OpenStreetMap, nicht geprüft", sym: "Danger Area", type: "OSM, nicht geprüft", source: "osm" as const, kind: "weir" },
     ];
     const g = toGpx(a, "Fluss", undefined, [], [], { steep: false }, pl);
@@ -38,7 +38,7 @@ describe("export", async () => {
     const g = toTourGpx(
       [
         { name: "1 Fluss", type: "Packrafting", pts: a.profile.map((q) => ({ p: q.p, z: q.z })) },
-        { name: "2 Weg A → B", type: "Wandern", pts: a.profile.slice(0, 5).map((q) => ({ p: q.p, z: q.z })), desc: "1,2 km, ↑ 100 m" },
+        { name: "2 Weg A → B", type: "Hiking", pts: a.profile.slice(0, 5).map((q) => ({ p: q.p, z: q.z })), desc: "1,2 km, ↑ 100 m" },
       ],
       [{ p: o, z: 500, name: "Lagerplatz", desc: "Eigene Stelle: Lagerplatz – Kiesbank", sym: "Campground", type: "Eigene Stelle" }, { p: o, name: "Notiz", desc: "ohne Höhe", sym: "Flag, Blue", type: "Eigene Stelle" }],
     );
@@ -46,7 +46,7 @@ describe("export", async () => {
     expect(g).toContain("<sym>Campground</sym>");
     expect(g).not.toMatch(/Höchster Punkt|Summit/);
     expect(g).not.toMatch(/[→↑↓]/);
-    expect(g).toContain("2 Weg A nach B");
+    expect(g).toContain("2 Weg A to B");
     expect((g.match(/<wpt /g) ?? []).length).toBe(4); // Ein-/Ausstieg Fluss + 2 eigene Stellen
   });
   it("CSV hat Kopfzeile und eine Zeile je Abschnitt", () => {
@@ -82,8 +82,8 @@ describe("GPX: steile Abschnitte und Teilung nach Gefälle", async () => {
   it("exportiert Steilstrecke als eigenen Track + Wegpunkt", () => {
     const g = toGpx(a, "Fluss");
     expect((g.match(/<trk>/g) ?? []).length).toBe(2);
-    expect(g).toMatch(/<name>Steil km [\d,]+–[\d,]+ · \d+ m\/km<\/name>/);
-    expect(g).toContain("<type>Steilstrecke</type>");
+    expect(g).toMatch(/<name>Steep km [\d.]+–[\d.]+ · \d+ m\/km<\/name>/);
+    expect(g).toContain("<type>Steep stretch</type>");
   });
   it("teilt die ganze Strecke nach Gefälleklassen", () => {
     const g = toGpx(a, "Fluss", undefined, [], [], { split: true, kmMarks: true });

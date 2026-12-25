@@ -21,6 +21,7 @@ const { chromium } = require('playwright');
   page.on('pageerror', e => console.log('pageerror', e.message)); page.on('console', m => m.type() === 'error' && console.log('console', m.text().slice(0, 200)));
   await page.goto('http://localhost:5173/');
   await page.waitForFunction(() => window.__map && window.__map.loaded());
+  await page.click('#first-hint-ok', { timeout: 3000 }).catch(() => {}); // Hinweis beim ersten Öffnen schließen
   await page.evaluate(([c, z]) => window.__map.jumpTo({ center: c, zoom: z }), [center, zoom]); await page.waitForTimeout(1500);
   const box = await page.locator('#map canvas').boundingBox();
   const click = async (ll) => { const pt = await page.evaluate((ll) => window.__map.project(ll), ll); await page.mouse.click(box.x + pt.x, box.y + pt.y); await page.waitForTimeout(450); };
@@ -28,7 +29,7 @@ const { chromium } = require('playwright');
   await page.click('[data-mode="route"]'); await click(a); await click(b);
   await page.waitForTimeout(500);
   await page.waitForFunction(() => !document.body.classList.contains('busy'), null, { timeout: 300000 });
-  await page.waitForFunction(() => !/Wird geladen/.test(document.querySelector('#flow-info').textContent), null, { timeout: 120000 }).catch(() => {});
+  await page.waitForFunction(() => !/Loading/.test(document.querySelector('#flow-info').textContent), null, { timeout: 120000 }).catch(() => {});
   await page.waitForTimeout(4000);
   console.log(`== ${name} (${((Date.now() - t0) / 1000).toFixed(0)} s) Status: ${await page.textContent('#status')}`);
   const t = async (sel) => (await page.textContent(sel)).replace(/\s+/g, ' ').trim();

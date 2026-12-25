@@ -29,8 +29,8 @@ describe("Linie verlässt den Fluss", () => {
     expect(o.stretches).toHaveLength(1);
     expect(o.stretches[0].d0).toBe(0);
     expect(o.stretches[0].grad).toBeGreaterThan(80);
-    expect(o.ends.map((e) => e.end)).toEqual(["Einstieg"]);
-    expect(offRiverText(o)).toMatch(/verlässt vermutlich den Fluss.*Einstieg liegt \d+ m/);
+    expect(o.ends.map((e) => e.end)).toEqual(["Put-in"]);
+    expect(offRiverText(o)).toMatch(/probably leaves the river.*Put-in is \d+ m/);
   });
 
   it("ohne Gewässer in der Gegend keine Aussage", () => {

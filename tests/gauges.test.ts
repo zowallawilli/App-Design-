@@ -70,7 +70,7 @@ describe("Pegel Tirol (Spiegel)", () => {
     const { match } = await matchGauge(line, model, [], f);
     expect(match?.gauge.name).toBe("Landeck Bruggen");
     expect(match?.latest?.q).toBe(4.872);
-    expect(match?.gauge.note).toContain("NQT 3,4 m³/s");
+    expect(match?.gauge.note).toContain("NQT 3.4 m³/s");
   });
 
   it("Pegel ohne Abfluss (nur Wasserstandsklasse) wird angezeigt, wenn kein anderer da ist", async () => {
@@ -79,14 +79,14 @@ describe("Pegel Tirol (Spiegel)", () => {
       new Response(JSON.stringify({ ...mirror, stations: [mirror.stations[1]] }), { status: url === TIROL_MIRROR ? 200 : 404 })) as unknown as typeof fetch);
     expect(match?.gauge.name).toBe("Imst (Bahnhof)");
     expect(match?.latest).toBeNull();
-    expect(match?.gauge.note).toContain("kein Abfluss veröffentlicht");
+    expect(match?.gauge.note).toContain("no flow published");
   });
 
   it("Länderlinks: Sanna (Tirol) zeigt Tirol und eHYD, nicht nur BAFU", () => {
     const labels = officialGauges([10.49, 47.12]).map((x) => x.label);
-    expect(labels[0]).toBe("Hydrographischer Dienst Tirol");
-    expect(labels).toContain("eHYD (Österreich)");
-    expect(officialGauges([7.5, 46.9]).map((x) => x.label)).toEqual(["BAFU Hydrodaten (Schweiz)"]);
+    expect(labels[0]).toBe("Hydrographic Service Tyrol");
+    expect(labels).toContain("eHYD (Austria)");
+    expect(officialGauges([7.5, 46.9]).map((x) => x.label)).toEqual(["FOEN hydrological data (Switzerland)"]);
   });
 });
 
@@ -178,6 +178,6 @@ describe("Pegel abseits der Strecke", () => {
     expect(match).toBeNull();
     resetGaugeCache();
     const { match: m2 } = await matchGauge(line, { time: t, q: t.map(() => 30) }, [], mk([{ uuid: "c", name: "Oben", water: "LAHN", lon: 7.97, q: 25 }]));
-    expect(m2?.gauge.note).toContain("oberhalb des Einstiegs");
+    expect(m2?.gauge.note).toContain("above the put-in");
   });
 });

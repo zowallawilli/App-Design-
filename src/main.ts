@@ -52,7 +52,12 @@ export const setStatus = (msg: string, error = false) => {
   statusEl.textContent = msg;
   statusEl.classList.toggle("error", error);
 };
-export const fmtDate = (iso: string) => iso.split("-").reverse().join(".");
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+/** ISO-Datum → „7 Sep 2023“ (feste Monatsnamen, unabhängig von der Browser-Sprache) */
+export const fmtDate = (iso: string) => {
+  const [y, m, d] = iso.slice(0, 10).split("-").map(Number);
+  return m ? `${d} ${MONTHS[m - 1]} ${y}` : iso;
+};
 export const fmtKm = (m: number) => `${(m / 1000).toFixed(m < 10000 ? 2 : 1)} km`;
 
 // ---------- Karte ----------
@@ -60,17 +65,17 @@ const BASEMAPS = {
   esri: {
     // eigenes Protokoll: fehlende feine Stufen werden aus der feinsten vorhandenen Kachel vergrößert (esriTiles.ts)
     tiles: ["esri://tile/{z}/{y}/{x}"],
-    attribution: "Bilder © Esri, Vantor/Maxar, Earthstar Geographics u. a.",
+    attribution: "Imagery © Esri, Vantor/Maxar, Earthstar Geographics et al.",
     maxzoom: 19,
   },
   s2: {
     tiles: ["https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2023_3857/default/g/{z}/{y}/{x}.jpg"],
-    attribution: '<a href="https://s2maps.eu">Sentinel-2 cloudless</a> by EOX IT Services GmbH (enthält modifizierte Copernicus-Sentinel-Daten 2023)',
+    attribution: '<a href="https://s2maps.eu">Sentinel-2 cloudless</a> by EOX IT Services GmbH (contains modified Copernicus Sentinel data 2023)',
     maxzoom: 15,
   },
   topo: {
     tiles: ["https://tile.opentopomap.org/{z}/{x}/{y}.png"],
-    attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>-Mitwirkende, SRTM | Stil © <a href="https://opentopomap.org">OpenTopoMap</a> (CC-BY-SA)',
+    attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors, SRTM | style © <a href="https://opentopomap.org">OpenTopoMap</a> (CC-BY-SA)',
     maxzoom: 17,
   },
 } as const;
@@ -95,7 +100,7 @@ const style: StyleSpecification = {
       encoding: "terrarium",
       tileSize: 256,
       maxzoom: 15,
-      attribution: "Höhen: AWS Terrain Tiles (SRTM, EU-DEM u. a.)",
+      attribution: "Elevation: AWS Terrain Tiles (SRTM, EU-DEM et al.)",
     },
     river: { type: "geojson", data: empty },
     camp: { type: "geojson", data: empty },
@@ -241,7 +246,7 @@ export async function updateImageDate() {
     let q = imgCache.get(key);
     if (!q) {
       // neuer Ort: alte Angabe nicht stehen lassen (zeigte sonst kurz das Bild des vorigen Flusses)
-      if (el.dataset.key !== key) { el.textContent = "Bild: Aufnahmedatum wird geladen …"; el.classList.remove("warn"); }
+      if (el.dataset.key !== key) { el.textContent = "Image: loading capture date …"; el.classList.remove("warn"); }
       q = imageryAt([c.lng, c.lat], z);
       imgCache.set(key, q);
       q.catch(() => imgCache.delete(key));
@@ -259,9 +264,9 @@ export async function updateImageDate() {
     const ref = refImageNear([c.lng, c.lat]);
     const other = info && ref && ref.date !== info.date;
     el.textContent = info
-      ? `${info.date ? `Bild: ${fmtDate(info.date)}` : "Übersichtsbild ohne Aufnahmedatum"} · ${info.resolution.toString().replace(".", ",")} m · ${info.provider}${cond ? ` · Wasserstand ${cond.tendency}` : ""}` +
-        (other ? ` · ⚠ anderes Bild als die Detailansicht (Pegel-/Wasserstand-Angaben gelten für ${fmtDate(ref!.date)}) – hineinzoomen` : "") +
-        (capped ? " · Esri hier nur vergrößert – schärfer evtl. bei Google/Apple ↗" : "")
+      ? `${info.date ? `Image: ${fmtDate(info.date)}` : "Overview image without capture date"} · ${info.resolution} m · ${info.provider}${cond ? ` · water level ${cond.tendency}` : ""}` +
+        (other ? ` · ⚠ different image than the detail view (gauge/water level info refers to ${fmtDate(ref!.date)}) – zoom in` : "") +
+        (capped ? " · Esri only upscaled here – possibly sharper at Google/Apple ↗" : "")
       : "";
     el.classList.toggle("warn", !!other);
   } catch {
@@ -342,10 +347,10 @@ export let wwLabels: WhitewaterLabel[] = loadLabels();
 
 /** Darstellung der Engstellen-Typen */
 export const NARROW_STYLE: Record<NarrowKind, { color: string; letter: string; label: string }> = {
-  engstelle: { color: "#ff9f1c", letter: "E", label: "Engstelle (Flussbreite, Sentinel-2)" },
-  schlucht: { color: "#8e44ad", letter: "S", label: "Schlucht (Talquerschnitt, Höhenmodell)" },
+  engstelle: { color: "#ff9f1c", letter: "N", label: "Narrows (river width, Sentinel-2)" },
+  schlucht: { color: "#8e44ad", letter: "G", label: "Gorge (valley cross-section, elevation model)" },
   // Klammen werden als Schlucht gezeigt; sehr steile, im Bild verdeckte Abschnitte zusätzlich als Gefahrenstelle
-  klamm: { color: "#8e44ad", letter: "S", label: "Schlucht (Fluss im Luftbild verdeckt, steile Hänge)" },
+  klamm: { color: "#8e44ad", letter: "G", label: "Gorge (river hidden in the aerial image, steep slopes)" },
 };
 type Section = { line: LngLat[]; name: string; source: string; literature?: string };
 export let lastSection: Section | null = null;
@@ -377,7 +382,7 @@ export let busy = false;
 /** Wird geworfen, wenn ein Vorgang abgebrochen bzw. durch einen neuen ersetzt wurde. */
 class Cancelled extends Error {
   constructor() {
-    super("Abgebrochen");
+    super("Cancelled");
     this.name = "Cancelled";
   }
 }
@@ -398,7 +403,7 @@ function updateLoading() {
   const on = busy || pending > 0;
   $("loading").hidden = !on;
   $("map-loading").hidden = !on;
-  $("loading-text").textContent = busy ? "Analyse läuft …" : "Pegel, Luftbild und OpenStreetMap werden geladen …";
+  $("loading-text").textContent = busy ? "Analysing …" : "Loading gauges, aerial image and OpenStreetMap …";
 }
 const loadingNow = new Set<string>();
 if (import.meta.env.DEV) (window as unknown as { __loading: Set<string> }).__loading = loadingNow;
@@ -425,14 +430,14 @@ export function setBusy(b: boolean) {
 }
 
 const MODE_HELP: Record<Mode, string> = {
-  idle: "Wähle einen Modus oder rufe einen Favoriten ab. Ein-/Ausstieg-Schilder ziehen = Flussstrecke anpassen; zu Fuß: weiße Wegpunkte ziehen, Linie anklicken → „Wegpunkt hier einfügen“.",
-  "route-in": "Klicke auf den Einstieg am Fluss.",
-  "route-out": "Klicke auf den Ausstieg – der Flusslauf dazwischen wird automatisch nachgezogen und als weiterer Abschnitt der Tour angelegt (bisherige Flüsse bleiben erhalten).",
-  "hike-a": "Verbindungsweg: Klicke auf den Startpunkt.",
-  "hike-b": "Verbindungsweg: Klicke auf den Zielpunkt – die App sucht den Weg mit der kürzesten Gehzeit (Wege bevorzugt, Steilhänge, Sümpfe und Flussquerungen ohne Brücke gemieden).",
-  draw: "Eigener Wandertrack: Punkt für Punkt in die Karte klicken. Doppelklick oder „Fertig“ schließt ab, Esc bricht ab.",
-  "ww-label": "Eigene Stellen: Klick in die Karte setzt eine Stelle (Art, Grad, Notiz). Stelle anklicken = bearbeiten/löschen, ziehen = verschieben. Klick neben das Fenster schließt es. Gespeichert in diesem Browser, im GPX enthalten. Esc oder erneut „Eigene Stellen“ beendet.",
-  wave: "Weit ins Luftbild zoomen und nacheinander die Kämme einer Wellenfolge anklicken (mind. 3) – quer zu den Kämmen, also in Fließrichtung. Doppelklick oder „Messung beenden“ wertet aus, Esc bricht ab.",
+  idle: "Choose a mode or open a favourite. Drag the put-in/take-out labels to adjust the river section; on foot: drag the white waypoints, click the line → “Insert waypoint here”.",
+  "route-in": "Click the put-in on the river.",
+  "route-out": "Click the take-out – the river course in between is traced automatically and added as another section of the trip (previous rivers are kept).",
+  "hike-a": "Hike route: click the start point.",
+  "hike-b": "Hike route: click the end point – the app finds the route with the shortest walking time (prefers paths, avoids steep slopes, bogs and river crossings without a bridge).",
+  draw: "Own hiking track: click into the map point by point. Double-click or “Done” finishes. Esc cancels.",
+  "ww-label": "My spots: click into the map to add a spot (type, class, note). Click a spot = edit/delete, drag = move. Click beside the window to close it. Saved in this browser, included in the GPX. Esc or “My spots” again ends the mode.",
+  wave: "Zoom far into the aerial image and click the crests of a wave train one after another (at least 3) – across the crests, i.e. in flow direction. Double-click or “Finish measurement” evaluates. Esc cancels.",
 };
 
 export function setMode(m: Mode) {
@@ -448,7 +453,7 @@ export function setMode(m: Mode) {
   document.querySelectorAll<HTMLButtonElement>(".modes button").forEach((b) => b.classList.toggle("on", b.dataset.mode === group));
   $("finish-draw").hidden = m !== "draw" && m !== "wave";
   $("undo-draw").hidden = m !== "draw" && m !== "wave";
-  $("finish-draw").textContent = m === "wave" ? "Messung beenden" : "Fertig";
+  $("finish-draw").textContent = m === "wave" ? "Finish measurement" : "Done";
   $("wave-btn").classList.toggle("on", m === "wave");
   $("hike-btn").classList.toggle("on", m.startsWith("hike"));
   $("draw-btn").classList.toggle("on", m === "draw");
@@ -474,7 +479,7 @@ function endpointMarker(p: LngLat, label: string, color: string, draggable = fal
   el.className = "endpoint";
   el.style.cssText = `background:${color};color:#fff;font:700 11px system-ui;padding:3px 6px;border-radius:10px;border:2px solid #fff;box-shadow:0 1px 3px #0008${draggable ? ";cursor:grab" : ""}`;
   el.textContent = label;
-  if (draggable) el.title = `${label} verschieben: ziehen – die Strecke wird neu berechnet`;
+  if (draggable) el.title = `Move ${label.toLowerCase()}: drag – the section is recalculated`;
   const m = new maplibregl.Marker({ element: el, anchor: "bottom", offset: [0, -4], draggable }).setLngLat(p).addTo(map);
   if (draggable) {
     m.on("dragstart", () => (endpointDragging = true));
@@ -644,7 +649,7 @@ function undo() {
   const a = Math.min(s.active, trip.length - 1);
   if (a >= 0 && (trip[a].cur || trip[a].kind === "weg")) activate(a);
   else renderTour();
-  setStatus("Letzter Schritt rückgängig gemacht.");
+  setStatus("Last step undone.");
 }
 
 // ---------- Verbindungswege zu Fuß ----------
@@ -661,12 +666,12 @@ async function runHike(a: LngLat, b: LngLat) {
     resetAll();
     trip.push({ kind: "weg", hike: res, sel: 0, edit: hikeEditOf(res[0]) });
     activate(trip.length - 1);
-    setStatus(`Verbindungsweg: ${res.length} Route${res.length > 1 ? "n" : ""} gefunden – Indikator aus Höhenmodell und OSM-Wegen, vor Ort prüfen.`);
+    setStatus(`Hike route: ${res.length} route${res.length > 1 ? "s" : ""} found – indicator from the elevation model and OSM paths, check on site.`);
   } catch (e) {
     if (id !== runId || isCancel(e)) return;
     setBusy(false);
     if (current) showResults();
-    setStatus(`Verbindungsweg: ${(e as Error).message}`, true);
+    setStatus(`Hike route: ${(e as Error).message}`, true);
   }
 }
 
@@ -706,16 +711,16 @@ export async function traceSection(from: LngLat, to: LngLat, id: number) {
     onProgress: progressFor(id),
   });
   const pct = (v: number) => `${Math.round(v * 100)} %`;
-  const parts = r.sources.filter((s) => !s.startsWith("Höhenmodell"));
+  const parts = r.sources.filter((s) => !s.startsWith("Elevation model"));
   const source = parts.length
-    ? `${r.sources.join(" + ")}${r.shareOsm > 0 ? ` · ${pct(r.shareOsm)} auf OSM` : ""}${r.shareWater > 0 ? ` · ${pct(r.shareWater)} auf Wasser/Kiesbett` : ""}`
-    : `${r.sources[0]} – nur Talboden, Kurven evtl. abgeschnitten`;
+    ? `${r.sources.join(" + ")}${r.shareOsm > 0 ? ` · ${pct(r.shareOsm)} on OSM` : ""}${r.shareWater > 0 ? ` · ${pct(r.shareWater)} on water/gravel bed` : ""}`
+    : `${r.sources[0]} – valley floor only, bends may be cut`;
   // Weder OSM noch ein klares Satellitensignal: Verlauf kann Straßen oder Bahnlinien folgen
-  const km = (m: number) => (m >= 1000 ? `${(m / 1000).toFixed(1).replace(".", ",")} km` : `${m} m`);
+  const km = (m: number) => (m >= 1000 ? `${(m / 1000).toFixed(1)} km` : `${m} m`);
   const note = [
-    r.shareOsm < 0.5 && r.shareWater < 0.5 ? "Flusslauf unsicher (keine OSM-Gewässer, schwaches Satellitensignal) – bitte im Luftbild prüfen." : "",
-    ...(r.adjusted ?? []).map((a) => `${a.end} lag ${km(a.m)} neben ${a.river} – auf den Fluss gesetzt (Schild ziehen, um ihn zu verschieben).`),
-    ...(r.offWater ?? []).map((a) => `${a.end} liegt ${km(a.m)} vom nächsten Gewässer entfernt – bitte direkt auf den Fluss klicken.`),
+    r.shareOsm < 0.5 && r.shareWater < 0.5 ? "River course uncertain (no OSM waterways, weak satellite signal) – please check in the aerial image." : "",
+    ...(r.adjusted ?? []).map((a) => `${a.end} was ${km(a.m)} off the ${a.river} – snapped to the river (drag the label to move it).`),
+    ...(r.offWater ?? []).map((a) => `${a.end} is ${km(a.m)} from the nearest water – please click directly on the river.`),
   ].filter(Boolean).join(" ");
   return { line: r.line, source, note };
 }
@@ -729,7 +734,8 @@ export function opts() {
 
 /** Einstellungen, die das gespeicherte Analyse-Ergebnis beeinflussen (Schlüssel für den Zwischenspeicher) */
 export function analysisSettings() {
-  return { v: 2, ...opts(), dem: demSource(), narrows: $<HTMLInputElement>("opt-narrows").checked, s2: $<HTMLInputElement>("opt-s2").checked, width: $<HTMLInputElement>("opt-width").checked };
+  return { v: 3, // v3: Texte auf Englisch (25.12.2026) – alte deutsche Ergebnisse nicht wiederverwenden
+    ...opts(), dem: demSource(), narrows: $<HTMLInputElement>("opt-narrows").checked, s2: $<HTMLInputElement>("opt-s2").checked, width: $<HTMLInputElement>("opt-width").checked };
 }
 export type CachedCur = Pick<Cur, "analysis" | "name" | "source" | "dem" | "literature" | "narrows">;
 
@@ -738,11 +744,11 @@ export async function runAnalysis(line: LngLat[], name: string, source: string, 
   const id = ++runId;
   lastSection = { line, name, source, literature };
   if (line.length < 2 || lineLength(line) < 100) {
-    setStatus("Strecke zu kurz (mindestens 100 m).", true);
+    setStatus("Section too short (at least 100 m).", true);
     return false;
   }
   if (lineLength(line) > 200_000) {
-    setStatus("Strecke über 200 km – bitte kürzeren Abschnitt wählen.", true);
+    setStatus("Section longer than 200 km – please choose a shorter one.", true);
     return false;
   }
   const sampler = new ElevationSampler(compositeTileLoader(demSource()), analysisZoom(line));
@@ -761,11 +767,11 @@ export async function runAnalysis(line: LngLat[], name: string, source: string, 
     const dem =
       (kv > 0 && gl === 0 ? "Kartverket DTM (1 m)" : kv > 0 ? "Kartverket + global"
         : fineN > 0 ? `${fineUsed.map((k) => FINE_LABEL[k]).join(" + ")}${gl > 0 ? " + global" : ""}`
-        : "global (SRTM/EU-DEM u. a.)") +
+        : "global (SRTM/EU-DEM etc.)") +
       (err > 0 || (kv === 0 && demSource() === "auto" && nearNorway(line[0]) && kartverketBreaker.lastError)
-        ? ` – Kartverket ${kv > 0 ? "teilweise " : ""}nicht erreichbar (${kartverketBreaker.lastError || "Fehler"})`
+        ? ` – Kartverket ${kv > 0 ? "partly " : ""}unreachable (${kartverketBreaker.lastError || "error"})`
         : "") +
-      (fineErr > 0 && fineSrc && demSource() === "auto" ? ` – ${FINE_LABEL[fineSrc]} ${fineN > 0 ? "teilweise " : ""}nicht erreichbar (${breakers[fineSrc].lastError || "Fehler"})` : "");
+      (fineErr > 0 && fineSrc && demSource() === "auto" ? ` – ${FINE_LABEL[fineSrc]} ${fineN > 0 ? "partly " : ""}unreachable (${breakers[fineSrc].lastError || "error"})` : "");
     current = { analysis: a, name, source, dem, literature };
     // Tour: neue Strecke als eigener Abschnitt, Bearbeitung/Parameter ersetzen den aktiven Abschnitt
     if (active >= 0 && trip[active]?.kind === "fluss") Object.assign(trip[active], { cur: current, edit: routeEdit, last: lastSection });
@@ -800,11 +806,11 @@ export async function runAnalysis(line: LngLat[], name: string, source: string, 
     void cachePut<CachedCur>(cacheKey(line, analysisSettings()), { analysis: a, name, source, dem, literature, narrows: current.narrows });
     await runWhitewater(a, id);
     if (id !== runId) return false;
-    const notes = [note, a.reversed ? "Fließrichtung wurde anhand der Höhen umgedreht." : ""].filter(Boolean);
-    setStatus(notes.length ? `Hinweis: ${notes.join(" ")}` : "");
+    const notes = [note, a.reversed ? "Flow direction was reversed based on elevation." : ""].filter(Boolean);
+    setStatus(notes.length ? `Note: ${notes.join(" ")}` : "");
     return true;
   } catch (e) {
-    if (id === runId && !isCancel(e)) setStatus(`Analyse fehlgeschlagen: ${(e as Error).message}`, true);
+    if (id === runId && !isCancel(e)) setStatus(`Analysis failed: ${(e as Error).message}`, true);
     return false;
   } finally {
     if (id === runId) setBusy(false);
@@ -819,10 +825,10 @@ export function showResults() {
   const mode = rateMode();
   $("rate-note").textContent =
     mode === "gradient"
-      ? "Farben nach Gefälle allein."
+      ? "Colours by gradient only."
       : rq.q === null
-        ? `Wucht-Bewertung braucht einen Abfluss (${rq.label}) – bis dahin nach Gefälle.`
-        : `${mode === "power" ? "Farben nach Wucht" : "Farben nach der schwierigeren Einstufung aus Gefälle und Wucht"} · Abfluss: ${rq.label} · Strömungsleistung Ø ${Math.round(streamPower(rq.q, current.analysis.meanGradient))} W/m.`;
+        ? `The power rating needs a flow (${rq.label}) – until then by gradient.`
+        : `${mode === "power" ? "Colours by power" : "Colours by the harder rating of gradient and power"} · flow: ${rq.label} · stream power avg. ${Math.round(streamPower(rq.q, current.analysis.meanGradient))} W/m.`;
 
   src("section").setData({
     type: "FeatureCollection",
@@ -834,8 +840,8 @@ export function showResults() {
   });
 
   clearMarkers();
-  endpointMarker(a.profile[0].p, "Einstieg", "#2a9d8f", !!routeEdit);
-  endpointMarker(a.profile[a.profile.length - 1].p, "Ausstieg", "#264653", !!routeEdit);
+  endpointMarker(a.profile[0].p, "Put-in", "#2a9d8f", !!routeEdit);
+  endpointMarker(a.profile[a.profile.length - 1].p, "Take-out", "#264653", !!routeEdit);
   renderEditHandles();
   renderHazards();
 
@@ -861,13 +867,13 @@ export function showResults() {
   });
   const nrList = $("narrows-list");
   nrList.innerHTML = "";
-  if (!nr) nrList.innerHTML = `<li class="hint">${$<HTMLInputElement>("opt-narrows").checked ? "Wird berechnet …" : "Ausgeschaltet (Analyse-Parameter)."}</li>`;
-  else if (nr.features.length === 0) nrList.innerHTML = `<li class="hint">Keine Engstellen, Schluchten oder verdeckten Abschnitte gefunden.</li>`;
+  if (!nr) nrList.innerHTML = `<li class="hint">${$<HTMLInputElement>("opt-narrows").checked ? "Calculating …" : "Switched off (analysis settings)."}</li>`;
+  else if (nr.features.length === 0) nrList.innerHTML = `<li class="hint">No narrows, gorges or hidden sections found.</li>`;
   nr?.features.forEach((f, i) => {
     const st = NARROW_STYLE[f.kind];
     const li = document.createElement("li");
     const b = document.createElement("button");
-    const short = f.detail.replace(/ · \d+ Hinweise: [^·]+?(?= ·|$)/, "").replace(" · Umtragen/Ausstieg prüfen, unbedingt erkunden", " · erkunden");
+    const short = f.detail.replace(/ · \d+ indications: [^·]+?(?= ·|$)/, "").replace(" · check portage/exit, be sure to scout", " · scout");
     b.innerHTML = `<span class="id" style="color:${st.color === "#111111" ? "var(--fg)" : st.color}">${st.letter}</span><span>${f.title}</span><span class="meta">${short}</span>`;
     b.title = f.detail;
     b.addEventListener("click", () => focusNarrow(i));
@@ -876,8 +882,8 @@ export function showResults() {
   });
   const widths = nr?.sections.map((x) => x.width).filter((x): x is number => x !== null) ?? [];
   $("narrows-meta").textContent = nr
-    ? `${nr.satellite ? `Sentinel-2 ${nr.satellite}: Flussbett in ${Math.round((widths.length / nr.sections.length) * 100)} % der Querprofile sichtbar, typisch ~${widths.length ? [...widths].sort((x, y) => x - y)[Math.floor(widths.length / 2)] : "–"} m breit. ` : "Ohne Sentinel-2: nur Talquerschnitte. "}` +
-      `Talquerschnitte alle 50 m, Abtastung ${nr.demStep} m${nr.demStep > 5 ? " (globales Höhenmodell – schmale Klammen nur über das Satellitenbild erkennbar)" : " (Kartverket 1 m)"}.`
+    ? `${nr.satellite ? `Sentinel-2 ${nr.satellite}: river bed visible in ${Math.round((widths.length / nr.sections.length) * 100)} % of cross-sections, typically ~${widths.length ? [...widths].sort((x, y) => x - y)[Math.floor(widths.length / 2)] : "–"} m wide. ` : "Without Sentinel-2: valley cross-sections only. "}` +
+      `Valley cross-sections every 50 m, sampling ${nr.demStep} m${nr.demStep > 5 ? " (global elevation model – narrow slot canyons only detectable via the satellite image)" : " (Kartverket 1 m)"}.`
     : "";
 
   $("res-title").textContent = name;
@@ -887,20 +893,20 @@ export function showResults() {
   // Auf einen Blick nur das Wichtigste; Herkunft der Linie und Höhenmodell eingeklappt
   const steepest = a.segments.reduce((b, x) => (x.gradient > b.gradient ? x : b), a.segments[0]);
   const stats: [string, string][] = [
-    ...(current.literature ? ([["Literatur", current.literature]] as [string, string][]) : []),
-    ["Länge", fmtKm(a.length)],
-    ["Höhe", `${a.zStart.toFixed(0)} → ${a.zEnd.toFixed(0)} m`],
-    ["Höhenverlust", `${a.drop.toFixed(0)} m`],
-    ["Ø Gefälle", `${a.meanGradient.toFixed(1)} m/km`],
-    ["Steilster Abschnitt", steepest
-      ? `<button class="linkish" id="go-steepest" title="Auf der Karte zeigen">${a.maxSegmentGradient.toFixed(1)} m/km · km ${(steepest.d0 / 1000).toFixed(1)}–${(steepest.d1 / 1000).toFixed(1)}</button>`
+    ...(current.literature ? ([["Guidebook", current.literature]] as [string, string][]) : []),
+    ["Length", fmtKm(a.length)],
+    ["Elevation", `${a.zStart.toFixed(0)} → ${a.zEnd.toFixed(0)} m`],
+    ["Elevation loss", `${a.drop.toFixed(0)} m`],
+    ["Avg. gradient", `${a.meanGradient.toFixed(1)} m/km`],
+    ["Steepest segment", steepest
+      ? `<button class="linkish" id="go-steepest" title="Show on map">${a.maxSegmentGradient.toFixed(1)} m/km · km ${(steepest.d0 / 1000).toFixed(1)}–${(steepest.d1 / 1000).toFixed(1)}</button>`
       : `${a.maxSegmentGradient.toFixed(1)} m/km`],
   ];
   $("stats").innerHTML = stats.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join("");
   if (steepest) $("go-steepest").addEventListener("click", () => jumpTo((steepest.d0 + steepest.d1) / 2));
   const more: [string, string][] = [
-    ["Flusslinie", source],
-    ["Höhenmodell", current.dem],
+    ["River line", source],
+    ["Elevation model", current.dem],
     ["Talenge", a.confinedLength > 0 ? fmtKm(a.confinedLength) : "–"],
   ];
   $("stats-more").innerHTML = more.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join("");
@@ -914,7 +920,7 @@ export function showResults() {
     })
     .join("") +
     `<li><span class="sw" style="background:repeating-linear-gradient(90deg,#888 0 3px,transparent 3px 6px)"></span>` +
-    `<span><span class="t">gestrichelt · Talenge</span><span class="h">beidseitig steile Hänge – Schlucht möglich, Umtragen schwierig</span></span>` +
+    `<span><span class="t">dashed · confined valley</span><span class="h">steep slopes on both sides – possible gorge, difficult portage</span></span>` +
     `<span class="v">${a.confinedLength > 0 ? fmtKm(a.confinedLength) : "–"}</span></li>`;
 
   renderFlowInfo();
@@ -922,7 +928,7 @@ export function showResults() {
   renderOwnList();
   renderOsm();
   resetTourIndex();
-  $("tour-label").textContent = `${tourStops().length} markierte Stellen im Luftbild ansehen`;
+  $("tour-label").textContent = `View ${tourStops().length} marked spots in the aerial image`;
   $("results").hidden = false;
   $("profile-wrap").hidden = false;
   map.resize();
@@ -978,7 +984,7 @@ map.on("mouseenter", "tribs-hit", (e) => {
   if (mode !== "idle") return;
   map.getCanvas().style.cursor = "pointer";
   const name = (e.features?.[0]?.properties as { name?: string } | undefined)?.name;
-  if (name) setStatus(`${name}: anklicken = ab hier bis zur Mündung analysieren (wird als weiterer Abschnitt der Tour angelegt).`);
+  if (name) setStatus(`${name}: click = analyse from here to the confluence (added as another section of the trip).`);
 });
 map.on("mouseleave", "tribs-hit", () => { if (mode === "idle") map.getCanvas().style.cursor = ""; });
 map.on("click", "tour-river-hit", (e) => {
@@ -991,7 +997,7 @@ map.on("click", "tour-hike-hit", (e) => {
   const pr = e.features?.[0]?.properties as { i?: number; k?: number } | undefined;
   if (pr?.i === undefined) return;
   // angezeigter Weg, gewählte Route: Wegpunkt einfügen; sonst Weg/Alternative auswählen
-  if (pr.i === active && (pr.k ?? 0) === (trip[pr.i].sel ?? 0)) return insertPopup(e.lngLat, "<strong>Verbindungsweg</strong>");
+  if (pr.i === active && (pr.k ?? 0) === (trip[pr.i].sel ?? 0)) return insertPopup(e.lngLat, "<strong>Hike route</strong>");
   const t = trip[pr.i];
   t.sel = pr.k ?? 0;
   const r = t.hike?.[t.sel];
@@ -1005,30 +1011,30 @@ renderOwnList();
 // Export: mit GitHub-Schlüssel direkt ins Repo (daten/markierungen/), sonst – oder bei Fehler – als Datei
 $("ww-export").addEventListener("click", async () => {
   const json = exportJson(wwLabels, wwParams, wwModels);
-  const saveFile = () => download(`schwallstellen-markierungen-${new Date().toISOString().slice(0, 10)}.json`, json, "application/json");
+  const saveFile = () => download(`rapid-markers-${new Date().toISOString().slice(0, 10)}.json`, json, "application/json");
   const token = ghToken();
   if (!token) {
     saveFile();
-    return setStatus("Als Datei gespeichert. Für den direkten Upload ins Repo den GitHub-Schlüssel unter „Analyse-Parameter“ eintragen.");
+    return setStatus("Saved as a file. For direct upload to the repo, enter the GitHub key under “Analysis settings”.");
   }
-  setStatus(`Lade ${wwLabels.length} Markierungen zu GitHub hoch …`);
+  setStatus(`Uploading ${wwLabels.length} markers to GitHub …`);
   try {
     const r = await uploadLabels(json, token, { count: wwLabels.length });
-    showLearnResult(`✓ ${wwLabels.length} Markierungen hochgeladen nach <a href="${r.url}" target="_blank" rel="noopener">${r.path}</a> – bereit für die Auswertung.`, true);
-    setStatus(`✓ ${wwLabels.length} Stellen/Markierungen hochgeladen nach ${r.path}.`);
+    showLearnResult(`✓ ${wwLabels.length} markers uploaded to <a href="${r.url}" target="_blank" rel="noopener">${r.path}</a> – ready for evaluation.`, true);
+    setStatus(`✓ ${wwLabels.length} spots/markers uploaded to ${r.path}.`);
   } catch (e) {
     saveFile();
-    setStatus(`Upload fehlgeschlagen (${(e as Error).message}) – stattdessen als Datei gespeichert.`, true);
+    setStatus(`Upload failed (${(e as Error).message}) – saved as a file instead.`, true);
   }
 });
 $("ww-clear").addEventListener("click", () => {
-  if (!wwLabels.length) return setStatus("Keine eigenen Markierungen gespeichert.");
-  if (!confirm(`Alle ${wwLabels.length} eigenen Markierungen in diesem Browser löschen? Das gelernte Modell bleibt erhalten. Tipp: vorher „Markierungen exportieren“.`)) return;
+  if (!wwLabels.length) return setStatus("No markers saved.");
+  if (!confirm(`Delete all ${wwLabels.length} markers in this browser? The trained model is kept. Tip: “Export markers” first.`)) return;
   wwLabels = [];
   wwHidden = [];
   saveHidden(wwHidden);
   afterLabelChange();
-  setStatus("Eigene Markierungen gelöscht.");
+  setStatus("Markers deleted.");
 });
 $("ww-import").addEventListener("click", () => $<HTMLInputElement>("ww-file").click());
 $("ww-file").addEventListener("change", async (e) => {
@@ -1044,9 +1050,9 @@ $("ww-file").addEventListener("change", async (e) => {
     if (current?.ww?.bins) current.ww.spots = computeSpots();
     if (current) showResults();
     else renderLabels();
-    setStatus(`${imp.labels.length} Markierungen importiert${imp.models.length ? " (inkl. gelernter Modelle)" : imp.params ? " (inkl. gelernter Schwelle)" : ""}.`);
+    setStatus(`${imp.labels.length} markers imported${imp.models.length ? " (incl. trained models)" : imp.params ? " (incl. trained threshold)" : ""}.`);
   } catch (err) {
-    setStatus(`Import fehlgeschlagen: ${(err as Error).message}`, true);
+    setStatus(`Import failed: ${(err as Error).message}`, true);
   }
 });
 map.on("load", () => renderLabels());
@@ -1119,7 +1125,7 @@ document.querySelectorAll<HTMLButtonElement>(".modes button").forEach((b) =>
 );
 $("reset").addEventListener("click", () => {
   const own = wwLabels.filter((l) => l.show).length;
-  if ((trip.length || own) && !confirm(`Karte komplett leeren?\n${trip.length} Abschnitt${trip.length === 1 ? "" : "e"} der Tour und ${own} eigene Stelle${own === 1 ? "" : "n"} werden gelöscht.\n(Rückgängig mit ↶ möglich.)`)) return;
+  if ((trip.length || own) && !confirm(`Clear the map completely?\n${trip.length} trip section${trip.length === 1 ? "" : "s"} and ${own} spot${own === 1 ? "" : "s"} will be deleted.\n(Can be undone with ↶.)`)) return;
   if (trip.length || own) pushUndo();
   wwLabels = wwLabels.filter((l) => !l.show); // nur reine Lern-Markierungen der (eingefrorenen) Erkennung bleiben
   wwHidden = [];
@@ -1134,17 +1140,17 @@ $("reset").addEventListener("click", () => {
 $("undo").addEventListener("click", undo);
 $("own-clear").addEventListener("click", () => {
   const n = wwLabels.filter((l) => l.show).length;
-  if (!n) return setStatus("Keine eigenen Stellen gespeichert.");
-  if (!confirm(`Alle ${n} eigenen Stellen löschen? (Rückgängig mit ↶ möglich.)`)) return;
+  if (!n) return setStatus("No spots saved.");
+  if (!confirm(`Delete all ${n} spots? (Can be undone with ↶.)`)) return;
   pushUndo();
   wwLabels = wwLabels.filter((l) => !l.show); // reine Lern-Markierungen der Erkennung bleiben
   afterLabelChange();
-  setStatus(`${n} eigene Stellen gelöscht.`);
+  setStatus(`${n} spots deleted.`);
 });
 $("cancel").addEventListener("click", () => {
   resetAll();
   setMode("idle");
-  setStatus("Berechnung abgebrochen. Du kannst sofort eine neue Strecke wählen.");
+  setStatus("Calculation cancelled. You can choose a new section right away.");
 });
 
 function updateDraft() {
@@ -1157,14 +1163,14 @@ function updateDraft() {
 
 function finishWave() {
   const pts = drawPts.filter((p, i) => i === 0 || p[0] !== drawPts[i - 1][0] || p[1] !== drawPts[i - 1][1]);
-  if (pts.length < 3) return setStatus("Mindestens drei Wellenkämme anklicken.", true);
+  if (pts.length < 3) return setStatus("Click at least three wave crests.", true);
   const gaps = pts.slice(1).map((p, i) => haversine(pts[i], p));
   const lambda = gaps.reduce((a, b) => a + b, 0) / gaps.length;
   const spread = Math.max(...gaps) - Math.min(...gaps);
   const vr = waveVelocityRange(lambda);
-  const f1 = (x: number) => x.toFixed(1).replace(".", ",");
+  const f1 = (x: number) => x.toFixed(1);
   const vTxt = vr.max - vr.min < 0.15 ? f1(vr.max) : `${f1(vr.min)}–${f1(vr.max)}`;
-  const img = $("img-date").textContent?.replace("Bild: ", "") ?? "";
+  const img = $("img-date").textContent?.replace("Image: ", "") ?? "";
   // Abfluss am Aufnahmetag des Bildes an genau dieser Stelle (Bildstände wechseln entlang der Strecke)
   let imgFlow = "";
   if (current?.flow) {
@@ -1176,20 +1182,20 @@ function finishWave() {
       const c = current.flow.conditions.get(st.date);
       imgFlow =
         measuredQ !== undefined
-          ? `Abfluss am Aufnahmetag ${current.flow.gauge!.gauge.estimate ? "≈" : ""} ${measuredQ.toFixed(measuredQ < 10 ? 1 : 0)} m³/s (${current.flow.gauge!.gauge.estimate ? "geschätzt aus Nachbarpegeln" : "gemessen"}, Pegel ${current.flow.gauge!.gauge.name})`
+          ? `flow on capture date ${current.flow.gauge!.gauge.estimate ? "≈" : ""} ${measuredQ.toFixed(measuredQ < 10 ? 1 : 0)} m³/s (${current.flow.gauge!.gauge.estimate ? "estimated from neighbouring gauges" : "measured"}, gauge ${current.flow.gauge!.gauge.name})`
           : c
-            ? `kein Pegelwert am Aufnahmetag – Wasserstand laut Wetter/Jahreszeit ${c.tendency}`
+            ? `no gauge reading on capture date – water level by weather/season ${c.tendency}`
             : "";
     }
   }
   const html =
-    `<strong>Wellenabstand Ø ${lambda.toFixed(1).replace(".", ",")} m</strong> (${pts.length} Kämme, Streuung ${spread.toFixed(1).replace(".", ",")} m)<br>` +
-    `→ Strömung ≈ <b>${vTxt} m/s</b> (${(vr.min * 3.6).toFixed(0)}${vr.max - vr.min < 0.15 ? "" : `–${(vr.max * 3.6).toFixed(0)}`} km/h, je nach Wassertiefe ${f1(WAVE_DEPTHS[0])}–${f1(WAVE_DEPTHS[1])} m)<br>` +
-    (vr.shallowMatters ? `<span style="color:var(--muted)">Lange Wellen: bei flachem Wasser eher langsamer (unterer Wert).</span><br>` : "") +
-    `Wellenhöhe höchstens ≈ ${(lambda / 7).toFixed(1).replace(".", ",")} m (steilere Wellen brechen)<br>` +
-    `<span style="color:var(--muted)">Gilt für stehende Wellen, quer zu den Kämmen gemessen. ${img ? `Bild ${img}` : ""}${imgFlow ? ` · ${imgFlow}` : ""}</span>`;
+    `<strong>Wave spacing avg. ${lambda.toFixed(1)} m</strong> (${pts.length} crests, spread ${spread.toFixed(1)} m)<br>` +
+    `→ current ≈ <b>${vTxt} m/s</b> (${(vr.min * 3.6).toFixed(0)}${vr.max - vr.min < 0.15 ? "" : `–${(vr.max * 3.6).toFixed(0)}`} km/h, depending on water depth ${f1(WAVE_DEPTHS[0])}–${f1(WAVE_DEPTHS[1])} m)<br>` +
+    (vr.shallowMatters ? `<span style="color:var(--muted)">Long waves: in shallow water rather slower (lower value).</span><br>` : "") +
+    `wave height at most ≈ ${(lambda / 7).toFixed(1)} m (steeper waves break)<br>` +
+    `<span style="color:var(--muted)">Applies to standing waves, measured across the crests. ${img ? `Image ${img}` : ""}${imgFlow ? ` · ${imgFlow}` : ""}</span>`;
   new maplibregl.Popup({ maxWidth: "320px" }).setLngLat(pts[pts.length - 1]).setHTML(html).addTo(map);
-  setStatus(`Wellen: Ø ${f1(lambda)} m Abstand → ca. ${vTxt} m/s Strömung (je nach Tiefe).`);
+  setStatus(`Waves: avg. ${f1(lambda)} m spacing → approx. ${vTxt} m/s current (depending on depth).`);
   drawPts = [];
   src("draft").setData(empty);
   setMode("idle");
@@ -1204,14 +1210,14 @@ $("wave-btn").addEventListener("click", () => {
   drawPts = [];
   src("draft").setData(empty);
   setMode("wave");
-  if (map.getZoom() < 17) setStatus("Tipp: für die Wellenmessung weit hineinzoomen (Luftbild 0,25–0,5 m).");
+  if (map.getZoom() < 17) setStatus("Tip: zoom in far for the wave measurement (aerial image 0.25–0.5 m).");
 });
 
 async function finishDraw() {
   if (mode === "wave") return finishWave();
   // doppelte Punkte (z. B. durch Doppelklick) entfernen
   const line = drawPts.filter((p, i) => i === 0 || p[0] !== drawPts[i - 1][0] || p[1] !== drawPts[i - 1][1]);
-  if (line.length < 2) return setStatus("Mindestens zwei Punkte zeichnen.", true);
+  if (line.length < 2) return setStatus("Draw at least two points.", true);
   pushUndo();
   setMode("idle");
   drawPts = [];
@@ -1225,7 +1231,7 @@ async function finishDraw() {
     resetAll();
     trip.push({ kind: "weg", hike: [res], sel: 0, edit, own: true });
     activate(trip.length - 1, false); // gezeichnet wird im sichtbaren Ausschnitt – nicht springen
-    setStatus("Eigener Wandertrack angelegt – Wegpunkte ziehen, Linie anklicken = Wegpunkt einfügen.");
+    setStatus("Own hiking track created – drag waypoints, click the line = insert waypoint.");
   } catch (e) {
     setBusy(false);
     setStatus(`Wandertrack: ${(e as Error).message}`, true);
@@ -1251,7 +1257,7 @@ document.addEventListener("keydown", (e) => {
   if (e.key === "Escape" && movingLabel) {
     movingLabel = null;
     map.getCanvas().style.cursor = mode === "idle" ? "" : "crosshair";
-    setStatus("Verschieben abgebrochen.");
+    setStatus("Move cancelled.");
     return;
   }
   if (e.key === "Escape" && mode === "wave") {
@@ -1283,7 +1289,7 @@ map.on("click", async (e) => {
     case "route-in":
       putIn = p;
       clearMarkers();
-      endpointMarker(p, "Einstieg", "#2a9d8f");
+      endpointMarker(p, "Put-in", "#2a9d8f");
       setMode("route-out");
       break;
     case "route-out": {
@@ -1292,7 +1298,7 @@ map.on("click", async (e) => {
       const from = putIn;
       const id = ++runId;
       setMode("idle");
-      endpointMarker(p, "Ausstieg", "#264653");
+      endpointMarker(p, "Take-out", "#264653");
       setBusy(true);
       let sec: { line: LngLat[]; source: string; note: string };
       try {
@@ -1303,14 +1309,14 @@ map.on("click", async (e) => {
         clearMarkers();
         putIn = null;
         setMode("route-in");
-        setStatus(`${(err as Error).message} Bitte Einstieg neu wählen.`, true);
+        setStatus(`${(err as Error).message} Please choose the put-in again.`, true);
         return;
       }
       if (id !== runId) return;
       setBusy(false);
       src("river").setData({ type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: sec.line } });
       setRouteEdit([sec.line[0], sec.line[sec.line.length - 1]], [sec.line], [true]);
-      await runAnalysis(sec.line, "Eigene Strecke", sec.source, sec.note);
+      await runAnalysis(sec.line, "Your section", sec.source, sec.note);
       break;
     }
     case "hike-a":
@@ -1380,7 +1386,7 @@ try { if (localStorage.getItem(SIDEBAR_KEY) === "1") setSidebarCollapsed(true); 
 const PROFILE_KEY = "packraft.profileCollapsed";
 function setProfileCollapsed(c: boolean) {
   $("profile-wrap").classList.toggle("collapsed", c);
-  $("profile-toggle").textContent = c ? "▴ Höhenprofil" : "▾ Höhenprofil";
+  $("profile-toggle").textContent = c ? "▴ Elevation profile" : "▾ Elevation profile";
   $("profile-toggle").setAttribute("aria-expanded", String(!c));
   try { localStorage.setItem(PROFILE_KEY, c ? "1" : "0"); } catch { /* privater Modus */ }
   map.resize();
@@ -1419,7 +1425,7 @@ $("load-preset").addEventListener("click", async () => {
   } catch (e) {
     if (id !== runId || isCancel(e)) return;
     setBusy(false);
-    setStatus(`Laden fehlgeschlagen: ${(e as Error).message}`, true);
+    setStatus(`Loading failed: ${(e as Error).message}`, true);
   }
 });
 
@@ -1432,7 +1438,7 @@ $("search-form").addEventListener("submit", async (e) => {
   if (!q) return;
   try {
     const res = await geocode(q);
-    if (res.length === 0) list.innerHTML = `<li class="hint">Nichts gefunden.</li>`;
+    if (res.length === 0) list.innerHTML = `<li class="hint">Nothing found.</li>`;
     for (const r of res) {
       const li = document.createElement("li");
       const b = document.createElement("button");
@@ -1462,13 +1468,13 @@ $("exp-share").hidden = false;
 $("exp-share").addEventListener("click", async () => {
   if (!current) return;
   try {
-    const ok = await shareFile(`${gpxFile()}.gpx`, gpxText(), "application/gpx+xml", current?.name ?? "Tour");
+    const ok = await shareFile(`${gpxFile()}.gpx`, gpxText(), "application/gpx+xml", current?.name ?? "Trip");
     if (!ok) {
       download(`${gpxFile()}.gpx`, gpxText(), "application/gpx+xml");
-      setStatus("Teilen wird in diesem Browser nicht unterstützt – GPX wurde heruntergeladen (in der GPS-App über „Importieren“ öffnen).");
+      setStatus("Sharing is not supported in this browser – the GPX was downloaded (open it in your GPS app via “Import”).");
     }
   } catch (e) {
-    setStatus(`Teilen fehlgeschlagen: ${(e as Error).message}`, true);
+    setStatus(`Sharing failed: ${(e as Error).message}`, true);
   }
 });
 $("exp-csv").addEventListener("click", () => current && download(`${fileBase()}.csv`, toCsv(current.analysis), "text/csv"));

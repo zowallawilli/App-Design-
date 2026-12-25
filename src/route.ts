@@ -53,7 +53,7 @@ export interface RouteResult {
   offWater?: { end: EndName; m: number }[];
 }
 
-export type EndName = "Einstieg" | "Ausstieg";
+export type EndName = "Put-in" | "Take-out";
 export interface EndAdjust { end: EndName; m: number; river: string }
 
 /** nächster Punkt auf einer Linie (lokal eben gerechnet) und Abstand in m */
@@ -116,7 +116,7 @@ export function snapEndsToRiver(putIn: LngLat, takeOut: LngLat, ways: WaterFeatu
     }
     return best;
   };
-  for (const [end, key] of [["Einstieg", "putIn"], ["Ausstieg", "takeOut"]] as const) {
+  for (const [end, key] of [["Put-in", "putIn"], ["Take-out", "takeOut"]] as const) {
     const p = out[key];
     const dAny = nearAny(p);
     if (dAny <= OFF_WATER_M) continue; // direkt auf einem Gewässer geklickt
@@ -355,7 +355,7 @@ export async function traceRiver(putIn: LngLat, takeOut: LngLat, inpIn: RouteInp
   let res: RouteResult & { touchesEdge: boolean } = await traceOnce(putIn, takeOut, inp, marginDeg);
   for (let attempt = 0; attempt < 2 && res.touchesEdge; attempt++) {
     marginDeg *= 2;
-    inp.onProgress?.("Fluss verlässt den Ausschnitt – größeren Bereich berechnen …");
+    inp.onProgress?.("River leaves the area – computing a larger area …");
     res = await traceOnce(putIn, takeOut, inp, marginDeg);
   }
   const { touchesEdge: _ignored, ...coarse0 } = res;
@@ -412,7 +412,7 @@ function sharedWaterways(fetchWays: NonNullable<RouteInputs["waterways"]>): NonN
       loaded = { bbox, ways: Promise.race([fetchWays(bbox).catch(() => null), timeout]) };
     }
     const ways = await loaded!.ways;
-    if (!ways) throw new Error("OSM nicht verfügbar");
+    if (!ways) throw new Error("OSM not available");
     return ways;
   };
 }
@@ -431,14 +431,14 @@ async function traceOnce(putIn: LngLat, takeOut: LngLat, inp: RouteInputs, margi
     Math.max(putIn[1], takeOut[1]) + marginDeg,
   ];
 
-  say("Höhenmodell laden …");
+  say("Loading elevation model …");
   const osmPromise = inp.waterways ? inp.waterways(bbox).catch(() => null) : Promise.resolve(null);
-  const g = await loadGrid(bbox, inp.loader, inp.maxCells ?? 3_000_000, inp.maxZoom ?? 15, (d, t) => say(`Höhenmodell ${Math.round((d / t) * 100)} %`));
+  const g = await loadGrid(bbox, inp.loader, inp.maxCells ?? 3_000_000, inp.maxZoom ?? 15, (d, t) => say(`Elevation model ${Math.round((d / t) * 100)} %`));
   const mpp = metersPerPixel((bbox[1] + bbox[3]) / 2, g.z);
   const n = g.w * g.h;
 
   // 1) Höhe über lokalem Talboden (Radius ~ 60 m)
-  say("Talboden berechnen …");
+  say("Computing the valley floor …");
   const r = Math.max(2, Math.round(60 / mpp));
   const floor = minFilter(g.elev, g.w, g.h, r);
   const hand = new Float32Array(n);
@@ -447,7 +447,7 @@ async function traceOnce(putIn: LngLat, takeOut: LngLat, inp: RouteInputs, margi
   const sources: string[] = [];
 
   // 2) OSM-Gewässer (Linien und Flächen) – aus hochauflösenden Luftbildern kartiert
-  say("Gewässer laden …");
+  say("Loading water features …");
   const osm = new Float32Array(n).fill(1);
   const ways = await osmPromise;
   let osmMask: Uint8Array | null = null;
@@ -481,7 +481,7 @@ async function traceOnce(putIn: LngLat, takeOut: LngLat, inp: RouteInputs, margi
   const water = new Float32Array(n).fill(1);
   let haveSat = false;
   if (inp.water) {
-    say("Sentinel-2-Szene suchen …");
+    say("Searching Sentinel-2 scene …");
     try {
       const w = await inp.water(g);
       if (w) {
@@ -518,10 +518,10 @@ async function traceOnce(putIn: LngLat, takeOut: LngLat, inp: RouteInputs, margi
         sources.push(`Sentinel-2 (${w.label})`);
       }
     } catch (e) {
-      say(`Sentinel-2 nicht verfügbar (${(e as Error).message})`);
+      say(`Sentinel-2 not available (${(e as Error).message})`);
     }
   }
-  sources.push(`Höhenmodell (${mpp.toFixed(1)} m)`);
+  sources.push(`Elevation model (${mpp.toFixed(1)} m)`);
 
   const { cost, demTrust } = buildCost(g, { hand, water, osm });
   // Klicks liegen oft neben dem Fluss (Ortsmitte, Straße): mit Gewässerdaten bis 250 m zum
@@ -537,9 +537,9 @@ async function traceOnce(putIn: LngLat, takeOut: LngLat, inp: RouteInputs, margi
     reversed = true;
   }
 
-  say("Flusslauf suchen …");
+  say("Tracing the river course …");
   const path = leastCostPath(g, cost, a, b, 2, demTrust);
-  if (!path || path.length < 2) throw new Error("Kein zusammenhängender Flusslauf zwischen Ein- und Ausstieg gefunden.");
+  if (!path || path.length < 2) throw new Error("No continuous river course found between put-in and take-out.");
 
   inp.debug?.(g, cost, path, { hand, water, osm, demTrust });
   const edge = 2;
@@ -581,6 +581,6 @@ function mergeSources(all: string[], resolution: number): string[] {
   return [
     ...(dates.length ? [`Sentinel-2 (${dates.join(", ")})`] : []),
     ...(all.includes("OpenStreetMap") ? ["OpenStreetMap"] : []),
-    `Höhenmodell (${resolution.toFixed(1)} m)`,
+    `Elevation model (${resolution.toFixed(1)} m)`,
   ];
 }

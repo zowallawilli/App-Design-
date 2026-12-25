@@ -17,12 +17,12 @@ export interface GradientClass {
  * hängt stark von Wasserführung, Flussbreite, Blockgröße und Verblockung ab.
  */
 export const GRADIENT_CLASSES: GradientClass[] = [
-  { id: "flat", min: 0, label: "< 3 m/km · flach", hint: "meist Zahmwasser, kein Wildwasser", color: "#2b83ba" },
-  { id: "moderate", min: 3, label: "3–8 m/km · mäßig", hint: "meist WW I", color: "#64bc9c" },
-  { id: "marked", min: 8, label: "8–15 m/km · deutlich", hint: "meist WW II", color: "#c7e57e" },
-  { id: "steep", min: 15, label: "15–30 m/km · steil", hint: "WW II–III, einzelne Stellen schwerer", color: "#fdc861" },
-  { id: "verysteep", min: 30, label: "30–60 m/km · sehr steil", hint: "WW III–IV, Wildbach – Stellen besichtigen", color: "#f46d43" },
-  { id: "extreme", min: 60, label: "> 60 m/km · extrem", hint: "WW IV+, Stufen und Fälle – oft umtragen", color: "#b2182b" },
+  { id: "flat", min: 0, label: "< 3 m/km · flat", hint: "mostly flatwater, no whitewater", color: "#2b83ba" },
+  { id: "moderate", min: 3, label: "3–8 m/km · moderate", hint: "mostly Class I", color: "#64bc9c" },
+  { id: "marked", min: 8, label: "8–15 m/km · marked", hint: "mostly Class II", color: "#c7e57e" },
+  { id: "steep", min: 15, label: "15–30 m/km · steep", hint: "Class II–III, some rapids harder", color: "#fdc861" },
+  { id: "verysteep", min: 30, label: "30–60 m/km · very steep", hint: "Class III–IV, creek – scout the rapids", color: "#f46d43" },
+  { id: "extreme", min: 60, label: "> 60 m/km · extreme", hint: "Class IV+, drops and falls – often portage", color: "#b2182b" },
 ];
 
 export function classify(gradient: number): GradientClass {
@@ -249,8 +249,8 @@ export async function analyzeRiver(
   };
   const perSample = 1 + offsets.length * 2;
 
-  onProgress?.("Höhendaten laden …");
-  let z = await elevations(buildQuery(samples), (a, b) => onProgress?.(`Höhendaten ${Math.round((a / b) * 100)} %`));
+  onProgress?.("Loading elevation data …");
+  let z = await elevations(buildQuery(samples), (a, b) => onProgress?.(`Elevation data ${Math.round((a / b) * 100)} %`));
 
   // Fließrichtung prüfen: Die Strecke wird in der angegebenen Richtung (Einstieg → Ausstieg)
   // ausgewertet. Nur wenn das Gelände entlang der GANZEN Strecke deutlich ansteigt

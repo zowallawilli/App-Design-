@@ -23,11 +23,11 @@ export function decodeTerrarium(rgba: Uint8ClampedArray | Uint8Array): Float32Ar
 export const browserTileLoader: TileLoader = async (z, x, y) => {
   const url = TERRARIUM_URL.replace("{z}", String(z)).replace("{x}", String(x)).replace("{y}", String(y));
   const res = await fetch(url);
-  if (!res.ok) throw new Error(`Höhenkachel ${z}/${x}/${y}: HTTP ${res.status}`);
+  if (!res.ok) throw new Error(`elevation tile ${z}/${x}/${y}: HTTP ${res.status}`);
   const bmp = await createImageBitmap(await res.blob());
   const canvas = new OffscreenCanvas(TILE, TILE);
   const ctx = canvas.getContext("2d", { willReadFrequently: true });
-  if (!ctx) throw new Error("Canvas nicht verfügbar");
+  if (!ctx) throw new Error("canvas not available");
   ctx.drawImage(bmp, 0, 0);
   return decodeTerrarium(ctx.getImageData(0, 0, TILE, TILE).data);
 };
@@ -171,7 +171,7 @@ export const kartverketBreaker = { failures: 0, openUntil: 0, lastError: "" };
 export async function loadKartverketTile(z: number, x: number, y: number, fetchFn: typeof fetch = fetch): Promise<Float32Array | null> {
   return limited(async () => {
     // inzwischen als gestört erkannt → nicht mehr anfragen
-    if (Date.now() < kartverketBreaker.openUntil) throw new Error(kartverketBreaker.lastError || "Dienst gestört");
+    if (Date.now() < kartverketBreaker.openUntil) throw new Error(kartverketBreaker.lastError || "service disrupted");
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), KARTVERKET_TIMEOUT);
     try {
@@ -274,7 +274,7 @@ function compositeUncached(source: DemSource, globalLoader: TileLoader, fetchFn:
       } catch (e) {
         kv = null; // Dienst gestört → global
         if (Date.now() >= kartverketBreaker.openUntil)
-          kartverketBreaker.lastError = (e as Error).name === "AbortError" ? "Zeitüberschreitung" : (e as Error).message;
+          kartverketBreaker.lastError = (e as Error).name === "AbortError" ? "timeout" : (e as Error).message;
         if (++kartverketBreaker.failures >= 3) kartverketBreaker.openUntil = Date.now() + 60_000;
         demStats.kartverketErrors++;
       }

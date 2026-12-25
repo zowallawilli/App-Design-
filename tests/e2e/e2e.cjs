@@ -28,7 +28,7 @@ const retried = [];
   await page.goto('http://localhost:5173/');
   await page.waitForFunction(() => window.__map && window.__map.loaded());
   // Hinweis beim ersten Öffnen: Planungshilfe, ersetzt keine Besichtigung
-  const hintShown = await page.isVisible('#first-hint') && /Besichtigung/.test(await page.textContent('#first-hint'));
+  const hintShown = await page.isVisible('#first-hint') && /scouting/.test(await page.textContent('#first-hint'));
   await page.click('#first-hint-ok').catch(() => {});
 
   const status = () => page.textContent('#status');
@@ -48,13 +48,13 @@ const retried = [];
   const loadSeen = await page.waitForSelector('#map-loading:not([hidden])', { timeout: 5000 }).then(() => true).catch(() => false);
   await waitIdle();
   check('Ladebalken während der Analyse', loadSeen);
-  check('Referenzstrecke nicht mehr in der Oberfläche, Favoriten-Liste mit Hinweis', !(await page.isVisible('#preset')) && /Noch keine Favoriten/.test(await page.textContent('#fav-list')));
+  check('Referenzstrecke nicht mehr in der Oberfläche, Favoriten-Liste mit Hinweis', !(await page.isVisible('#preset')) && /No favourites yet/.test(await page.textContent('#fav-list')));
   {
     const bg = await page.$$eval('.block-hike .hike-main, [data-mode="route"]', (bs) => bs.map((b) => getComputedStyle(b).backgroundColor + '|' + getComputedStyle(b).color));
     check('Zu-Fuß-Knöpfe sehen aus wie „Ein-/Ausstieg“', bg.length === 3 && bg.every((c) => c === bg[2]), bg.join(' · '));
   }
   check('Ballast entfernt: kein NVE-/GitHub-Schlüssel, keine Engstellen-/Schwallstellen-Option, ein GPX-Knopf', !(await page.isVisible('#nve-key')) && !(await page.isVisible('#gh-token')) && !(await page.isVisible('#opt-width')) && !(await page.isVisible('#opt-ww')) && (await page.locator('#tour-gpx, #tour-gpx-bottom').count()) === 0 && (await page.locator('#exp-gpx').count()) === 1);
-  check('Referenz: Ergebnis mit OSM + Sentinel-2', await resultsVisible() && /OpenStreetMap/.test(await stat('Flusslinie')) && /Sentinel-2/.test(await stat('Flusslinie')), `${await stat('Flusslinie')} · ${await stat('Länge')} · ${await stat('Ø Gefälle')} · Literatur: ${await stat('Literatur')} · Status: ${await status()}`);
+  check('Referenz: Ergebnis mit OSM + Sentinel-2', await resultsVisible() && /OpenStreetMap/.test(await stat('River line')) && /Sentinel-2/.test(await stat('River line')), `${await stat('River line')} · ${await stat('Length')} · ${await stat('Avg. gradient')} · Literatur: ${await stat('Guidebook')} · Status: ${await status()}`);
   check('Referenz: Name', (await page.textContent('#res-title')).includes('Na Logu'), await page.textContent('#res-title'));
   check('Schwallstellen-Erkennung standardmäßig aus (experimentell), Eigene Stellen + OSM-Abschnitt da', !(await page.isChecked('#opt-ww')) && !(await page.isVisible('#ww-section')) && await page.isVisible('#osm-list') && (await page.locator('.ww-marker').count()) === 0, (await page.textContent('#osm-list')).replace(/\s+/g, ' ').slice(0, 100));
 
@@ -64,14 +64,14 @@ const retried = [];
   await page.selectOption('#opt-seg', '1000'); await waitIdle();
   const nSeg = await page.evaluate(() => document.querySelectorAll('#profile .seg-area').length);
   check('Parameter: Abschnitte 1 km', nSeg >= 30 && nSeg <= 45, `${nSeg} Abschnitte`);
-  check('Parameter: Literatur bleibt erhalten', !!(await stat('Literatur')));
+  check('Parameter: Literatur bleibt erhalten', !!(await stat('Guidebook')));
   await page.selectOption('#opt-seg', '500'); await waitIdle();
 
   // 3 Referenz ohne OSM (Häkchen aus)
   await page.evaluate(() => { document.querySelector('#opt-osm').checked = false; });
   await page.$eval('#load-preset', (b) => b.click()); await waitIdle();
   await page.evaluate(() => { document.querySelector('#opt-osm').checked = true; });
-  check('Referenz ohne OSM: Satellit + Höhenmodell', !/OpenStreetMap/.test(await stat('Flusslinie')) && /Sentinel-2/.test(await stat('Flusslinie')), `${await stat('Flusslinie')} · ${await stat('Länge')} · Status: ${await status()}`);
+  check('Referenz ohne OSM: Satellit + Höhenmodell', !/OpenStreetMap/.test(await stat('River line')) && /Sentinel-2/.test(await stat('River line')), `${await stat('River line')} · ${await stat('Length')} · Status: ${await status()}`);
 
   check('Modus „Fluss aus OSM“ entfernt', (await page.locator('[data-mode="osm"]').count()) === 0);
 
@@ -81,11 +81,11 @@ const retried = [];
   await view([13.576, 46.336], 13);
   await clickLL([13.5815, 46.349]);
   await clickLL([13.5694, 46.3242]); await waitIdle();
-  check('Ein-/Ausstieg Koritnica: Ergebnis mit Satellit', await resultsVisible() && /Sentinel-2/.test(await stat('Flusslinie')), `${await stat('Flusslinie')} · ${await stat('Länge')} · ${await stat('Ø Gefälle')}`);
+  check('Ein-/Ausstieg Koritnica: Ergebnis mit Satellit', await resultsVisible() && /Sentinel-2/.test(await stat('River line')), `${await stat('River line')} · ${await stat('Length')} · ${await stat('Avg. gradient')}`);
   await page.locator('#map').screenshot({ path: S + '/e2e-koritnica.png' });
   // Ein-/Ausstieg verschieben und Strecke über Zwischenpunkte bearbeiten
   {
-    const len = async () => parseFloat((await stat('Länge')).replace(',', '.'));
+    const len = async () => parseFloat((await stat('Length')).replace(',', '.'));
     const L0 = await len();
     const dragTo = async (loc, ll) => {
       const b = await loc.boundingBox();
@@ -95,9 +95,9 @@ const retried = [];
       await page.mouse.move(box.x + pt.x, box.y + pt.y - 6, { steps: 10 }); await page.mouse.up();
       await waitIdle();
     };
-    await dragTo(page.locator('.endpoint', { hasText: 'Ausstieg' }), [13.5752, 46.3318]);
+    await dragTo(page.locator('.endpoint', { hasText: 'Take-out' }), [13.5752, 46.3318]);
     const L1 = await len();
-    check('Ausstieg verschieben → Strecke neu berechnet (kürzer)', L1 < L0 - 0.3 && /von Hand angepasst/.test(await stat('Flusslinie')), `${L0} → ${L1} km · ${await stat('Flusslinie')}`);
+    check('Ausstieg verschieben → Strecke neu berechnet (kürzer)', L1 < L0 - 0.3 && /adjusted by hand/.test(await stat('River line')), `${L0} → ${L1} km · ${await stat('River line')}`);
     // Fluss: keine Zwischen-Wegpunkte (Wegpunkte nur „Zu Fuß“), Linienklick zeigt nur das Gefälle
     const mid = await page.evaluate(() => { const f = window.__map.querySourceFeatures('section').flatMap((x) => x.geometry.coordinates); return f[Math.floor(f.length / 2)]; });
     await clickLL(mid); await page.waitForTimeout(500);
@@ -110,7 +110,7 @@ const retried = [];
   await page.click('[data-mode="route"]');
   await clickLL([13.5694, 46.3242]);
   await clickLL([13.5815, 46.349]); await waitIdle();
-  const h8 = await stat('Höhe');
+  const h8 = await stat('Elevation');
   check('Ein-/Ausstieg vertauscht: fällt trotzdem', h8 && Number(h8.split('→')[0]) > Number(h8.split('→')[1].replace(' m', '')), `${h8} · Status: ${await status()}`);
   await page.evaluate(() => { document.querySelector('#opt-osm').checked = true; });
 
@@ -120,12 +120,12 @@ const retried = [];
   await clickLL([9.43, 61.722]);
   await clickLL([9.545, 61.684]); await waitIdle();
   const sjNr = (await page.textContent('#narrows-list')).replace(/\s+/g, ' ');
-  check('Norwegen: Åmot-Schlucht als Schlucht-/Klammstrecke', /Klamm|Schlucht/.test(sjNr), sjNr.slice(0, 160) + ' | ' + (await page.textContent('#narrows-meta')).slice(0, 120));
-  check('Norwegen: Kartverket-Höhenmodell (oder klarer Hinweis bei Störung)', /Kartverket/.test(await stat('Höhenmodell') || ''), `${await stat('Höhenmodell')} · ${await stat('Flusslinie')} · ${await stat('Länge')} · ${await stat('Höhe')}`);
+  check('Norwegen: Åmot-Schlucht als Schlucht-/Klammstrecke', /slot canyon|Gorge/.test(sjNr), sjNr.slice(0, 160) + ' | ' + (await page.textContent('#narrows-meta')).slice(0, 120));
+  check('Norwegen: Kartverket-Höhenmodell (oder klarer Hinweis bei Störung)', /Kartverket/.test(await stat('Elevation model') || ''), `${await stat('Elevation model')} · ${await stat('River line')} · ${await stat('Length')} · ${await stat('Elevation')}`);
   const sjWw = (await page.textContent('#ww-list')).replace(/\s+/g, ' ');
-  check('Norwegen: ohne Erkennung keine Schwallstellen-Suche, kein Abschnitt', /Ausgeschaltet/.test(sjWw) && !(await page.isVisible('#ww-section')) && (await page.locator('.ww-marker').count()) === 0, sjWw.slice(0, 120));
+  check('Norwegen: ohne Erkennung keine Schwallstellen-Suche, kein Abschnitt', /Switched off/.test(sjWw) && !(await page.isVisible('#ww-section')) && (await page.locator('.ww-marker').count()) === 0, sjWw.slice(0, 120));
   await page.selectOption('#opt-dem', 'global'); await waitIdle();
-  check('Norwegen: Umschalten auf global', /global/.test(await stat('Höhenmodell') || ''), `${await stat('Höhenmodell')} · ${await stat('Höhe')}`);
+  check('Norwegen: Umschalten auf global', /global/.test(await stat('Elevation model') || ''), `${await stat('Elevation model')} · ${await stat('Elevation')}`);
   await page.selectOption('#opt-dem', 'auto'); await waitIdle();
   await view([13.60, 46.33], 12);
 
@@ -144,7 +144,7 @@ const retried = [];
   const z1 = await page.evaluate(() => window.__map.getZoom());
   const tw = (await page.textContent('#tour-list')).replace(/\s+/g, ' ');
   const twHandles = await page.locator('.route-handle.weg').count();
-  check('Wegpunkte setzen: eigener Wandertrack (zu Fuß), Doppelklick beendet, kein Zoom, Wegpunkte ziehbar', /Eigener Wandertrack/.test(tw) && twHandles >= 3 && Math.abs(z1 - z0) < 0.01, `${tw.slice(-120)} · ${twHandles} Wegpunkte · Zoom ${z0.toFixed(2)}→${z1.toFixed(2)} · ${await status()}`);
+  check('Wegpunkte setzen: eigener Wandertrack (zu Fuß), Doppelklick beendet, kein Zoom, Wegpunkte ziehbar', /Own hiking track/.test(tw) && twHandles >= 3 && Math.abs(z1 - z0) < 0.01, `${tw.slice(-120)} · ${twHandles} Wegpunkte · Zoom ${z0.toFixed(2)}→${z1.toFixed(2)} · ${await status()}`);
   check('Wandertrack: Höhenprofil mit Steigung', (await page.locator('#profile .hike-area').count()) > 0);
   await page.evaluate(() => { window.confirm = () => true; });
   await page.click('#reset'); await waitIdle();
@@ -154,7 +154,7 @@ const retried = [];
   await clickLL([13.6239, 46.338]);
   await page.keyboard.press('Escape');
   const draft = await page.evaluate(() => window.__map.getSource('draft')._data.features?.length ?? 0);
-  check('Esc: Modus beendet, Entwurf leer', (await page.textContent('#mode-help')).startsWith('Wähle') && draft === 0);
+  check('Esc: Modus beendet, Entwurf leer', (await page.textContent('#mode-help')).startsWith('Choose') && draft === 0);
 
   // 11 Reset + Parameter ändern darf nichts anzeigen
   await page.$eval('#load-preset', (b) => b.click()); await waitIdle();
@@ -167,7 +167,7 @@ const retried = [];
   await page.$eval('#load-preset', (b) => b.click());
   await page.$eval('#load-preset', (b) => b.click());
   await waitIdle();
-  check('Doppelt laden: ein Ergebnis', await resultsVisible(), await stat('Länge'));
+  check('Doppelt laden: ein Ergebnis', await resultsVisible(), await stat('Length'));
   // Referenz Koritnica – mit eingeschalteter (experimenteller) Schwallstellen-Erkennung; OSM liefert eine Stromschnelle am Ausstieg
   const osmPlaces = JSON.stringify({ elements: [
     { type: 'node', id: 901, lat: 46.3243, lon: 13.5695, tags: { whitewater: 'rapid', 'whitewater:rapid_grade': '3', 'whitewater:rapid_name': 'Test-Schwall' } },
@@ -178,16 +178,16 @@ const retried = [];
   await waitIdle();
   await page.$eval('#preset', (el, v) => { el.value = v; el.dispatchEvent(new Event('change')); }, 'koritnica');
   await page.$eval('#load-preset', (b) => b.click()); await waitIdle();
-  await page.waitForFunction(() => !/Wird geladen/.test(document.querySelector('#flow-info').textContent), null, { timeout: 60000 }).catch(() => {});
+  await page.waitForFunction(() => !/Loading/.test(document.querySelector('#flow-info').textContent), null, { timeout: 60000 }).catch(() => {});
   let fi = (await page.textContent('#flow-info')).replace(/\s+/g, ' ');
-  if (!/21\.08\.2023/.test(fi)) {
+  if (!/21 Aug 2023/.test(fi)) {
     // Esri-Bilddaten (extern) fehlten: einmal neu laden
     retried.push('Koritnica Luftbild-Datum (Esri)');
     await page.$eval('#load-preset', (b) => b.click()); await waitIdle();
-    await page.waitForFunction(() => !/Wird geladen/.test(document.querySelector('#flow-info').textContent), null, { timeout: 60000 }).catch(() => {});
+    await page.waitForFunction(() => !/Loading/.test(document.querySelector('#flow-info').textContent), null, { timeout: 60000 }).catch(() => {});
     fi = (await page.textContent('#flow-info')).replace(/\s+/g, ' ');
   }
-  check('Luftbild-Datum + Hinweise, keine Modellzahl', /21\.08\.2023/.test(fi) && /eher niedrig|unauffällig|eher erhöht|eher hoch/.test(fi) && !/Modell/.test(fi), fi.slice(0, 160));
+  check('Luftbild-Datum + Hinweise, keine Modellzahl', /21 Aug 2023/.test(fi) && /rather low|normal|slightly high|high/.test(fi) && !/GloFAS|model/i.test(fi), fi.slice(0, 160));
   {
     const h0 = (await page.locator('#map').boundingBox()).height;
     await page.click('#profile-toggle'); await page.waitForTimeout(400);
@@ -203,7 +203,7 @@ const retried = [];
     check('Höhenprofil einklappbar (mehr Platz für die Karte)', h1 > h0 + 100 && ph < 40 && (await page.locator('#profile svg').count()) > 0, `Karte ${Math.round(h0)} → ${Math.round(h1)} px, Leiste ${Math.round(ph)} px`);
   }
   // Aktuelles Satellitenbild (neueste Sentinel-2-Szene): nur Datum + Bild einblenden, keine Deutung (Schnee/Eis/Wasser)
-  await page.waitForFunction(() => document.querySelector('.sat-now') && !/wird gesucht/.test(document.querySelector('.sat-now').textContent), null, { timeout: 120000 }).catch(() => {});
+  await page.waitForFunction(() => document.querySelector('.sat-now') && !/searching/.test(document.querySelector('.sat-now').textContent), null, { timeout: 120000 }).catch(() => {});
   {
     const st = (await page.textContent('.sat-now').catch(() => '')).replace(/\s+/g, ' ');
     let shown = 'kein Bild';
@@ -213,21 +213,21 @@ const retried = [];
       shown = await page.evaluate(() => (window.__map.getLayer('sat-now') ? window.__map.getLayoutProperty('sat-now', 'visibility') : 'keine Ebene'));
       await page.click('#sat-toggle').catch(() => {});
     }
-    check('Aktuelles Satellitenbild: Datum, Bild einblendbar', (/Sentinel-2 vom \d\d\.\d\d\.\d{4}/.test(st) && shown === 'visible') || /keine wolkenfreie|nicht verfügbar/.test(st), `${shown} · ${st.slice(0, 200)}`);
-    check('Aktuelles Satellitenbild: keine Deutung (Schnee/Eis/Wasser/Abfluss)', !/m³|Schnee|Eis|vereist|Wassermenge/.test(st));
+    check('Aktuelles Satellitenbild: Datum, Bild einblendbar', (/Sentinel-2 of \d{1,2} [A-Z][a-z]{2} \d{4}/.test(st) && shown === 'visible') || /no cloud-free|not available/.test(st), `${shown} · ${st.slice(0, 200)}`);
+    check('Aktuelles Satellitenbild: keine Deutung (Schnee/Eis/Wasser/Abfluss)', !/m³|\bsnow|\bice\b|frozen|water volume/i.test(st));
   }
-  check('Regime (Gletscher/Schnee/Regen) statt Wetterdaten', /Abflussregime: (Gletscherfluss|Schneeschmelze|Regen)/.test(fi) && !/Open-Meteo|Wetterdaten|mm Regen/.test(fi), fi.slice(0, 200));
+  check('Regime (Gletscher/Schnee/Regen) statt Wetterdaten', /Flow regime: (Glacial river|Snowmelt|Rain)/.test(fi) && !/Open-Meteo|weather data|mm rain/.test(fi), fi.slice(0, 200));
   await page.click('#tour-next'); await page.waitForTimeout(1500);
   check('Stellen-Tour zoomt ins Luftbild', (await page.evaluate(() => window.__map.getZoom())) > 17, await page.textContent('#tour-label'));
-  check('Referenz Koritnica', await resultsVisible(), `${await stat('Länge')} · ${await stat('Ø Gefälle')} · ${await stat('Literatur')}`);
+  check('Referenz Koritnica', await resultsVisible(), `${await stat('Length')} · ${await stat('Avg. gradient')} · ${await stat('Guidebook')}`);
   const korNr = (await page.textContent('#narrows-list')).replace(/\s+/g, ' ');
-  check('Koritnica: Klamm unterhalb Kluže markiert', /Klamm/.test(korNr), korNr.slice(0, 160));
+  check('Koritnica: Klamm unterhalb Kluže markiert', /slot canyon/.test(korNr), korNr.slice(0, 160));
   check('Koritnica: Schlucht-Marker S, kein K', (await page.locator('.nr-marker').count()) > 0 && !(await page.locator('.nr-marker').allTextContents()).some((t) => t.includes('K')));
   check('Koritnica: Band im Profil', (await page.locator('#profile .narrow-band').count()) > 0);
   // Zeltplatz-Filter: einschalten → Flächen + Legende, Fläche anklicken → Lagerplatz, ausschalten → weg
   {
     await page.click('#camp-btn');
-    await page.waitForFunction(() => /gefunden|Keine geeignete/.test(document.querySelector('#camp-info').textContent), null, { timeout: 180000 }).catch(() => {});
+    await page.waitForFunction(() => /found/.test(document.querySelector('#camp-info').textContent), null, { timeout: 180000 }).catch(() => {});
     const info = (await page.textContent('#camp-info')).replace(/\s+/g, ' ');
     const nF = await page.evaluate(() => window.__map.getSource('camp')._data.features?.length ?? 0);
     const vis = await page.evaluate(() => window.__map.getLayoutProperty('camp-fill', 'visibility'));
@@ -236,13 +236,13 @@ const retried = [];
     const cp = await page.evaluate(() => { const f = window.__map.getSource('camp')._data.features?.[0]; if (!f) return null; const r = f.geometry.coordinates[0]; const xs = r.map((q) => q[0]), ys = r.map((q) => q[1]); return [(Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...ys) + Math.max(...ys)) / 2]; });
     let pop = 0;
     if (cp) { await view(cp, 16); await page.waitForTimeout(800); await clickLL(cp); await page.waitForTimeout(500); pop = await page.locator('.maplibregl-popup button[data-camp]').count(); if (await page.locator('.maplibregl-popup').count()) await page.keyboard.press('Escape'); }
-    check('Zeltflächen nur grün, Flächenklick setzt keinen Lagerplatz', fc === '"#38b000"' && !/knapp über dem Wasser/.test(info) && /Eigene Stellen/.test(info) && pop === 0, `${fc} · Popup-Knopf ${pop}`);
+    check('Zeltflächen nur grün, Flächenklick setzt keinen Lagerplatz', fc === '"#38b000"' && !/just above the water/.test(info) && /My spots/.test(info) && pop === 0, `${fc} · Popup-Knopf ${pop}`);
     await page.click('#camp-btn');
     const off = await page.evaluate(() => window.__map.getLayoutProperty('camp-fill', 'visibility')) === 'none' && !(await page.isVisible('#camp-info'));
-    check('Zeltplatz-Filter: Flächen ein-/ausschaltbar', /Fläche/.test(info) && nF > 0 && vis === 'visible' && off, `${nF} Rechtecke · ${info.slice(0, 120)}`);
+    check('Zeltplatz-Filter: Flächen ein-/ausschaltbar', /area/.test(info) && nF > 0 && vis === 'visible' && off, `${nF} Rechtecke · ${info.slice(0, 120)}`);
   }
   const wwTxt = (await page.textContent('#ww-list')).replace(/\s+/g, ' ');
-  check('Koritnica: Schwallstellen im Orthofoto (GURS) gesucht', /Schwallstelle|Gefahrenstelle/.test(wwTxt) && /21\.08\.2023/.test(await page.textContent('#ww-meta')), wwTxt.slice(0, 160));
+  check('Koritnica: Schwallstellen im Orthofoto (GURS) gesucht', /Rapid|Hazard/.test(wwTxt) && /21 Aug 2023/.test(await page.textContent('#ww-meta')), wwTxt.slice(0, 160));
   // Orthofoto-Server nicht erreichbar (z. B. FURS-Zertifikat abgelaufen 12/2026) → keine Schwallstellen-Liste;
   // dann zur Flussmitte springen, damit die übrigen Prüfungen trotzdem laufen
   const jumpWw = async () => {
@@ -266,7 +266,7 @@ const retried = [];
     const px = cb.x + cb.width / 2 + 45, py = cb.y + cb.height / 2;
     const info = async () => (await page.textContent('#ww-learn-info')).replace(/\s+/g, ' ');
     const i0 = await info();
-    check('Alte Markierung (PR #17) bekommt bei der Analyse Luftbild-Merkmale', /^1 eigene Markierung \(0 Schwall, 1 kein Schwall; 1 mit Luftbild/.test(i0), i0.slice(0, 90));
+    check('Alte Markierung (PR #17) bekommt bei der Analyse Luftbild-Merkmale', /^1 marker \(0 rapid, 1 no rapid; 1 with aerial image/.test(i0), i0.slice(0, 90));
     const llAt = (x, y) => page.evaluate(([x, y]) => window.__map.unproject([x, y]).toArray(), [x - cb.x, y - cb.y]);
     const LL = await llAt(px, py), LL2 = await llAt(px, py + 60);
     // Klick auf Geokoordinate (das Auswahlfenster verschiebt die Karte, wenn es sonst unten abgeschnitten wäre)
@@ -295,7 +295,7 @@ const retried = [];
     await page.click('#ww-export'); await page.waitForTimeout(800);
     const up = (await page.textContent('#ww-learn-result')).replace(/\s+/g, ' ');
     await page.evaluate(() => { const el = document.getElementById('gh-token'); el.value = ''; el.dispatchEvent(new Event('change')); });
-    check('Lernen gibt Rückmeldung, Export lädt mit Schlüssel nach daten/markierungen/ hoch', /Verarbeitet: \d+ von \d+ Markierungen/.test(lr) && /alle Schwälle<\/b>: \d+ Schwall/.test(lrHtml) && /hochgeladen nach daten\/markierungen\/markierungen-/.test(up) && put && put.method() === 'PUT' && /contents\/daten\/markierungen\//.test(put.url()), `${lr.slice(0, 80)} | ${up.slice(0, 90)}`);
+    check('Lernen gibt Rückmeldung, Export lädt mit Schlüssel nach daten/markierungen/ hoch', /Processed: \d+ of \d+ markers/.test(lr) && /all rapids<\/b>: \d+ rapid/.test(lrHtml) && /uploaded to daten\/markierungen\/markierungen-/.test(up) && put && put.method() === 'PUT' && /contents\/daten\/markierungen\//.test(put.url()), `${lr.slice(0, 80)} | ${up.slice(0, 90)}`);
     check('Eigene Markierungen nur im Markier-Modus sichtbar', visIn === 'visible' && visOut === 'none', `${visIn} → ${visOut}`);
     // Nachbearbeiten erkannter Stellen: Fenster per Kartenklick schließen, löschen, verschieben
     await page.click('#own-btn');
@@ -314,28 +314,28 @@ const retried = [];
     await page.mouse.move(m2.x + m2.width / 2, m2.y + m2.height / 2); await page.mouse.down();
     await page.mouse.move(m2.x + m2.width / 2 + 30, m2.y + m2.height / 2 + 20, { steps: 8 }); await page.mouse.up(); await page.waitForTimeout(600);
     const movedHead = (await page.locator('.ww-popup b').count()) ? await page.textContent('.ww-popup b') : '';
-    const ownInList = /✓|nur eigene Markierung/.test(await page.textContent('#ww-list'));
+    const ownInList = /✓|your marker only/.test(await page.textContent('#ww-list'));
     await page.keyboard.press('Escape'); await page.waitForTimeout(200);
-    const escOk = (await page.locator('.ww-popup').count()) === 0 && /ww-label|Stellen/.test(await page.textContent('#mode-help')) && (await page.locator('.ww-marker, .own-marker').count()) > 0;
+    const escOk = (await page.locator('.ww-popup').count()) === 0 && /ww-label|spots/.test(await page.textContent('#mode-help')) && (await page.locator('.ww-marker, .own-marker').count()) > 0;
     await page.keyboard.press('Escape'); await page.waitForTimeout(200);
     const escOut = !(await page.locator('#own-btn.on').count());
-    check('Erkannte Stellen: Fenster schließt per Kartenklick, Löschen, Verschieben; Esc behält Analyse', closed && escOk && escOut && n1 === n0 - 1 && /Markiert: Stromschnelle/.test(movedHead) && ownInList, `zu: ${closed} · Marker ${n0} → ${n1} · ${movedHead} · eigene in Liste: ${ownInList}`);
-    check('Eigene Markierung: Art + Grad, Ändern ohne Doppelung, Löschen', /^2 eigene Markierungen \(1 Schwall, 1 kein Schwall; 2 mit Luftbild/.test(i1) && /Stromschnelle · WW III/.test(head) && /^2 eigene Markierungen \(0 Schwall, 2 kein Schwall/.test(i2) && /^1 eigene Markierung \(/.test(i3), `${i1.slice(0, 70)} | ${head} | ${i2.slice(0, 50)} | ${i3.slice(0, 30)}`);
+    check('Erkannte Stellen: Fenster schließt per Kartenklick, Löschen, Verschieben; Esc behält Analyse', closed && escOk && escOut && n1 === n0 - 1 && /Marked: Rapid/.test(movedHead) && ownInList, `zu: ${closed} · Marker ${n0} → ${n1} · ${movedHead} · eigene in Liste: ${ownInList}`);
+    check('Eigene Markierung: Art + Grad, Ändern ohne Doppelung, Löschen', /^2 markers \(1 rapid, 1 no rapid; 2 with aerial image/.test(i1) && /Rapid · Class III/.test(head) && /^2 markers \(0 rapid, 2 no rapid/.test(i2) && /^1 marker \(/.test(i3), `${i1.slice(0, 70)} | ${head} | ${i2.slice(0, 50)} | ${i3.slice(0, 30)}`);
   } else retried.push('Schwallstellen-Bearbeitung übersprungen (keine erkannten Stellen – Orthofoto nicht erreichbar)');
   // OSM-Stelle + Erkennung wieder aus: eigene Stellen bleiben, Schwallstellen-Abschnitt verschwindet
   {
     const osmTxt = (await page.textContent('#osm-list')).replace(/\s+/g, ' ');
-    check('OSM: Stromschnelle mit Grad an der Strecke, ferner Wasserfall nicht', /Stromschnelle · WW III · Test-Schwall/.test(osmTxt) && /aus OSM, nicht geprüft/.test(osmTxt) && !/Wasserfall/.test(osmTxt) && (await page.locator('.osm-marker').count()) === 1, osmTxt.slice(0, 140));
+    check('OSM: Stromschnelle mit Grad an der Strecke, ferner Wasserfall nicht', /Rapid · Class III · Test-Schwall/.test(osmTxt) && /from OSM, unverified/.test(osmTxt) && !/Waterfall/.test(osmTxt) && (await page.locator('.osm-marker').count()) === 1, osmTxt.slice(0, 140));
     const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#exp-gpx')]);
     const gpx = fs.readFileSync(await dl.path(), 'utf8');
-    check('GPX enthält eigene Stellen und OSM-Stellen', /<type>Eigene Stelle<\/type>/.test(gpx) && /Stromschnelle WW III km [\d.]+ \(OSM\)/.test(gpx), `${(gpx.match(/<wpt /g) || []).length} Wegpunkte`);
+    check('GPX enthält eigene Stellen und OSM-Stellen', /<type>My spot<\/type>/.test(gpx) && /Rapid Class III km [\d.]+ \(OSM\)/.test(gpx), `${(gpx.match(/<wpt /g) || []).length} Wegpunkte`);
   }
   check('Koritnica: Marker W auf Karte + Band im Profil', (await page.locator('.ww-marker, .own-marker').count()) > 0 && (await page.locator('#profile .ww-mark').count()) > 0);
-  check('Schwallstellen in der Stellen-Tour', /Schwallstelle|Gefahrenstelle|Eigene Stelle/.test(await page.evaluate(() => { const b = document.querySelector('#tour-next'); for (let i = 0; i < 30; i++) { b.click(); if (/Schwallstelle|Gefahrenstelle|Eigene Stelle/.test(document.querySelector('#tour-label').textContent)) return document.querySelector('#tour-label').textContent; } return ''; })));
+  check('Schwallstellen in der Stellen-Tour', /Rapid|Hazard|My spot/.test(await page.evaluate(() => { const b = document.querySelector('#tour-next'); for (let i = 0; i < 30; i++) { b.click(); if (/Rapid|Hazard|My spot/.test(document.querySelector('#tour-label').textContent)) return document.querySelector('#tour-label').textContent; } return ''; })));
   // Nutzerregel: keine Gefahrenstelle nur aus dem Höhenmodell; Kluže-Ende ist im 0,25-m-Orthofoto sichtbar → keine
   check('Koritnica: keine Gefahrenstelle ohne Bildbefund, keine Steilstufen-Marker', (await page.locator('.hz-marker').count()) === 0 && (await page.locator('.st-marker').count()) === 0, (await page.textContent('#hz-list')).replace(/\s+/g, ' ').slice(0, 160));
-  check('Wucht nur mit Pegel, sonst Hinweis', /kein Pegel/.test(fi) ? /braucht einen Abfluss/.test(await page.textContent('#rate-note')) : /Strömungsleistung/.test(await page.textContent('#rate-note')), await page.textContent('#rate-note'));
-  check('Pegel als blaues Symbol „Pegel“ (kein roter Punkt), sofern ein Pegel gefunden', (await page.locator('.gauge-marker').count()) <= 1 && (/gemessen|Pegel [A-ZÄÖÜ]/.test(fi) ? (await page.locator('.gauge-marker').count()) === 1 : true), `${await page.locator('.gauge-marker').count()} Pegel-Symbole · ${fi.slice(0, 120)}`);
+  check('Wucht nur mit Pegel, sonst Hinweis', /no gauge/i.test(fi) ? /needs a flow/.test(await page.textContent('#rate-note')) : /stream power/.test(await page.textContent('#rate-note')), await page.textContent('#rate-note'));
+  check('Pegel als blaues Symbol „Pegel“ (kein roter Punkt), sofern ein Pegel gefunden', (await page.locator('.gauge-marker').count()) <= 1 && (/measured|Gauge:? [A-ZÄÖÜ]/.test(fi) ? (await page.locator('.gauge-marker').count()) === 1 : true), `${await page.locator('.gauge-marker').count()} Pegel-Symbole · ${fi.slice(0, 120)}`);
   await page.selectOption('#q-src', 'own'); await page.fill('#q-own', '150'); await page.dispatchEvent('#q-own', 'change'); await page.waitForTimeout(500);
   check('Eigener Abfluss → schwerere Einstufung', /150 m³\/s/.test(await page.textContent('#rate-note')), (await page.textContent('#classes')).replace(/\s+/g, ' ').slice(0, 120));
   await page.selectOption('#q-src', 'today');
@@ -343,7 +343,7 @@ const retried = [];
     await page.evaluate(() => { const c = document.querySelector('#opt-ww'); c.checked = false; c.dispatchEvent(new Event('change')); });
     await waitIdle();
     const ownTxt = (await page.textContent('#own-list')).replace(/\s+/g, ' ');
-    check('Erkennung aus: kein Schwallstellen-Abschnitt, eigene Stelle bleibt in Liste und Karte', !(await page.isVisible('#ww-section')) && (await page.locator('.ww-marker').count()) === 0 && /Stromschnelle/.test(ownTxt) && (await page.locator('.own-marker').count()) >= 1, ownTxt.slice(0, 120));
+    check('Erkennung aus: kein Schwallstellen-Abschnitt, eigene Stelle bleibt in Liste und Karte', !(await page.isVisible('#ww-section')) && (await page.locator('.ww-marker').count()) === 0 && /Rapid/.test(ownTxt) && (await page.locator('.own-marker').count()) >= 1, ownTxt.slice(0, 120));
     // weltweit ohne Analyse: Stelle setzen, verschieben, löschen
     await page.click('#reset');
     await view([69.5, 39.0], 12); // Zentralasien, kein Orthofoto
@@ -394,7 +394,7 @@ const retried = [];
     check('Eigene Stellen: Knopf aktiv hervorgehoben, Wehr unter Planung, „Verschieben“ per Kartenklick', moved && wehrInPlan && !/rgba\(0, 0, 0, 0\)|transparent/.test(activeBg), `${activeBg} · Wehr unter Planung: ${wehrInPlan} · verschoben: ${moved}`);
     const n2 = await page.locator('.own-marker').count();
     await page.click('#own-btn');
-    check('Eigene Stellen weltweit ohne Analyse: setzen (Lagerplatz + Notiz, Zelt-Symbol), verschieben, löschen; ohne Lern-Arten und ohne Walze', noLearn && noWalze && icoOk && n1 === n0 + 1 && l1 && l1.note === 'Sandbank links' && l1.show && !l1.feat && l2 && l2.p[0] !== l1.p[0] && /Markiert: Lagerplatz/.test(head) && n2 === n0, `${n0} → ${n1} → ${n2} · ${head}`);
+    check('Eigene Stellen weltweit ohne Analyse: setzen (Lagerplatz + Notiz, Zelt-Symbol), verschieben, löschen; ohne Lern-Arten und ohne Walze', noLearn && noWalze && icoOk && n1 === n0 + 1 && l1 && l1.note === 'Sandbank links' && l1.show && !l1.feat && l2 && l2.p[0] !== l1.p[0] && /Marked: Campsite/.test(head) && n2 === n0, `${n0} → ${n1} → ${n2} · ${head}`);
     await page.evaluate(() => { const c = document.querySelector('#opt-ww'); c.checked = true; c.dispatchEvent(new Event('change')); });
   }
   await page.$eval('#preset', (el, v) => { el.value = v; el.dispatchEvent(new Event('change')); }, 'soca-trenta-kobarid');
@@ -408,7 +408,7 @@ const retried = [];
   await page.click('#reset');
   await page.click('[data-mode="route"]');
   await clickLL([9.1754, 61.7042]); await clickLL([9.3016, 61.7517]); await waitIdle();
-  check('Zurücksetzen während Berechnung, danach neue Messung', midBusy && await resultsVisible(), `busy mittendrin: ${midBusy} · ${await stat('Länge')} · ${await status()}`);
+  check('Zurücksetzen während Berechnung, danach neue Messung', midBusy && await resultsVisible(), `busy mittendrin: ${midBusy} · ${await stat('Length')} · ${await status()}`);
   await view([13.576, 46.336], 13);
   // Abbrechen-Knopf
   await page.click('[data-mode="route"]');
@@ -433,15 +433,15 @@ const retried = [];
     const [dl] = await Promise.all([page.waitForEvent('download'), page.click(id)]);
     const p = await dl.path(); const txt = fs.readFileSync(p, 'utf8');
     check(`Export ${ext}`, txt.length > 200 && dl.suggestedFilename().endsWith(ext), `${dl.suggestedFilename()} ${txt.length} B`);
-    if (ext !== 'csv' && /Klamm/.test(await page.textContent('#narrows-list'))) check(`Export ${ext} enthält Klamm`, /Klamm/.test(txt));
-    if (ext !== 'csv' && (await page.locator('#ww-list .ww-id').count()) > 0) check(`Export ${ext} enthält Schwallstellen`, /Schwall|schwall/.test(txt));
+    if (ext !== 'csv' && /slot canyon/.test(await page.textContent('#narrows-list'))) check(`Export ${ext} enthält Klamm`, /slot canyon/.test(txt));
+    if (ext !== 'csv' && (await page.locator('#ww-list .ww-id').count()) > 0) check(`Export ${ext} enthält Schwallstellen`, /Rapid|rapid/.test(txt));
   }
 
   check('Teilen-Knopf sichtbar, Quellen eingeklappt', await page.isVisible('#exp-share') && !(await page.isVisible('#ww-meta')) && !(await page.isVisible('#stats-more')));
   {
     const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#exp-gpx')]);
     const txt = fs.readFileSync(await dl.path(), 'utf8');
-    check('GPX: steile Abschnitte als Track + Wegpunkt', /<name>Steil km/.test(txt) && (txt.match(/<trk>/g) || []).length >= 2, `${(txt.match(/<trk>/g) || []).length} Tracks`);
+    check('GPX: steile Abschnitte als Track + Wegpunkt', /<name>Steep km/.test(txt) && (txt.match(/<trk>/g) || []).length >= 2, `${(txt.match(/<trk>/g) || []).length} Tracks`);
   }
   // 15 Profil-Hover
   await page.hover('#profile svg', { position: { x: 600, y: 100 } });
@@ -456,7 +456,7 @@ const retried = [];
   await page.waitForFunction(() => document.querySelectorAll('#profile .img-stretch').length > 0, null, { timeout: 30000 }).catch(() => {});
   const nStrip = await page.locator('#profile .img-stretch').count();
   if (!nStrip) console.log('INFO Leiste leer:', await page.textContent('#res-title'), '|', (await page.textContent('#flow-info')).replace(/\s+/g, ' ').slice(0, 160));
-  check('Bildabschnitte als Leiste unter dem Profil (links „Pegel“), kein Band auf der Karte', nStrip > 0 && (await page.textContent('#profile .strip-label')) === 'Pegel' && !(await page.evaluate(() => window.__map.getLayer('imgsec'))), `${nStrip} Abschnitte`);
+  check('Bildabschnitte als Leiste unter dem Profil (links „Pegel“), kein Band auf der Karte', nStrip > 0 && (await page.textContent('#profile .strip-label')) === 'Gauge' && !(await page.evaluate(() => window.__map.getLayer('imgsec'))), `${nStrip} Abschnitte`);
   if (nStrip) {
     await page.click('#profile .img-stretch >> nth=0'); await page.waitForTimeout(1200);
     check('Klick auf Bildabschnitt markiert Panelkarte', (await page.locator('#flow-info .day.active').count()) === 1);
@@ -467,12 +467,12 @@ const retried = [];
 
   // Gefahrenstellen: Wasserfälle der Jökulsá á Fjöllum (NÁTT-Luftbild)
   await page.$eval('#preset', (el, v) => { el.value = v; el.dispatchEvent(new Event('change')); }, 'jokulsa-dettifoss'); await page.$eval('#load-preset', (b) => b.click()); await waitIdle(400000);
-  let nBreak = (await page.locator('#hz-list li').allTextContents()).filter((t) => /Abbruchkante/.test(t)).length;
+  let nBreak = (await page.locator('#hz-list li').allTextContents()).filter((t) => /possible drop/.test(t)).length;
   if (nBreak < 2) {
     // externe Quelle (NÁTT-Luftbild Island) hakt gelegentlich: einmal neu laden, bevor es als Fehler zählt
     retried.push('Island (NÁTT)');
     await page.$eval('#load-preset', (b) => b.click()); await waitIdle(400000);
-    nBreak = (await page.locator('#hz-list li').allTextContents()).filter((t) => /Abbruchkante/.test(t)).length;
+    nBreak = (await page.locator('#hz-list li').allTextContents()).filter((t) => /possible drop/.test(t)).length;
   }
   check('Island: Wasserfälle als Gefahrenstellen (Abbruchkante + Höhenverlust)', nBreak >= 2, `${nBreak} Gefahrenstellen · ${(await page.textContent('#ww-list')).replace(/\s+/g, ' ').slice(0, 200)}`);
   check('Keine Hotspot-Marker mehr', (await page.locator('.hs-marker').count()) === 0);
@@ -491,7 +491,7 @@ const retried = [];
     await view([13.615, 46.345], 12);
     await clickLL([13.5863, 46.3612]); await clickLL([13.6456, 46.3326]); await waitIdle();
     const t2 = (await page.textContent('#tour-list')).replace(/\s+/g, ' ');
-    check('Verbindungsweg Punkt → Punkt: Route mit Länge, Höhenmetern, Gehzeit, höchstem Punkt (nur Text, kein Kartenpunkt)', /Verbindungsweg/.test(t2) && /Beste Route: [\d.]+ km, ↑ \d+ m ↓ \d+ m, ~\d+:\d\d h, höchster Punkt/.test(t2) && (await page.locator('.pass-marker').count()) === 0, t2.slice(-220));
+    check('Verbindungsweg Punkt → Punkt: Route mit Länge, Höhenmetern, Gehzeit, höchstem Punkt (nur Text, kein Kartenpunkt)', /Hike route/.test(t2) && /Best route: [\d.]+ km, ↑ \d+ m ↓ \d+ m, ~\d+:\d\d h, high point/.test(t2) && (await page.locator('.pass-marker').count()) === 0, t2.slice(-220));
     const wegHandles = await page.locator('.route-handle.weg').count();
     let keepOk = true;
     if (await page.locator('.keep-route').count()) {
@@ -501,10 +501,10 @@ const retried = [];
     check('Verbindungsweg: Start/Ziel als ziehbare Wegpunkte, „Nur die gewählte Route behalten“', wegHandles >= 2 && keepOk, `${wegHandles} Wegpunkte`);
     await page.waitForTimeout(500);
     const hikeAreas = await page.locator('#profile .hike-area').count();
-    check('Verbindungsweg: Höhenprofil unten mit Steigung (farbig)', await page.isVisible('#profile-wrap') && hikeAreas > 3 && /km ab Start/.test(await page.textContent('#profile')), `${hikeAreas} Abschnitte im Profil`);
+    check('Verbindungsweg: Höhenprofil unten mit Steigung (farbig)', await page.isVisible('#profile-wrap') && hikeAreas > 3 && /km from start/.test(await page.textContent('#profile')), `${hikeAreas} Abschnitte im Profil`);
     const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#exp-gpx')]);
     const g = fs.readFileSync(await dl.path(), 'utf8');
-    check('Tour-GPX: Flussabschnitte + Verbindungsweg', (g.match(/<trk>/g) || []).length >= 3 && /<name>[12] Verbindungsweg|<name>3 Verbindungsweg/.test(g) && /Steil km/.test(g) && /<type>Wandern<\/type>/.test(g) && !/Höchster Punkt/.test(g) && /<name>Einstieg 1 /.test(g), `${(g.match(/<trk>/g) || []).length} Tracks`);
+    check('Tour-GPX: Flussabschnitte + Verbindungsweg', (g.match(/<trk>/g) || []).length >= 3 && /<name>[12] Hike route|<name>3 Hike route/.test(g) && /Steep km/.test(g) && /<type>Hiking<\/type>/.test(g) && !/High point/.test(g) && /<name>Put-in 1 /.test(g), `${(g.match(/<trk>/g) || []).length} Tracks`);
     // Checkliste am aktiven Abschnitt (Verbindungsweg) und am Fluss 1 – gespeichert, im GPX
     await page.click('#tour-list > li.active .checklist summary');
     await page.fill('#tour-list > li.active .checklist textarea[data-note="permit"]', 'Testgenehmigung & Co');
@@ -513,14 +513,14 @@ const retried = [];
     const savedNotes = await page.evaluate(() => localStorage.getItem('packraft.trip') || '');
     const [dlc] = await Promise.all([page.waitForEvent('download'), page.click('#exp-gpx')]);
     const gc = fs.readFileSync(await dlc.path(), 'utf8');
-    check('Checkliste: gespeichert und im GPX (Fluss + Verbindungsweg)', /Notausstieg Brücke km 2/.test(savedNotes) && /Testgenehmigung/.test(savedNotes) && /Checkliste: Notausstiege: Notausstieg Brücke km 2/.test(gc) && /Checkliste: Genehmigung: Testgenehmigung &amp; Co/.test(gc));
+    check('Checkliste: gespeichert und im GPX (Fluss + Verbindungsweg)', /Notausstieg Brücke km 2/.test(savedNotes) && /Testgenehmigung/.test(savedNotes) && /Checklist: Emergency exits: Notausstieg Brücke km 2/.test(gc) && /Checklist: Permit: Testgenehmigung &amp; Co/.test(gc));
     // Tourbericht (Druckansicht): print abfangen, Inhalt prüfen
     await page.evaluate(() => { window.__printed = 0; window.print = () => { window.__printed++; }; });
     await page.click('#exp-report');
     await page.waitForFunction(() => window.__printed > 0, null, { timeout: 30000 }).catch(() => {});
     const rep = (await page.textContent('#report')).replace(/\s+/g, ' ');
     const repImg = await page.locator('#report img.rp-map').count();
-    check('Tourbericht: Abschnitte, Kennzahlen, Stellen mit Koordinaten, Checkliste, Hinweis', /Koritnica/.test(rep) && /Verbindungsweg/.test(rep) && /Höhenverlust/.test(rep) && /Gehzeit/.test(rep) && /Notausstieg Brücke km 2/.test(rep) && /ersetzen keine Besichtigung/.test(rep) && (await page.locator('#report a[href*="google.com/maps"]').count()) >= 4 && (await page.locator('#report svg.rp-profile').count()) >= 2, `${repImg ? 'mit' : 'ohne'} Kartenbild · ${rep.slice(0, 120)}`);
+    check('Tourbericht: Abschnitte, Kennzahlen, Stellen mit Koordinaten, Checkliste, Hinweis', /Koritnica/.test(rep) && /Hike route/.test(rep) && /Elevation loss/.test(rep) && /Walking time/.test(rep) && /Notausstieg Brücke km 2/.test(rep) && /do not replace scouting/.test(rep) && (await page.locator('#report a[href*="google.com/maps"]').count()) >= 4 && (await page.locator('#report svg.rp-profile').count()) >= 2, `${repImg ? 'mit' : 'ohne'} Kartenbild · ${rep.slice(0, 120)}`);
     // Tour-Link: in einem frischen Browser öffnen → gleiche Tour mit Checkliste und eigenen Stellen
     await page.click('#exp-link'); await page.waitForTimeout(800);
     const link = await page.inputValue('#share-link-out');
@@ -533,12 +533,12 @@ const retried = [];
     await p2.waitForFunction(() => window.__map && window.__map.loaded());
     const hint2 = await p2.isVisible('#first-hint');
     await p2.click('#first-hint-ok').catch(() => {});
-    await p2.waitForFunction(() => /Geteilte Tour übernommen/.test(document.querySelector('#status').textContent), null, { timeout: 300000 }).catch(() => {});
+    await p2.waitForFunction(() => /Shared trip taken over/.test(document.querySelector('#status').textContent), null, { timeout: 300000 }).catch(() => {});
     const t5 = (await p2.textContent('#tour-list')).replace(/\s+/g, ' ');
     const n2 = await p2.locator('#tour-list > li').count();
     const trip2 = await p2.evaluate(() => localStorage.getItem('packraft.trip') || '');
     const hashGone = !(await p2.evaluate(() => location.hash));
-    check('Tour-Link: öffnet in frischem Browser mit Rückfrage, gleiche Abschnitte + Checkliste, Link danach aus der Adresse', /^http.*#t=[A-Za-z0-9_-]+$/.test(link) && link.length < 60000 && n2 === nItems && /Koritnica/.test(t5) && /Verbindungsweg/.test(t5) && /Notausstieg Brücke km 2/.test(trip2) && hashGone && hint2, `${Math.round(link.length / 100) / 10}k Zeichen · ${n2}/${nItems} Abschnitte · ${t5.slice(0, 100)}`);
+    check('Tour-Link: öffnet in frischem Browser mit Rückfrage, gleiche Abschnitte + Checkliste, Link danach aus der Adresse', /^http.*#t=[A-Za-z0-9_-]+$/.test(link) && link.length < 60000 && n2 === nItems && /Koritnica/.test(t5) && /Hike route/.test(t5) && /Notausstieg Brücke km 2/.test(trip2) && hashGone && hint2, `${Math.round(link.length / 100) / 10}k Zeichen · ${n2}/${nItems} Abschnitte · ${t5.slice(0, 100)}`);
     await ctx2.close();
     // Favoriten: ☆ am ersten Flussabschnitt der Tour
     await page.locator('#tour-list > li').first().locator('.fav-star').click(); await page.waitForTimeout(300);
@@ -547,10 +547,10 @@ const retried = [];
     // Neuladen: Tour wird aus dem Browser wiederhergestellt
     await page.reload();
     await page.waitForFunction(() => window.__map && window.__map.loaded());
-    await page.waitForFunction(() => /Tour wiederhergestellt/.test(document.querySelector('#status').textContent), null, { timeout: 300000 }).catch(() => {});
+    await page.waitForFunction(() => /Trip restored/.test(document.querySelector('#status').textContent), null, { timeout: 300000 }).catch(() => {});
     await waitIdle();
     const t3 = (await page.textContent('#tour-list')).replace(/\s+/g, ' ');
-    check('Neuladen: ganze Tour wiederhergestellt (Flüsse neu analysiert, Verbindungsweg)', (await page.locator('#tour-list > li').count()) === 3 && /Koritnica/.test(t3) && /Verbindungsweg/.test(t3) && (await page.locator('.trip-tag').count()) >= 2, `${await page.textContent('#status')} · ${t3.slice(0, 160)}`);
+    check('Neuladen: ganze Tour wiederhergestellt (Flüsse neu analysiert, Verbindungsweg)', (await page.locator('#tour-list > li').count()) === 3 && /Koritnica/.test(t3) && /Hike route/.test(t3) && (await page.locator('.trip-tag').count()) >= 2, `${await page.textContent('#status')} · ${t3.slice(0, 160)}`);
     await page.locator('#tour-list > li').first().locator('.tour-item').click(); await page.waitForTimeout(800);
     const back = await page.isVisible('#results') && /Koritnica/.test(await page.textContent('#res-title'));
     await page.click('#reset');
@@ -593,7 +593,7 @@ const retried = [];
   await page.setViewportSize({ width: 390, height: 844 }); await page.waitForTimeout(800);
   const mb = await page.isVisible('#mobile-bar') && !(await page.isVisible('#sidebar-toggle')) && (await page.evaluate(() => document.documentElement.scrollWidth)) <= 390;
   await page.click('.mobile-btns button[data-proxy*="route"]'); await page.waitForTimeout(300);
-  const mbOn = (await page.locator('.mobile-btns button.on').count()) === 1 && /Einstieg/.test(await page.textContent('#mobile-help'));
+  const mbOn = (await page.locator('.mobile-btns button.on').count()) === 1 && /put-in/.test(await page.textContent('#mobile-help'));
   await page.keyboard.press('Escape');
   check('Handy: Werkzeugleiste (Ein-/Aus, Weg, Track, Stellen, ★, ↶), Anleitung unter der Karte', mb && mbOn);
   await page.setViewportSize({ width: 1400, height: 900 });

@@ -33,7 +33,7 @@ export interface Conditions {
   /** Wetterdaten vorhanden? (sonst nur Jahreszeit) */
   weather: boolean;
   /** Tendenz aus Wetter + Jahreszeit (keine Messung) */
-  tendency: "eher niedrig" | "unauffällig" | "eher erhöht" | "eher hoch";
+  tendency: "rather low" | "normal" | "slightly high" | "high";
 }
 
 const addDays = (d: string, n: number) => new Date(Date.parse(`${d}T12:00:00Z`) + n * 864e5).toISOString().slice(0, 10);
@@ -61,7 +61,7 @@ export function weatherBefore(points: LngLat[], date: string, fetchFn: typeof fe
     const url = recent ? `${RECENT}?${q}&past_days=${DAYS}&forecast_days=1` : `${ARCHIVE}?${q}&start_date=${addDays(date, -(DAYS - 1))}&end_date=${date}`;
     p = fetchFn(url)
       .then((r) => {
-        if (!r.ok) throw new Error(`Wetterdaten HTTP ${r.status}`);
+        if (!r.ok) throw new Error(`weather data HTTP ${r.status}`);
         return r.json();
       })
       .then((d) => {
@@ -114,21 +114,21 @@ export function snowElevation(lat: number): number {
   const a = Math.abs(lat);
   return a >= 60 ? 300 : a >= 55 ? 600 : a >= 50 ? 1000 : a >= 45 ? 1300 : a >= 35 ? 1800 : a >= 25 ? 2800 : 4000;
 }
-const fmtM = (m: number) => `${Math.round(m / 100) * 100} m`.replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+const fmtM = (m: number) => `${Math.round(m / 100) * 100} m`.replace(/\B(?=(\d{3})+(?!\d))/g, ",");
 /** Gletscher-, Schneeschmelze- oder Regenfluss aus Gletscheranteil und Höhe des Einzugsgebiets */
 export function regimeOf(glacier: Glacier | null | undefined, maxElev: number | undefined, lat: number, snowShare?: number): Regime {
   if (isGlacial(glacier)) {
     const g = glacier!;
-    const how = g.pct !== undefined ? `${String(Math.round(g.pct * 10) / 10).replace(".", ",")} % des Einzugsgebiets vergletschert` : `~${Math.round(g.areaKm2 ?? 0)} km² Gletscher im Einzugsgebiet`;
-    return { kind: "gletscher", maxElev, text: `Gletscherfluss (${how}): im Sommer viel Schmelzwasser, an warmen Tagen abends am meisten.` };
+    const how = g.pct !== undefined ? `${Math.round(g.pct * 10) / 10} % of the catchment glaciated` : `~${Math.round(g.areaKm2 ?? 0)} km² of glacier in the catchment`;
+    return { kind: "gletscher", maxElev, text: `Glacial river (${how}): lots of meltwater in summer, most in the evening on warm days.` };
   }
   // mit Einzugsgebiet aus dem Höhenmodell: Anteil der Fläche über der Schneegrenze, sonst nur der höchste Punkt
   const snowy = snowShare !== undefined ? snowShare >= 0.15 : maxElev !== undefined && maxElev >= snowElevation(lat);
   if (snowy && maxElev !== undefined)
-    return { kind: "schnee", maxElev, text: `Schneeschmelze prägt den Fluss (${snowShare !== undefined ? `${Math.round(snowShare * 100)} % des Einzugsgebiets über ~${fmtM(snowElevation(lat))}, ` : ""}bis ~${fmtM(maxElev)}): meist am meisten Wasser im Frühjahr/Frühsommer.` };
+    return { kind: "schnee", maxElev, text: `Snowmelt-dominated river (${snowShare !== undefined ? `${Math.round(snowShare * 100)} % of the catchment above ~${fmtM(snowElevation(lat))}, ` : ""}up to ~${fmtM(maxElev)}): usually most water in spring/early summer.` };
   return {
     kind: "regen", maxElev,
-    text: maxElev !== undefined ? `Regen prägt den Fluss (Einzugsgebiet bis ~${fmtM(maxElev)}, kaum Schneeschmelze): Wasserstand folgt dem Niederschlag.` : "Regime unbekannt (Höhe des Einzugsgebiets nicht ermittelt).",
+    text: maxElev !== undefined ? `Rain-fed river (catchment up to ~${fmtM(maxElev)}, little snowmelt): water level follows precipitation.` : "Regime unknown (catchment elevation not determined).",
   };
 }
 
@@ -144,42 +144,42 @@ export function seasonHint(p: LngLat, date: string, glacial = false, regime?: Re
   // Gletscherflüsse: Hochwasser im Sommer durch Eisschmelze, abends am höchsten
   if (glacial) {
     const peak = iceland || nordic ? mo >= 6 && mo <= 8 : mo >= 6 && mo <= 9;
-    if (peak) return { text: "Gletscherfluss im Sommer: viel Schmelzwasser, abends am meisten.", effect: mo === 7 || mo === 8 ? 2 : 1 };
+    if (peak) return { text: "Glacial river in summer: lots of meltwater, most in the evening.", effect: mo === 7 || mo === 8 ? 2 : 1 };
   }
   if (iceland) {
-    if (mo >= 6 && mo <= 8) return { text: "Sommer in Island: Gletscherflüsse führen viel Wasser.", effect: 1 };
-    if (mo === 5) return { text: "Mai in Island: Schneeschmelze.", effect: 1 };
-    if (mo >= 11 || mo <= 3) return { text: "Winter in Island: meist wenig Wasser.", effect: -1 };
+    if (mo >= 6 && mo <= 8) return { text: "Summer in Iceland: glacial rivers carry a lot of water.", effect: 1 };
+    if (mo === 5) return { text: "May in Iceland: snowmelt.", effect: 1 };
+    if (mo >= 11 || mo <= 3) return { text: "Winter in Iceland: usually little water.", effect: -1 };
     return null;
   }
   if (nordic) {
-    if (mo === 5 || mo === 6) return { text: "Mai/Juni im Norden: Schneeschmelze („vårflom“), meist Hochwasserzeit.", effect: 2 };
-    if (mo === 7) return { text: "Juli im Norden: Schneeschmelze klingt ab.", effect: 1 };
-    if (mo >= 8 && mo <= 10) return { text: "Spätsommer/Herbst im Norden: Wasserstand hängt vom Regen ab.", effect: 0 };
-    return { text: "Winter im Norden: meist Niedrigwasser, teils vereist.", effect: -1 };
+    if (mo === 5 || mo === 6) return { text: "May/June in the north: snowmelt (“vårflom”), usually the high-water season.", effect: 2 };
+    if (mo === 7) return { text: "July in the north: snowmelt is fading.", effect: 1 };
+    if (mo >= 8 && mo <= 10) return { text: "Late summer/autumn in the north: water level depends on rain.", effect: 0 };
+    return { text: "Winter in the north: usually low water, partly frozen.", effect: -1 };
   }
   if (alps && regime !== "regen") {
-    if (mo === 3) return { text: "März in den Alpen: Schneeschmelze beginnt unten.", effect: 0 };
-    if (mo >= 4 && mo <= 6) return { text: "April–Juni in den Alpen: Schneeschmelze, meist mehr Wasser.", effect: 1 };
-    if (mo === 7 || mo === 8) return { text: "Hochsommer in den Alpen: Wasserstand hängt von Gewittern und Regen ab.", effect: 0 };
-    if (mo >= 9 && mo <= 11) return { text: "Herbst in den Alpen: meist niedriger Grundabfluss.", effect: 0 };
-    return { text: "Winter in den Alpen: meist Niedrigwasser.", effect: -1 };
+    if (mo === 3) return { text: "March in the Alps: snowmelt starts at low elevations.", effect: 0 };
+    if (mo >= 4 && mo <= 6) return { text: "April–June in the Alps: snowmelt, usually more water.", effect: 1 };
+    if (mo === 7 || mo === 8) return { text: "Midsummer in the Alps: water level depends on thunderstorms and rain.", effect: 0 };
+    if (mo >= 9 && mo <= 11) return { text: "Autumn in the Alps: usually low base flow.", effect: 0 };
+    return { text: "Winter in the Alps: usually low water.", effect: -1 };
   }
   if (regime === "schnee" && !alps) {
     // Schneeschmelze anderswo: Hochwasserzeit nach Breite (Nordhalbkugel-Monate, Süden verschoben)
     const a = Math.abs(lat);
     const [m0, m1] = a < 40 ? [3, 5] : a < 50 ? [4, 6] : [5, 7];
-    if (mo >= m0 && mo <= m1) return { text: "Zeit der Schneeschmelze in dieser Region: meist mehr Wasser.", effect: 1 };
-    if (mo === m1 + 1) return { text: "Schneeschmelze klingt ab.", effect: 0 };
-    if (mo >= 11 || mo <= 2) return { text: "Winter: Schnee bleibt liegen, meist wenig Wasser.", effect: -1 };
-    return { text: "Nach der Schneeschmelze: Wasserstand hängt vom Regen ab.", effect: 0 };
+    if (mo >= m0 && mo <= m1) return { text: "Snowmelt season in this region: usually more water.", effect: 1 };
+    if (mo === m1 + 1) return { text: "Snowmelt is fading.", effect: 0 };
+    if (mo >= 11 || mo <= 2) return { text: "Winter: snow stays on the ground, usually little water.", effect: -1 };
+    return { text: "After snowmelt: water level depends on rain.", effect: 0 };
   }
   if (lat > 45 && lat < 55 && !alps) {
-    if (mo === 12 || mo <= 3) return { text: "Winter/Frühjahr im Mittelgebirge: meist die wasserreichste Zeit.", effect: 1 };
-    if (mo >= 7 && mo <= 10) return { text: "Sommer/Herbst im Mittelgebirge: meist die wasserärmste Zeit.", effect: -1 };
+    if (mo === 12 || mo <= 3) return { text: "Winter/spring in low mountain ranges: usually the wettest season.", effect: 1 };
+    if (mo >= 7 && mo <= 10) return { text: "Summer/autumn in low mountain ranges: usually the driest season.", effect: -1 };
   }
   if (alps && regime === "regen") {
-    if (mo >= 7 && mo <= 10) return { text: "Voralpenfluss im Sommer/Herbst: Wasserstand hängt vom Regen ab.", effect: 0 };
+    if (mo >= 7 && mo <= 10) return { text: "Pre-alpine river in summer/autumn: water level depends on rain.", effect: 0 };
   }
   return null;
 }
@@ -224,23 +224,23 @@ export function weatherHints(w: WeatherWindow, date = w.time[w.time.length - 1] 
   }
   const deg = (v: number) => `${Math.round(v)} °C`;
 
-  if (r3 >= 30 || share >= 0.5) hints.push({ text: `Kräftiger Regen verbreitet im Gebiet (~${mm(r3)} in ${rd.now} Tagen).`, effect: 2 });
-  else if (r3max >= 40) hints.push({ text: `Örtlich kräftiger Regen (bis ~${mm(r3max)}), nicht im ganzen Gebiet.`, effect: 1 });
-  else if (heavyEarlier) hints.push({ text: `Starkregen ${heavyEarlier.ago} Tage davor (~${mm(heavyEarlier.sum)}) – evtl. noch erhöht.`, effect: 1 });
-  else if (r7 >= 40) hints.push({ text: `Nasse Woche davor (~${mm(r7)} Regen).`, effect: 1 });
-  else if (r3 >= 12) hints.push({ text: `Etwas Regen in den Tagen davor (~${mm(r3)}).`, effect: 0 });
-  if (melt) hints.push({ text: `Schneeschmelze: Schneedecke schrumpfte von ~${Math.round(melt.from * 100)} auf ~${Math.round(melt.to * 100)} cm.`, effect: melt.from - melt.to >= 0.3 ? 2 : 1 });
+  if (r3 >= 30 || share >= 0.5) hints.push({ text: `Heavy rain across the area (~${mm(r3)} in ${rd.now} days).`, effect: 2 });
+  else if (r3max >= 40) hints.push({ text: `Locally heavy rain (up to ~${mm(r3max)}), not across the whole area.`, effect: 1 });
+  else if (heavyEarlier) hints.push({ text: `Heavy rain ${heavyEarlier.ago} days before (~${mm(heavyEarlier.sum)}) – possibly still raised.`, effect: 1 });
+  else if (r7 >= 40) hints.push({ text: `Wet week before (~${mm(r7)} rain).`, effect: 1 });
+  else if (r3 >= 12) hints.push({ text: `Some rain in the days before (~${mm(r3)}).`, effect: 0 });
+  if (melt) hints.push({ text: `Snowmelt: snow cover shrank from ~${Math.round(melt.from * 100)} to ~${Math.round(melt.to * 100)} cm.`, effect: melt.from - melt.to >= 0.3 ? 2 : 1 });
   // Tauwetter im Gebirge im Frühjahr (Schnee liegt dort, auch wenn das grobe Wetterraster keinen zeigt)
   const thaw = !melt && mo >= 3 && mo <= 6 && t2000 > 2 && !glacial;
-  if (thaw) hints.push({ text: `Tauwetter bis ~2000 m (~${deg(t2000)}) – Schneeschmelze wahrscheinlich.`, effect: 1 });
+  if (thaw) hints.push({ text: `Thaw up to ~2000 m (~${deg(t2000)}) – snowmelt likely.`, effect: 1 });
   // Gletscher: Hitze bzw. Kälte im Hochgebirge steuert die Eisschmelze
   if (glacial && mo >= 5 && mo <= 9) {
-    if (t3000 >= 3) hints.push({ text: `Warm im Hochgebirge (~${deg(t3000)} auf 3000 m) – starke Gletscherschmelze.`, effect: 1 });
-    else if (t3000 <= -2) hints.push({ text: `Kalt im Hochgebirge (~${deg(t3000)} auf 3000 m) – Gletscherschmelze gebremst.`, effect: -1 });
+    if (t3000 >= 3) hints.push({ text: `Warm in the high mountains (~${deg(t3000)} at 3000 m) – strong glacier melt.`, effect: 1 });
+    else if (t3000 <= -2) hints.push({ text: `Cold in the high mountains (~${deg(t3000)} at 3000 m) – glacier melt slowed.`, effect: -1 });
   }
-  if (snowfall7 >= 10 && temp5 < 1) hints.push({ text: `Neuschnee bei Frost (~${Math.round(snowfall7)} cm) – wirkt erst bei Tauwetter.`, effect: 0 });
-  if (r14 < 8 && !melt && !thaw && !(glacial && t3000 >= 3)) hints.push({ text: `Zwei Wochen fast trocken (~${mm(r14)}).`, effect: -1 });
-  if (!hints.length) hints.push({ text: `Wetter davor unauffällig (~${mm(r7)} Regen in 7 Tagen).`, effect: 0 });
+  if (snowfall7 >= 10 && temp5 < 1) hints.push({ text: `Fresh snow with frost (~${Math.round(snowfall7)} cm) – only takes effect when it thaws.`, effect: 0 });
+  if (r14 < 8 && !melt && !thaw && !(glacial && t3000 >= 3)) hints.push({ text: `Two weeks almost dry (~${mm(r14)}).`, effect: -1 });
+  if (!hints.length) hints.push({ text: `Weather before unremarkable (~${mm(r7)} rain in 7 days).`, effect: 0 });
   return hints;
 }
 
@@ -256,13 +256,13 @@ export function assess(date: string, p: LngLat, w: WeatherWindow | null, glacier
   const season = seasonHint(p, date, glacial, regime);
   const hints = [...(w ? weatherHints(w, date, glacial, basin.areaKm2) : []), ...(season ? [season] : [])];
   if (basin.regulated?.length)
-    hints.push({ text: `Speicher/Kraftwerke oberhalb (${basin.regulated.slice(0, 2).join(", ")}) – Wetter wirkt gedämpft, Schwall möglich.`, effect: 0 });
+    hints.push({ text: `Reservoirs/power plants upstream (${basin.regulated.slice(0, 2).join(", ")}) – weather effect dampened, hydropeaking possible.`, effect: 0 });
   const score = hints.reduce((a, h) => a + h.effect, 0);
-  const tendency = score >= 3 ? "eher hoch" : score >= 1 ? "eher erhöht" : score <= -1 ? "eher niedrig" : "unauffällig";
+  const tendency = score >= 3 ? "high" : score >= 1 ? "slightly high" : score <= -1 ? "rather low" : "normal";
   return { date, hints, tendency, weather: !!w };
 }
 
 /** Bildart kurz (Uhrzeit veröffentlicht Esri nicht; das Datum genügt für den Wetterbezug) */
 export function captureNote(provider: string, name: string): string {
-  return /maxar|vantor|digitalglobe|worldview|geoeye|airbus|pl[eé]iades|spot|cnes/i.test(`${provider} ${name}`) ? "Satellitenbild" : "Orthofoto";
+  return /maxar|vantor|digitalglobe|worldview|geoeye|airbus|pl[eé]iades|spot|cnes/i.test(`${provider} ${name}`) ? "satellite image" : "orthophoto";
 }

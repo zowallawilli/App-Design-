@@ -125,7 +125,7 @@ export async function analyzeNarrows(profile: ProfilePoint[], o: NarrowsOptions)
   // ---- 1) Breite aus Sentinel-2 -------------------------------------------------
   let satellite: string | undefined;
   if (o.satellite) {
-    say("Flussbreite aus Sentinel-2 messen …");
+    say("Measuring river width from Sentinel-2 …");
     const nPer = 2 * Math.round(SAT_HALF / SAT_STEP) + 1;
     const pts: LngLat[] = [];
     profile.forEach((p, i) => {
@@ -145,12 +145,12 @@ export async function analyzeNarrows(profile: ProfilePoint[], o: NarrowsOptions)
         });
       }
     } catch (e) {
-      say(`Sentinel-2 nicht verfügbar (${(e as Error).message})`);
+      say(`Sentinel-2 not available (${(e as Error).message})`);
     }
   }
 
   // ---- 2) Talquerschnitte aus dem Höhenmodell ------------------------------------
-  say("Talquerschnitte berechnen …");
+  say("Computing valley cross-sections …");
   const demStep = o.demStep ?? 10;
   const nSide = Math.round(DEM_HALF / demStep);
   const every = Math.max(1, Math.round(DEM_EVERY / (profile[1] ? profile[1].d - profile[0].d : DEM_EVERY)));
@@ -190,7 +190,7 @@ export async function analyzeNarrows(profile: ProfilePoint[], o: NarrowsOptions)
     }
   };
   const centerOf = (i0: number, i1: number) => profile[Math.round((i0 + i1) / 2)].p;
-  const km = (d: number) => (d / 1000).toFixed(1).replace(".", ",");
+  const km = (d: number) => (d / 1000).toFixed(1);
 
   // Engstellen: Breite ≤ 50 % der typischen Breite (±1 km) und mindestens 15 m schmaler.
   // Nur wo das Flussbett typischerweise ≥ 30 m breit ist (≥ 3 Sentinel-2-Pixel) –
@@ -223,8 +223,8 @@ export async function analyzeNarrows(profile: ProfilePoint[], o: NarrowsOptions)
         d0: profile[i0].d,
         d1: profile[i1].d,
         center: centerOf(i0, i1),
-        title: `Engstelle: ~${Math.round(wmin)} m breit`,
-        detail: `km ${km(profile[i0].d)}–${km(profile[i1].d)} · sonst ~${Math.round(r)} m Flussbett (Sentinel-2, 10 m Auflösung)`,
+        title: `Narrows: ~${Math.round(wmin)} m wide`,
+        detail: `km ${km(profile[i0].d)}–${km(profile[i1].d)} · otherwise ~${Math.round(r)} m riverbed (Sentinel-2, 10 m resolution)`,
       };
     });
   }
@@ -243,10 +243,10 @@ export async function analyzeNarrows(profile: ProfilePoint[], o: NarrowsOptions)
       d0: profile[i0].d,
       d1: profile[i1].d,
       center: centerOf(i0, i1),
-      title: `Schlucht: ${Math.round(profile[i1].d - profile[i0].d)} m lang`,
+      title: `Gorge: ${Math.round(profile[i1].d - profile[i0].d)} m long`,
       detail:
-        `km ${km(profile[i0].d)}–${km(profile[i1].d)} · 20 m über Wasser nur ~${Math.round(wmin)} m breit, ~${Math.round(dep)} m tief · Umtragen schwierig` +
-        (demStep > 5 ? " (grobes Höhenmodell: echte Breite meist geringer)" : ""),
+        `km ${km(profile[i0].d)}–${km(profile[i1].d)} · only ~${Math.round(wmin)} m wide 20 m above the water, ~${Math.round(dep)} m deep · portage difficult` +
+        (demStep > 5 ? " (coarse elevation model: real width usually smaller)" : ""),
     };
   });
 
@@ -270,8 +270,8 @@ export async function analyzeNarrows(profile: ProfilePoint[], o: NarrowsOptions)
         d0: profile[i0].d,
         d1: profile[i1].d,
         center: centerOf(i0, i1),
-        title: `Mögliche Klamm: Fluss ${Math.round(profile[i1].d - profile[i0].d)} m unsichtbar`,
-        detail: `km ${km(profile[i0].d)}–${km(profile[i1].d)} · im Satellitenbild verdeckt (Schatten, Bäume oder sehr schmal), Hänge ~${Math.round(dep)} m hoch · unbedingt erkunden`,
+        title: `Possible slot canyon: river hidden for ${Math.round(profile[i1].d - profile[i0].d)} m`,
+        detail: `km ${km(profile[i0].d)}–${km(profile[i1].d)} · hidden in the satellite image (shadow, trees or very narrow), slopes ~${Math.round(dep)} m high · be sure to scout`,
       };
     });
   }
@@ -288,7 +288,7 @@ export async function analyzeNarrows(profile: ProfilePoint[], o: NarrowsOptions)
 export function mergeGorges(features: NarrowFeature[], profile: ProfilePoint[], gap = 1000): NarrowFeature[] {
   const out: NarrowFeature[] = [];
   let cur: NarrowFeature[] = [];
-  const km = (d: number) => (d / 1000).toFixed(1).replace(".", ",");
+  const km = (d: number) => (d / 1000).toFixed(1);
   const flush = () => {
     if (cur.length === 1) out.push(cur[0]);
     else if (cur.length > 1) {
@@ -301,8 +301,8 @@ export function mergeGorges(features: NarrowFeature[], profile: ProfilePoint[], 
         d0,
         d1,
         center,
-        title: `${hasKlamm ? "Schlucht-/Klammstrecke" : "Schluchtstrecke"}: ${Math.round(d1 - d0)} m`,
-        detail: `km ${km(d0)}–${km(d1)} · ${cur.length} Hinweise: ${cur.map((f) => f.title.split(":")[0].replace("Mögliche ", "")).join(", ")} · Umtragen/Ausstieg prüfen, unbedingt erkunden`,
+        title: `${hasKlamm ? "Gorge/slot canyon stretch" : "Gorge stretch"}: ${Math.round(d1 - d0)} m`,
+        detail: `km ${km(d0)}–${km(d1)} · ${cur.length} indications: ${cur.map((f) => f.title.split(":")[0].replace("Possible ", "")).join(", ")} · check portage/exit, be sure to scout`,
       });
     }
     cur = [];

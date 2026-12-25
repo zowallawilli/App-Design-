@@ -1,7 +1,7 @@
 // Handy-Werkzeugleiste (≤ 760 px, Nutzer 02.12.2026): spiegelt die Knöpfe der Seitenleiste (an/aus, gesperrt)
 // und zeigt die Anleitung zum aktiven Werkzeug bzw. die letzte Meldung direkt unter der Karte.
-// Nutzer 24.12.2026 (Handy-Prüfung): Kurzergebnis in der Leiste, Fadenkreuz + „Hier setzen“ für genaues Setzen,
-// Menü „⋯“ (Favoriten, GPX, Link, Bericht, Zeltplatz-Filter, Zurücksetzen), Texte „Tippe“ statt „Klicke“.
+// Nutzer 24.12.2026 (Handy-Prüfung): Kurzergebnis in der Leiste, Fadenkreuz + „Set here“ für genaues Setzen,
+// Menü „⋯“ (Favoriten, GPX, Link, Bericht, Zeltplatz-Filter, Zurücksetzen), Texte „Tap“ statt „Click“.
 
 import type maplibregl from "maplibre-gl";
 
@@ -17,23 +17,20 @@ const POINT_MODES = new Set(["route-in", "route-out", "hike-a", "hike-b", "draw"
 export function touchText(t: string): string {
   return t
     .split(/(?<=[.!])\s+/)
-    .filter((s) => !/\bEsc\b|Strg|⌘/.test(s))
+    .filter((s) => !/\bEsc\b|Ctrl|⌘/.test(s))
     .join(" ")
-    .replace(/Doppelklick oder „Fertig“/g, "„Fertig“")
-    .replace(/Klick neben das Fenster/g, "Tippen neben das Fenster")
-    .replace(/\bKlick in die Karte\b/g, "Tippen in die Karte")
-    .replace(/\bKlicke\b/g, "Tippe")
-    .replace(/\bklicke\b/g, "tippe")
-    .replace(/\banklicken\b/g, "antippen")
-    .replace(/\bklicken\b/g, "tippen")
+    .replace(/Double-click or “(Done|Finish measurement)”/g, "“$1”")
+    .replace(/\bclick into the map\b/g, "tap the map")
+    .replace(/\bClick\b/g, "Tap")
+    .replace(/\bclick\b/g, "tap")
     .trim();
 }
 
 /** Kurzergebnis aus der Kennzahlen-Liste (#stats): Fluss · Länge · Ø Gefälle · steilster Abschnitt */
 export function summaryText(title: string, stats: [string, string][], warn: boolean): string {
   const v = (k: string) => stats.find(([a]) => a === k)?.[1];
-  const steep = v("Steilster Abschnitt")?.split(" · ")[0];
-  const parts = [title, v("Länge"), v("Ø Gefälle") && `Ø ${v("Ø Gefälle")}`, steep && `max ${steep}`].filter(Boolean);
+  const steep = v("Steepest segment")?.split(" · ")[0];
+  const parts = [title, v("Length"), v("Avg. gradient") && `avg. ${v("Avg. gradient")}`, steep && `max ${steep}`].filter(Boolean);
   return (warn ? "⚠ " : "") + parts.join(" · ");
 }
 

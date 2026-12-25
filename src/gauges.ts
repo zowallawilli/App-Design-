@@ -277,7 +277,7 @@ const bafu: ProviderImpl = {
         river: x["water-body-name"],
         lat: x.lat,
         lon: x.lon,
-        url: `https://www.hydrodaten.admin.ch/de/seen-und-fluesse/stationen-und-daten/${x.id}`,
+        url: `https://www.hydrodaten.admin.ch/en/seen-und-fluesse/stationen-und-daten/${x.id}`,
       }));
   },
   async latest(g, f) {
@@ -321,7 +321,7 @@ const arso: ProviderImpl = {
           lat: Number(p.getAttribute("wgs84_sirina")),
           lon: Number(p.getAttribute("wgs84_dolzina")),
           url: "https://www.arso.gov.si/vode/podatki/",
-          note: [t("pretok") ? "" : "kein Abfluss veröffentlicht", t("pretok_znacilni"), vv ? `1. Hochwasserstufe ab ${vv} m³/s` : ""].filter(Boolean).join(" · "),
+          note: [t("pretok") ? "" : "no flow published", t("pretok_znacilni"), vv ? `1st flood warning level from ${vv} m³/s` : ""].filter(Boolean).join(" · "),
           levelCm: t("vodostaj") && cm > 0 ? { cm, time: t("datum").replace(" ", "T") } : undefined,
         };
       });
@@ -381,7 +381,7 @@ function tirolDaily(id: string, f: typeof fetch) {
   }
   return p;
 }
-const fmtNum = (v: number) => (v < 10 ? v.toFixed(1) : v.toFixed(0)).replace(".", ",");
+const fmtNum = (v: number) => (v < 10 ? v.toFixed(1) : v.toFixed(0));
 const tirolEstimate = (s: TirolStation, all: TirolStation[]) =>
   s.q === null ? estimateFromNeighbours({ ...s, area: s.area ?? null, km: s.km ?? null }, all.map((x) => ({ ...x, area: x.area ?? null, km: x.km ?? null }))) : null;
 const tirol: ProviderImpl = {
@@ -403,9 +403,9 @@ const tirol: ProviderImpl = {
         areaKm2: s.area ?? undefined,
         estimate: est ?? undefined,
         note: [
-          s.q === null ? (est ? `kein Abfluss veröffentlicht – ${est.label}` : "kein Abfluss veröffentlicht") : "",
+          s.q === null ? (est ? `no flow published – ${est.label}` : "no flow published") : "",
           est?.note ?? "",
-          s.level && s.level !== "keine Klassifizierung" ? `Wasserstand ${s.level}` : "",
+          s.level && s.level !== "keine Klassifizierung" ? `water level class: ${s.level}` : "",
           s.nqt !== null ? `NQT ${fmtNum(s.nqt)} m³/s` : "",
           s.hhq !== null ? `HHQ ${fmtNum(s.hhq)} m³/s` : "",
         ].filter(Boolean).join(" · "),
@@ -632,7 +632,7 @@ export async function dailyValues(g: Gauge, from: string, to: string, fetchFn: t
 }
 
 const norm = (r?: string) => (r ?? "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[’`]/g, "'").replace(/^(le |la |l'|les |die |der |das )/, "").trim();
-const fmt1 = (v: number) => v.toFixed(1).replace(".", ",");
+const fmt1 = (v: number) => v.toFixed(1);
 
 /**
  * Kein Pegel an der Strecke: Pegel bis `maxKm` oberhalb des Einstiegs bzw. unterhalb des Ausstiegs
@@ -655,7 +655,7 @@ export async function gaugesBeyondEnds(line: LngLat[], maxKm = 5, fetchFn: typeo
     const estimate: Estimate = {
       method: "zwischen",
       terms: [{ id: up.g.id, name: up.g.name, w: 1 - wd }, { id: down.g.id, name: down.g.name, w: wd }],
-      label: `geschätzt zwischen den Pegeln ${up.g.name} (${fmt1(up.d!)} km oberhalb) und ${down.g.name} (${fmt1(down.d!)} km unterhalb), nach Lage gewichtet`,
+      label: `estimated between the gauges ${up.g.name} (${fmt1(up.d!)} km upstream) and ${down.g.name} (${fmt1(down.d!)} km downstream), weighted by position`,
     };
     const v: NearGauge = {
       ...up.g,
@@ -673,7 +673,7 @@ export async function gaugesBeyondEnds(line: LngLat[], maxKm = 5, fetchFn: typeo
   const downs = gauges.map((g) => ({ g, d: beyond(g, end), up: false })).filter((x) => x.d !== null);
   const single = [...ups, ...downs].sort((a, b) => a.d! - b.d!).slice(0, 6).map((x) => ({
     ...x.g,
-    note: [`${fmt1(x.d!)} km ${x.up ? "oberhalb des Einstiegs" : "unterhalb des Ausstiegs"} – Zubringer dazwischen nicht enthalten`, x.g.note].filter(Boolean).join(" · "),
+    note: [`${fmt1(x.d!)} km ${x.up ? "above the put-in" : "below the take-out"} – tributaries in between not included`, x.g.note].filter(Boolean).join(" · "),
   }));
   return { gauges: single, virtual: false, errors };
 }
@@ -775,7 +775,7 @@ export async function matchGauge(
   if (!cands.length) return { match: null, errors };
   cands.sort((a, b) => a.score - b.score);
   const best = cands[0];
-  if (best.score >= 10 && model) return { match: null, errors: [...errors, `Pegel ${best.g.name} passt nicht zum Fluss (andere Wassermenge)`] };
+  if (best.score >= 10 && model) return { match: null, errors: [...errors, `gauge ${best.g.name} does not match the river (different flow volume)`] };
   // gemessene Werte an den gewünschten Tagen (nur Anbieter mit Historie)
   const others = gauges.filter((g) => g !== best.g).slice(0, 4);
   const onDates = new Map<string, number>();

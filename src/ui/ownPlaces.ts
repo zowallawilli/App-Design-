@@ -51,8 +51,8 @@ export function renderOwnMarkers() {
     el.className = "own-marker";
     el.style.background = OWN_COLOR(l);
     el.innerHTML = OWN_ICON(l);
-    el.setAttribute("aria-label", `Eigene Stelle: ${labelText(l)}`);
-    el.title = `Eigene Stelle: ${labelText(l)}${l.note ? ` – ${l.note}` : ""} (anklicken = bearbeiten)`;
+    el.setAttribute("aria-label", `My spot: ${labelText(l)}`);
+    el.title = `My spot: ${labelText(l)}${l.note ? ` – ${l.note}` : ""} (click = edit)`;
     const mk = new maplibregl.Marker({ element: el, draggable: mode === "ww-label" }).setLngLat(l.p).addTo(map);
     let dragged = false;
     el.addEventListener("click", (ev) => {
@@ -88,11 +88,11 @@ export function renderOwnList() {
     const b = document.createElement("button");
     b.className = "ghost";
     b.innerHTML = `<span class="id ww-id" style="background:${OWN_COLOR(l)};font-size:9px;color:#fff">${OWN_ICON(l)}</span><span>${labelText(l)}${where ? ` · ${where}` : ""}</span>` +
-      `<span class="meta">${l.note ? escapeHtml(l.note) : "eigene Stelle"}</span>`;
+      `<span class="meta">${l.note ? escapeHtml(l.note) : "my spot"}</span>`;
     b.addEventListener("click", () => { map.flyTo({ center: l.p, zoom: Math.max(map.getZoom(), 15), duration: 900 }); if (d !== undefined) chart?.highlight(d); });
     const del = document.createElement("button");
     del.className = "ghost own-del";
-    del.title = "Diese Stelle löschen (rückgängig mit ↶)";
+    del.title = "Delete this spot (can be undone with ↶)";
     del.textContent = "✕";
     del.addEventListener("click", () => {
       const i = wwLabels.indexOf(l);
@@ -105,8 +105,8 @@ export function renderOwnList() {
     list.appendChild(li);
   };
   on.forEach((x) => item(x.l, kmTxt(x.at.d), x.at.d));
-  rest.forEach((l) => item(l, current ? "abseits der Strecke" : ""));
-  $("own-info").textContent = `${shown.length} eigene Stelle${shown.length === 1 ? "" : "n"}${current ? `, ${on.length} an dieser Strecke` : ""}. Gespeichert in diesem Browser – zur Sicherung „Stellen sichern“.`;
+  rest.forEach((l) => item(l, current ? "away from the route" : ""));
+  $("own-info").textContent = `${shown.length} spot${shown.length === 1 ? "" : "s"}${current ? `, ${on.length} on this route` : ""}. Saved in this browser – use “Save spots” for a backup.`;
 }
 
 /** eigene (ohne die als Gefahrenstelle exportierten) und OSM-Stellen als Wegpunkte */
@@ -116,13 +116,13 @@ export function exportPlaces(): PlaceOut[] {
     .filter((x) => !(isHazardKind(x.l.kind) && x.at.offset <= OWN_HAZARD_OFF))
     .map((x) => ({
       d: x.at.d, center: x.l.p, title: `${labelText(x.l)} ${kmTxt(x.at.d)}`,
-      text: `Eigene Stelle: ${labelText(x.l)}${x.l.note ? ` – ${x.l.note}` : ""}`,
-      sym: OWN_SYM[x.l.kind ?? ""] ?? "Caution", type: "Eigene Stelle", source: "eigene", kind: x.l.kind ?? (x.l.schwall ? "schwall" : "sonstiges"),
+      text: `My spot: ${labelText(x.l)}${x.l.note ? ` – ${x.l.note}` : ""}`,
+      sym: OWN_SYM[x.l.kind ?? ""] ?? "Caution", type: "My spot", source: "own", kind: x.l.kind ?? (x.l.schwall ? "schwall" : "sonstiges"),
     }));
   const osm: PlaceOut[] = (current.osm?.places ?? []).map((o) => ({
-    d: o.d, center: o.p, title: `${OSM_KIND[o.kind].text}${o.grade ? ` WW ${o.grade}` : ""} ${kmTxt(o.d)} (OSM)`,
-    text: `${osmPlaceText(o)} – aus OpenStreetMap, nicht geprüft${o.note ? ` (${o.note})` : ""}. Vor Ort prüfen.`,
-    sym: OSM_KIND[o.kind].sym, type: "OSM, nicht geprüft", source: "osm", kind: o.kind,
+    d: o.d, center: o.p, title: `${OSM_KIND[o.kind].text}${o.grade ? ` Class ${o.grade}` : ""} ${kmTxt(o.d)} (OSM)`,
+    text: `${osmPlaceText(o)} – from OpenStreetMap, unverified${o.note ? ` (${o.note})` : ""}. Check on site.`,
+    sym: OSM_KIND[o.kind].sym, type: "OSM, unverified", source: "osm", kind: o.kind,
   }));
   return [...own, ...osm].sort((x, y) => x.d - y.d);
 }
@@ -148,12 +148,12 @@ export function renderLabels() {
   const learn = wwLabels.filter((l) => !isPlanKind(l.kind));
   const pos = learn.filter((l) => l.schwall).length, withF = learn.filter((l) => l.feat).length, shown = learn.filter((l) => l.show).length;
   $("ww-learn-info").textContent =
-    `${learn.length} eigene Markierung${learn.length === 1 ? "" : "en"} (${pos} Schwall, ${learn.length - pos} kein Schwall; ${withF} mit Luftbild-Merkmalen; ${shown} auch in der Karte angezeigt, übrige nur zum Lernen) · ` +
+    `${learn.length} marker${learn.length === 1 ? "" : "s"} (${pos} rapid, ${learn.length - pos} no rapid; ${withF} with aerial image features; ${shown} also shown on the map, the rest only for training) · ` +
     (activeModel()
-      ? `Erkennung „${gradeName(wwMinGrade)}“ mit gelerntem Modell (${activeModel()!.pos + activeModel()!.neg} Markierungen, Trefferquote ${Math.round(activeModel()!.acc * 100)} % statt ${Math.round((activeModel()!.accFixed ?? 0) * 100)} % mit fester Schwelle, ${fmtDate(activeModel()!.date)}), Empfindlichkeit ${wwSensitivity}. `
-      : wwMinGrade > 1 ? `Für „${gradeName(wwMinGrade)}“ gibt es noch kein brauchbares Modell – angezeigt werden alle erkannten Schwälle (feste Schwelle ${effParams().spotDensity.toFixed(1).replace(".", ",")} m²/m). `
-      : `Feste Schwelle ${effParams().spotDensity.toFixed(1).replace(".", ",")} m² Weißwasser je Flussmeter (Empfindlichkeit ${wwSensitivity}, Flussbreite); ein gelerntes Modell ersetzt sie erst, wenn es nachweislich besser trifft. `) +
-    `Markierungen nur zum Lernen sind nur im Modus „Eigene Stellen“ als Punkte sichtbar; die mit Häkchen „anzeigen“ erscheinen als eigene Stelle bzw. blenden Erkennungen aus. Gespeichert nur in diesem Browser – zur Sicherung exportieren.`;
+      ? `Detection “${gradeName(wwMinGrade)}” with trained model (${activeModel()!.pos + activeModel()!.neg} markers, hit rate ${Math.round(activeModel()!.acc * 100)} % instead of ${Math.round((activeModel()!.accFixed ?? 0) * 100)} % with fixed threshold, ${fmtDate(activeModel()!.date)}), sensitivity ${wwSensitivity}. `
+      : wwMinGrade > 1 ? `No usable model for “${gradeName(wwMinGrade)}” yet – all detected rapids are shown (fixed threshold ${effParams().spotDensity.toFixed(1)} m²/m). `
+      : `Fixed threshold ${effParams().spotDensity.toFixed(1)} m² whitewater per metre of river (sensitivity ${wwSensitivity}, river width); a trained model replaces it only if it is demonstrably better. `) +
+    `Training-only markers are visible as dots only in “My spots” mode; those with “show” ticked appear as your spots or hide detections. Saved only in this browser – export for a backup.`;
 }
 
 /** Grad gibt es nur bei Stromschnelle und Walze (Wehr, Gefahrenstelle: ohne Grad) */
@@ -189,7 +189,7 @@ export function moveLabelTo(l: WhitewaterLabel, to: LngLat) {
   pushUndo();
   wwLabels[i] = { ...l, p: to, feat: undefined, src: undefined, ...(isPlanKind(l.kind) ? {} : featAt(to)) };
   afterLabelChange();
-  setStatus("Stelle verschoben.");
+  setStatus("Spot moved.");
 }
 
 /** zuletzt gewählter Schwierigkeitsgrad bleibt für die nächste Markierung vorausgewählt */
@@ -220,17 +220,17 @@ export function addLabelAt(p: LngLat, opts: { detected?: boolean; edit?: Whitewa
     `<button data-k="${k.id}" class="${k.schwall ? "" : "ghost"}${old?.kind === k.id ? " sel" : ""}" title="${k.text}">${icon(KIND_ICON[k.id], 14, "currentColor")} ${k.text}</button>`;
   const learnKinds = LABEL_KINDS.filter((k) => !k.schwall && !k.plan);
   box.innerHTML =
-    `<b>${old ? `Markiert: ${labelText(old)} – ändern` : "Eigene Stelle: Was ist hier?"}</b>` +
-    `<div class="lbl-sec">Wildwasser · Grad <span class="lbl-grades">${GRADES.map((g) => `<button data-g="${g}" class="g${grade === g ? " sel" : ""}">${g}</button>`).join("")}</span></div>` +
+    `<b>${old ? `Marked: ${labelText(old)} – change` : "My spot: what is here?"}</b>` +
+    `<div class="lbl-sec">Whitewater · class <span class="lbl-grades">${GRADES.map((g) => `<button data-g="${g}" class="g${grade === g ? " sel" : ""}">${g}</button>`).join("")}</span></div>` +
     `<div class="row wrap">${LABEL_KINDS.filter((k) => k.schwall && isGraded(k.id) && k.id !== "walze").map(btn).join("")}</div>` + // „Walze / Loch“ ausgeblendet (Nutzer 30.11.2026), alte Markierungen bleiben lesbar
-    `<div class="lbl-sec">Planung <span class="hint">(ohne Grad)</span></div><div class="row wrap lbl-plan">${LABEL_KINDS.filter((k) => k.plan || (k.schwall && !isGraded(k.id))).map(btn).join("")}</div>` +
+    `<div class="lbl-sec">Planning <span class="hint">(no class)</span></div><div class="row wrap lbl-plan">${LABEL_KINDS.filter((k) => k.plan || (k.schwall && !isGraded(k.id))).map(btn).join("")}</div>` +
     (auto
-      ? `<div class="lbl-sec">kein Schwall <span class="hint">(zum Lernen der Erkennung)</span></div><div class="row wrap">${learnKinds.map(btn).join("")}</div>` +
-        `<label class="lbl-show"><input type="checkbox" class="lbl-show-cb"${!old || old.show ? " checked" : ""}> in der Karte anzeigen <span class="hint">(sonst nur zum Lernen)</span></label>`
+      ? `<div class="lbl-sec">no rapid <span class="hint">(to train the detection)</span></div><div class="row wrap">${learnKinds.map(btn).join("")}</div>` +
+        `<label class="lbl-show"><input type="checkbox" class="lbl-show-cb"${!old || old.show ? " checked" : ""}> show on the map <span class="hint">(otherwise training only)</span></label>`
       : "") +
-    `<input class="lbl-note" maxlength="200" placeholder="Notiz (optional, Enter speichert)" value="${escapeHtml(old?.note ?? "")}">` +
-    (old ? `<div class="row"><button data-move class="ghost move" title="Danach die neue Position in der Karte anklicken">Verschieben</button><button data-del class="ghost danger">Stelle löschen</button></div>` : "") +
-    (opts.detected && !old ? `<div class="row"><button data-hide class="ghost danger" title="Erkannte Stelle aus der Karte entfernen (ohne Bewertung fürs Lernen)">Erkannte Stelle löschen</button></div><p class="hint" style="margin:4px 0 0">Verschieben: Symbol mit der Maus ziehen.</p>` : "");
+    `<input class="lbl-note" maxlength="200" placeholder="Note (optional, Enter saves)" value="${escapeHtml(old?.note ?? "")}">` +
+    (old ? `<div class="row"><button data-move class="ghost move" title="Then click the new position on the map">Move</button><button data-del class="ghost danger">Delete spot</button></div>` : "") +
+    (opts.detected && !old ? `<div class="row"><button data-hide class="ghost danger" title="Remove the detected spot from the map (without rating it for training)">Delete detected spot</button></div><p class="hint" style="margin:4px 0 0">Move: drag the symbol with the mouse.</p>` : "");
   box.querySelectorAll<HTMLButtonElement>("button[data-g]").forEach((b) =>
     b.addEventListener("click", () => {
       grade = grade === b.dataset.g ? undefined : (b.dataset.g as Grade);
@@ -268,7 +268,7 @@ export function addLabelAt(p: LngLat, opts: { detected?: boolean; edit?: Whitewa
     setMovingLabel(old ?? null);
     labelPopup?.remove();
     map.getCanvas().style.cursor = "crosshair";
-    setStatus("Stelle verschieben: neue Position in der Karte anklicken (Esc bricht ab).");
+    setStatus("Move spot: click the new position on the map (Esc cancels).");
   });
   box.querySelector("button[data-hide]")?.addEventListener("click", () => {
     pushUndo();

@@ -3,7 +3,8 @@
 Web-App für einen Packrafting-Expeditionsguide: Flussabschnitte auf Befahrbarkeit prüfen
 (Gefälle aus Höhenmodellen, Luft-/Satellitenbilder mit Aufnahmedatum, Pegel/Abfluss am
 Aufnahmetag und heute, Schluchten/Engstellen/Stufen, Wildwasser-Einschätzung).
-Live: https://zowallawilli.github.io/App-Design-/ · Oberfläche und Texte auf **Deutsch**.
+Live: https://zowallawilli.github.io/App-Design-/ · Oberfläche und Texte auf **Englisch** (seit 25.12.2026, keine
+deutsche Variante, kein i18n-Framework); Code-Kommentare, Doku, Antworten an den Nutzer bleiben **Deutsch**.
 Ausführliche Doku (Datenquellen, Verfahren, Referenzvergleiche): `README.md`.
 
 ## Arbeitsweise (vom Nutzer so gewünscht)
@@ -29,6 +30,22 @@ Ausführliche Doku (Datenquellen, Verfahren, Referenzvergleiche): `README.md`.
 - Gefälle ist ein **Indikator**, keine Schwierigkeitsbewertung – in Texten so formulieren.
 
 Aktueller Arbeitsauftrag mit allen Nutzeranforderungen zu Pegeln/Wetter: `docs/ANFORDERUNGEN-PEGEL.md`.
+
+## Englische Oberfläche (Nutzer 25.12.2026)
+- Nur Englisch, Texte direkt im Code. Grade **Class I–VI** (statt WW), Datum **„7 Sep 2023“** (`fmtDate` in main.ts,
+  Pegelzeit „24 Dec 01:30“), Dezimalpunkt, Tausender mit Komma, Einheiten metrisch („m a.s.l.“).
+- Glossar: Einstieg/Ausstieg = put-in/take-out · Gefälle = gradient · Höhenprofil = elevation profile · Höhenverlust =
+  elevation loss · Pegel = gauge · Abfluss = flow · Wasserstand = water level · Schlucht/Klamm = gorge/slot canyon ·
+  Talenge = confined valley · Engstelle = narrows (Marker N, Schlucht G) · Stromschnelle/Schwall = rapid · Walze = hole ·
+  Wehr = weir · Umtragen = portage · Holz/Baum = wood/strainer · Gefahrenstelle = hazard · Lagerplatz = campsite ·
+  Zeltplatz-Filter = campsite filter · Zahmwasser = flatwater · Wucht = power (stream power) · Luftbild = aerial image ·
+  Aufnahmedatum = capture date · Paddeln/Zu Fuß = Paddle/On foot · Verbindungsweg = hike route · eigener Wandertrack =
+  own hiking track · Wegpunkte setzen = draw track · Eigene Stellen = my spots · Favoriten = favourites · Tour = trip ·
+  Tourbericht = trip report · Tour-Link = trip link · Zurücksetzen = reset · Rückgängig = undo · App = „Packraft Planner“.
+- Interne Kennungen bleiben deutsch (z. B. `kind: "fluss" | "weg"`, `LabelKind` „schwall“, Tendenz-Schlüssel sind jetzt
+  englisch: „rather low / normal / slightly high / high“). Gespeicherte alte Namen „Eigene Strecke“ → `englishName` (tour.ts).
+  Ergebnis-Zwischenspeicher: `analysisSettings().v = 3` (alte deutsche Ergebnisse werden neu berechnet).
+- Handy-Texte: `touchText` macht aus „Click“ „Tap“ und lässt Sätze mit Esc/Ctrl weg → Tastatur-Hinweise als eigenen Satz schreiben.
 
 ## Technik
 Vite + TypeScript + MapLibre GL, vitest, Playwright (vorinstalliert, `require('playwright')`).
