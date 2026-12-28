@@ -232,6 +232,12 @@ nicht zu leicht eingestuft werden – deshalb „kombiniert“ (schwierigere aus
   Rückfragen nie mit `confirm()`/`prompt()` (Knöpfe in Browsersprache, z. B. „Abbrechen“) → `askConfirm`/`askText` in
   `src/ui/dialog.ts`; e2e bestätigt sie per `AUTO_OK` und meldet jeden Browser-Dialog als Fehler. Höhenprofil am oberen Rand
   ziehbar (`#profile-resize`, je Ansicht `packraft.profileHeight.d`/`.m`, Doppelklick = Standard, Profil ≥ 140 px, Karte ≥ 140 px).
+- Nutzer 28.12.2026 (3): **Markenkit** umgesetzt – Farben als CSS-Variablen in `style.css` (`--accent` Tanne #34432F, `--river`
+  Gletscherblau #6496A3, `--river-ink` #46727E für Flächen mit weißer Schrift, `--foot` Tanne; dunkel: Grund #1b211e, Akzent
+  #6E9FAB, Zu Fuß Flechte #DDE0CC), Schrift „Avenir Next“. Logo einzeilig inline in `index.html` (`.logo`, Farben über
+  `--logo-*`), Zeichen für den Bericht in `src/logo.ts`, Icons in `public/` (favicon.svg = Kleinzeichnung, app-icon.svg,
+  apple-touch-icon/icon-192/512.png, manifest.webmanifest). **Kartenfarben unverändert** (Gefälle-Farben, Verbindungsweg grün,
+  Marker) – Sichtbarkeit auf dem Luftbild.
 - Schritt 4 (02.12.2026): **feinere Höhenmodelle** je Region (`src/demSources.ts`, `fineSourceFor`): 3DEP, swissALTI3D, ArcticDEM
   (Oberflächenmodell → nur baumlose Gebiete; Oulankajoki/Wald verworfen). Flusslauf-Nachziehen und Zeltplatz-Filter ohne feine
   Modelle (`compositeTileLoader(..., fine=false)`, sonst zu viele Kacheln). Analyse-Zoom 14 in diesen Regionen, Querprofile auf
