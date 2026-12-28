@@ -623,6 +623,17 @@ const AUTO_OK = () => setInterval(() => { const b = document.querySelector('dial
     await page.click('[data-base="esri"]'); await page.waitForTimeout(300);
     check('Zurück auf Satellite blendet Sentinel-2 aus', await page.evaluate(() => window.__map.getLayoutProperty('s2-now', 'visibility') !== 'visible' && window.__map.getLayoutProperty('base-esri', 'visibility') === 'visible'));
   }
+  // stufenlos drehen: Alt + Scrollen dreht, normales Scrollen zoomt weiter (Nutzer 28.12.2026)
+  {
+    await page.evaluate(() => window.__map.jumpTo({ bearing: 0 }));
+    const box = await page.locator('#map canvas').boundingBox();
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    const z0 = await page.evaluate(() => window.__map.getZoom());
+    await page.keyboard.down('Alt'); await page.mouse.wheel(0, 120); await page.keyboard.up('Alt'); await page.waitForTimeout(300);
+    const [b1, z1] = await page.evaluate(() => [window.__map.getBearing(), window.__map.getZoom()]);
+    check('Karte stufenlos drehbar (Alt + Scrollen)', Math.abs(b1) > 10 && Math.abs(z1 - z0) < 0.01, `Richtung ${b1.toFixed(1)}°, Zoom ${z0.toFixed(2)} → ${z1.toFixed(2)}`);
+    await page.evaluate(() => window.__map.jumpTo({ bearing: 0 }));
+  }
   await page.click('[data-base="s2"]'); await page.click('[data-base="topo"]'); await page.check('#terrain'); await page.waitForTimeout(1500); await page.uncheck('#terrain');
   await page.check('#terrain'); await page.waitForTimeout(800);
   await page.click('#rot-right'); await page.waitForTimeout(1200);

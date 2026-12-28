@@ -31,6 +31,7 @@ import { clearGaugeMarker, clearImgMarkers, hideSatImage, loadFlowInfo, loadSat,
 import { computeSpots, renderWhitewater, runWhitewater, showLearnResult } from "./frozen/whitewaterUi";
 import { analyzeTrib, loadTribs } from "./ui/tribs";
 import { initSatBase, satBaseText, setSatBase } from "./ui/satBase";
+import { initRotateGestures } from "./ui/rotate";
 import { campOn, setCamp } from "./ui/camp";
 import { drawChart, jumpTo } from "./ui/chart";
 import { focusNarrow, hazards, loadOsm, renderHazards, renderOsm, renderTourNav, resetTourIndex, tour } from "./ui/places";
@@ -290,6 +291,8 @@ $("rot-north").addEventListener("click", () => { stopOrbit(); map.easeTo({ beari
 $("rot-orbit").addEventListener("click", () => (orbiting ? stopOrbit() : startOrbit()));
 // eigene Bedienung der Karte beendet den Rundflug
 for (const ev of ["mousedown", "touchstart", "wheel"] as const) map.on(ev, stopOrbit);
+// stufenlos drehen: Trackpad-Geste (Safari), Alt + Scrollen (Nutzer 28.12.2026)
+initRotateGestures(map, stopOrbit);
 
 // Aufnahmedatum/Auflösung des Luftbilds in der Kartenmitte anzeigen
 let imgReq = 0;
