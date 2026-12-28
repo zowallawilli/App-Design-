@@ -1,5 +1,5 @@
 import type { Notes } from "./notes";
-import maplibregl, { type GeoJSONSource, type StyleSpecification } from "maplibre-gl";
+import maplibregl, { type GeoJSONSource, type FilterSpecification, type StyleSpecification } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import "./style.css";
 
@@ -90,7 +90,8 @@ export const empty = { type: "FeatureCollection", features: [] } as GeoJSON.Feat
 // Lateinische Umschrift bevorzugt (Zentralasien u. a.), sonst der Name vor Ort.
 const LABEL_NAME = ["coalesce", ["get", "name:latin"], ["get", "name"]] as unknown as string;
 const LABEL_HALO = { "text-halo-color": "rgba(15, 22, 18, 0.85)", "text-halo-width": 1.4, "text-halo-blur": 0.3 };
-export const NAME_LAYERS = ["names-water-line", "names-water-point", "names-river", "names-place-small", "names-place"];
+export const NAME_LAYERS = ["names-border-casing", "names-border", "names-country", "names-water-line", "names-water-point", "names-river", "names-place-small", "names-place"];
+const BORDER_FILTER = ["all", ["==", ["get", "admin_level"], 2], ["!=", ["get", "maritime"], 1]] as unknown as FilterSpecification;
 const KEY_NAMES = "packraft.names";
 // Nebenflüsse / OSM-Stellen: Standard aus, eigene Knöpfe im Block „Paddle“ (Nutzer 28.12.2026)
 const KEY_TRIBS = "packraft.showTribs", KEY_OSMP = "packraft.showOsmPlaces";
@@ -140,6 +141,17 @@ const style: StyleSpecification = {
     {
       id: "camp-fill", type: "fill", source: "camp", layout: { visibility: "none" },
       paint: { "fill-color": "#38b000", "fill-opacity": 0.5, "fill-antialias": false },
+    },
+    // Ländergrenzen zur Orientierung (Nutzer 28.12.2026): unter Strecke und Tour, ohne Seegrenzen
+    {
+      id: "names-border-casing", type: "line", source: "names", "source-layer": "boundary", filter: BORDER_FILTER,
+      layout: { "line-join": "round", visibility: namesWanted() ? "visible" : "none" },
+      paint: { "line-color": "#0f1612", "line-width": ["interpolate", ["linear"], ["zoom"], 4, 2.5, 10, 4.5, 15, 6], "line-opacity": 0.55 },
+    },
+    {
+      id: "names-border", type: "line", source: "names", "source-layer": "boundary", filter: BORDER_FILTER,
+      layout: { "line-join": "round", visibility: namesWanted() ? "visible" : "none" },
+      paint: { "line-color": "#ffffff", "line-width": ["interpolate", ["linear"], ["zoom"], 4, 1, 10, 2, 15, 2.6], "line-dasharray": [5, 2, 1, 2] },
     },
     { id: "river", type: "line", source: "river", paint: { "line-color": "#7fd3ff", "line-width": 3, "line-opacity": 0.85 } },
     // Nebenflüsse (anklicken = analysieren)
@@ -196,6 +208,15 @@ const style: StyleSpecification = {
       layout: {
         "text-field": LABEL_NAME, "text-font": ["match", ["get", "class"], "village", ["literal", ["Noto Sans Regular"]], ["literal", ["Noto Sans Bold"]]],
         "text-size": ["match", ["get", "class"], "city", 16, "town", 14, 12.5], "text-max-width": 8, "symbol-sort-key": ["match", ["get", "class"], "city", 0, "town", 1, 2],
+        visibility: namesWanted() ? "visible" : "none",
+      },
+      paint: { "text-color": "#ffffff", ...LABEL_HALO },
+    },
+    {
+      id: "names-country", type: "symbol", source: "names", "source-layer": "place", maxzoom: 9, filter: ["==", ["get", "class"], "country"],
+      layout: {
+        "text-field": ["coalesce", ["get", "name:en"], ["get", "name:latin"], ["get", "name"]], "text-font": ["Noto Sans Bold"], "text-transform": "uppercase",
+        "text-size": ["interpolate", ["linear"], ["zoom"], 3, 11, 8, 17], "text-letter-spacing": 0.12, "text-max-width": 7,
         visibility: namesWanted() ? "visible" : "none",
       },
       paint: { "text-color": "#ffffff", ...LABEL_HALO },

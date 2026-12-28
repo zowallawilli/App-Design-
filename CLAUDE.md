@@ -258,6 +258,8 @@ nicht zu leicht eingestuft werden – deshalb „kombiniert“ (schwierigere aus
 - Nutzer 28.12.2026 (7): **Karte stufenlos drehen** (`src/ui/rotate.ts`): MapLibre dreht schon mit zwei Fingern (Touch),
   rechter Maustaste/Strg + Ziehen; ergänzt Trackpad-Drehgeste in Safari (GestureEvent, dreht + zoomt um den Fingerpunkt, nur bei
   `pointer: fine`) und Alt/Option + Scrollen (Chrome/Firefox haben keine Drehgeste). Knöpfe ⟲ ⟳ N bleiben (3D).
+- Nutzer 28.12.2026 (8): **Ländergrenzen** (weiß strichpunktiert) und Ländernamen (bis Zoom 9) über Satellite/Sentinel-2, OSM-Vektorkacheln,
+  Ebenen `names-border*`/`names-country`, geschaltet mit „Names“; liegen unter Strecke und Tour.
 - Nutzer 28.12.2026 (7): **Quellen und Lizenzen** – Seite „Data & licences“ (`#licences` in `index.html`,
   `src/ui/licences.ts`, Link in der Fußzeile): **jede neue Datenquelle dort mit Lizenz und Pflichtnennung eintragen.** Open-Meteo wird
   nicht mehr abgefragt (frei nur nicht-kommerziell; `weather.ts` bleibt eingefroren) – nicht wieder einbauen. Pegelauswahl jetzt über
