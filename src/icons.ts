@@ -27,6 +27,10 @@ export function icon(name: IconName | string, size = 15, color = "#fff"): string
   return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="${color}" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[name] ?? P.notiz}</svg>`;
 }
 
+/** Symbole der Bedienoberfläche – Vorlagen als <symbol id="i-…"> in index.html, Größe und Strich über `.ico` in style.css */
+export type UiIconName = "star" | "down" | "left" | "right" | "close" | "edit" | "undo" | "more" | "target" | "arrow-down" | "external" | "turn-left" | "turn-right";
+export const uiIcon = (name: UiIconName, cls = "") => `<svg class="ico${cls ? ` ${cls}` : ""}" aria-hidden="true"><use href="#i-${name}"/></svg>`;
+
 /** Symbol je Art einer eigenen Stelle (LabelKind) */
 export const KIND_ICON: Record<string, IconName> = {
   schwall: "welle", walze: "walze", wehr: "wehr", gefahr: "welle", holz: "baum", umtragen: "tragen",

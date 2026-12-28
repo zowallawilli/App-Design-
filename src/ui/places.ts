@@ -5,7 +5,7 @@ import { isHazardKind, labelText } from "../whitewater";
 import maplibregl from "maplibre-gl";
 import { type Analysis } from "../analysis";
 import { loadOsmPlaces, type OsmPlace, OSM_KIND, osmPlaceText } from "../osmPlaces";
-import { icon, OSM_ICON_NAME } from "../icons";
+import { icon, OSM_ICON_NAME, uiIcon } from "../icons";
 import { $, type Hazard, current, escapeHtml, map, markers, runId, showResults } from "../main";
 import { OWN_HAZARD_OFF, WAVE_SVG, ownOnRoute } from "./ownPlaces";
 import { chart } from "./chart";
@@ -133,7 +133,7 @@ export function renderOsm() {
     const st = OSM_KIND[q.kind];
     const li = document.createElement("li");
     const b = document.createElement("button");
-    b.innerHTML = `<span class="id ww-id" style="background:${st.color};border-radius:5px;font-size:9px;color:#fff">${OSM_ICON(q)}</span><span>${osmPlaceText(q)} · ${kmTxt(q.d)}</span>` +
+    b.innerHTML = `<span class="id ww-id" style="background:${st.color};border-radius:4px;color:#fff">${OSM_ICON(q)}</span><span>${osmPlaceText(q)} · ${kmTxt(q.d)}</span>` +
       `<span class="meta">from OSM, unverified${q.note ? ` · ${escapeHtml(q.note)}` : ""}${q.offset > 60 ? ` · ${Math.round(q.offset)} m off the river` : ""}</span>`;
     b.addEventListener("click", () => focusOsm(i));
     li.appendChild(b);
@@ -142,7 +142,7 @@ export function renderOsm() {
     ln.target = "_blank";
     ln.rel = "noopener";
     ln.className = "hint osm-link";
-    ln.textContent = "view in OSM ↗";
+    ln.innerHTML = `view in OSM ${uiIcon("external")}`;
     li.appendChild(ln);
     list.appendChild(li);
     const el = document.createElement("button");
@@ -182,6 +182,13 @@ export function tourStops() {
     ...(current.osm?.places ?? []).map((o, i) => ({ d: o.d, label: `${osmPlaceText(o)} (OSM, unverified)`, go: () => focusOsm(i) })),
   ];
   return stops.sort((x, y) => x.d - y.d);
+}
+
+/** Knöpfe und Text der Stellen-Tour: ohne Stellen gesperrt statt „View 0 marked spots“ */
+export function renderTourNav() {
+  const n = tourStops().length;
+  $<HTMLButtonElement>("tour-prev").disabled = $<HTMLButtonElement>("tour-next").disabled = !n;
+  $("tour-label").textContent = n ? `View ${n} marked spot${n === 1 ? "" : "s"} in the aerial image` : "No marked spots on this route";
 }
 
 export function tour(step: number) {

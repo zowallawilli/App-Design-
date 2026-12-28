@@ -601,11 +601,11 @@ const AUTO_OK = () => setInterval(() => { const b = document.querySelector('dial
     if (await page.locator('#fav-list').isHidden()) await page.click('#fav-open'); // Favoriten sind ein Aufklappmenü
     await page.locator('#fav-list .fav-load').first().click(); await waitIdle();
     const t4 = (await page.textContent('#tour-list')).replace(/\s+/g, ' ');
-    const star = await page.textContent('#fav-toggle');
-    check('Favoriten: bleiben nach Neuladen/Zurücksetzen, Abruf analysiert und hängt an die Tour', favKeep && (await page.locator('#tour-list > li').count()) === 1 && /Koritnica/.test(t4) && (await resultsVisible()) && star === '★', `${t4.slice(0, 80)} · ${star}`);
+    const star = await page.getAttribute('#fav-toggle', 'aria-pressed');
+    check('Favoriten: bleiben nach Neuladen/Zurücksetzen, Abruf analysiert und hängt an die Tour', favKeep && (await page.locator('#tour-list > li').count()) === 1 && /Koritnica/.test(t4) && (await resultsVisible()) && star === 'true', `${t4.slice(0, 80)} · ${star}`);
     if (await page.locator('#fav-list').isHidden()) await page.click('#fav-open'); // Favoriten sind ein Aufklappmenü
     await page.locator('#fav-list .fav-del').first().click(); await page.waitForTimeout(300);
-    check('Favoriten: ✕ löscht, ☆ im Ergebnis wieder leer', (await page.locator('#fav-list .fav-load').count()) === 0 && (await page.textContent('#fav-toggle')) === '☆');
+    check('Favoriten: ✕ löscht, ☆ im Ergebnis wieder leer', (await page.locator('#fav-list .fav-load').count()) === 0 && (await page.getAttribute('#fav-toggle', 'aria-pressed')) === 'false');
     await page.click('#reset'); await page.waitForTimeout(400);
   }
 

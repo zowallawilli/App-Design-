@@ -5,6 +5,7 @@ import { placeName, sectionName } from "../osm";
 import { $, active, busy, escapeHtml, fitLine, fmtKm, pushUndo, resetAll, runAnalysis, setMode, setRouteEditRaw, setStatus, src, trip, type FavSrc, type TourItem } from "../main";
 import { renderTour } from "./tour";
 import { askConfirm, askText } from "./dialog";
+import { uiIcon } from "../icons";
 
 /** Favoriten (früh deklariert: renderTour greift beim Start darauf zu) */
 export let favs: Favorite[] = loadFavorites();
@@ -46,7 +47,8 @@ export function updateFavToggle() {
   btn.hidden = !f;
   const on = !!f && !!findFavorite(favs, f.line);
   btn.classList.toggle("on", on);
-  btn.textContent = on ? "★" : "☆";
+  btn.setAttribute("aria-pressed", String(on));
+  btn.innerHTML = uiIcon("star", on ? "full" : "");
   btn.title = on ? "Remove from favourites" : "Add to favourites";
 }
 
@@ -72,21 +74,22 @@ export function renderFavs() {
   const list = $("fav-list");
   list.innerHTML = "";
   $("fav-count").textContent = favs.length ? String(favs.length) : "";
-  $("fav-open").title = favs.length ? `${favs.length} favourite${favs.length === 1 ? "" : "s"} – click to choose` : "No favourites yet – add an analysed section with ☆";
+  $("fav-open").title = favs.length ? `${favs.length} favourite${favs.length === 1 ? "" : "s"} – click to choose` : "No favourites yet – add an analysed section with the star";
   if (!favs.length) {
-    list.innerHTML = `<li class="hint">No favourites yet – add an analysed section with ☆.</li>`;
+    list.innerHTML = `<li class="hint">No favourites yet – add an analysed section with ${uiIcon("star")}</li>`;
   }
   for (const f of favs) {
     const li = document.createElement("li");
     const b = document.createElement("button");
     b.className = "ghost fav-load";
     b.title = "Re-analyse the section and append it to the trip";
-    b.innerHTML = `<b>${escapeHtml(f.name)}</b><span class="meta">${fmtKm(f.lengthM)}${f.literature ? ` · ${escapeHtml(f.literature)}` : ""} · ▶ analyse</span>`;
+    b.innerHTML = `<b>${escapeHtml(f.name)}</b><span class="meta">${fmtKm(f.lengthM)}${f.literature ? ` · ${escapeHtml(f.literature)}` : ""} · analyse again</span>`;
     b.addEventListener("click", () => { setFavMenu(false); void loadFavorite(f); });
     const ren = document.createElement("button");
-    ren.className = "ghost fav-ren";
+    ren.className = "ghost fav-ren icon-btn";
     ren.title = "Rename";
-    ren.textContent = "✎";
+    ren.innerHTML = uiIcon("edit");
+    ren.setAttribute("aria-label", "Rename");
     ren.addEventListener("click", async () => {
       const n = await askText("Favourite name:", f.name);
       if (n === null || !n.trim()) return;
@@ -95,9 +98,10 @@ export function renderFavs() {
       renderFavs();
     });
     const del = document.createElement("button");
-    del.className = "ghost fav-del";
+    del.className = "ghost fav-del icon-btn";
     del.title = "Delete from favourites";
-    del.textContent = "✕";
+    del.innerHTML = uiIcon("close");
+    del.setAttribute("aria-label", "Delete from favourites");
     del.addEventListener("click", async () => {
       if (!(await askConfirm(`Delete “${f.name}” from favourites?`, "Delete", true))) return;
       favs = removeFavorite(favs, f.id);

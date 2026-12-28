@@ -2,7 +2,7 @@
 
 import { isNarrow } from "./mobile";
 import { type WhitewaterLabel, isHazardKind, labelText, isPlanKind, gradeName, type LabelKind, type Grade, imageUsable, binFeat, LABEL_KINDS, GRADES, type WhitewaterSpot } from "../whitewater";
-import { icon, KIND_ICON } from "../icons";
+import { icon, KIND_ICON, uiIcon } from "../icons";
 import { locateOnLine, type LngLat, haversine } from "../geo";
 import maplibregl from "maplibre-gl";
 import { chart } from "./chart";
@@ -87,13 +87,14 @@ export function renderOwnList() {
     const li = document.createElement("li");
     const b = document.createElement("button");
     b.className = "ghost";
-    b.innerHTML = `<span class="id ww-id" style="background:${OWN_COLOR(l)};font-size:9px;color:#fff">${OWN_ICON(l)}</span><span>${labelText(l)}${where ? ` · ${where}` : ""}</span>` +
+    b.innerHTML = `<span class="id ww-id" style="background:${OWN_COLOR(l)};color:#fff">${OWN_ICON(l)}</span><span>${labelText(l)}${where ? ` · ${where}` : ""}</span>` +
       `<span class="meta">${l.note ? escapeHtml(l.note) : "my spot"}</span>`;
     b.addEventListener("click", () => { map.flyTo({ center: l.p, zoom: Math.max(map.getZoom(), 15), duration: 900 }); if (d !== undefined) chart?.highlight(d); });
     const del = document.createElement("button");
-    del.className = "ghost own-del";
-    del.title = "Delete this spot (can be undone with ↶)";
-    del.textContent = "✕";
+    del.className = "ghost own-del icon-btn";
+    del.title = "Delete this spot (can be undone)";
+    del.innerHTML = uiIcon("close");
+    del.setAttribute("aria-label", "Delete this spot");
     del.addEventListener("click", () => {
       const i = wwLabels.indexOf(l);
       if (i < 0) return;

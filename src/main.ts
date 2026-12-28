@@ -32,7 +32,7 @@ import { computeSpots, renderWhitewater, runWhitewater, showLearnResult } from "
 import { analyzeTrib, loadTribs } from "./ui/tribs";
 import { campOn, setCamp } from "./ui/camp";
 import { drawChart, jumpTo } from "./ui/chart";
-import { focusNarrow, hazards, loadOsm, renderHazards, renderOsm, resetTourIndex, tour, tourStops } from "./ui/places";
+import { focusNarrow, hazards, loadOsm, renderHazards, renderOsm, renderTourNav, resetTourIndex, tour } from "./ui/places";
 import { favSource, initFavMenu, renderFavs, toggleFavorite } from "./ui/favoritesUi";
 import { fileBase, gpxFile, gpxText } from "./ui/exportUi";
 import { addLabelAt, afterLabelChange, exportPlaces, moveLabelTo, ownMarkers, renderLabels, renderOwnList, renderOwnMarkers } from "./ui/ownPlaces";
@@ -329,7 +329,7 @@ export async function updateImageDate() {
     el.textContent = info
       ? `${info.date ? `Image: ${fmtDate(info.date)}` : "Overview image without capture date"} · ${info.resolution} m · ${info.provider}${cond ? ` · water level ${cond.tendency}` : ""}` +
         (other ? ` · ⚠ different image from the detail view (gauge/water level info refers to ${fmtDate(ref!.date)}) – zoom in` : "") +
-        (capped ? " · Esri imagery only upscaled here – Google/Apple may be sharper ↗" : "")
+        (capped ? " · Esri imagery only upscaled here – Google/Apple may be sharper" : "")
       : "Image: capture date unavailable";
     el.classList.toggle("warn", !!other);
   } catch {
@@ -542,7 +542,7 @@ let endpointDragging = false;
 function endpointMarker(p: LngLat, label: string, color: string, draggable = false) {
   const el = document.createElement("div");
   el.className = "endpoint";
-  el.style.cssText = `background:${color};color:#fff;font:700 11px system-ui;padding:3px 6px;border-radius:10px;border:2px solid #fff;box-shadow:0 1px 3px #0008${draggable ? ";cursor:grab" : ""}`;
+  el.style.cssText = `background:${color};color:#fff;font:600 11px var(--font);padding:2px 8px;border-radius:99px;border:2px solid #fff;box-shadow:0 1px 3px #0008${draggable ? ";cursor:grab" : ""}`;
   el.textContent = label;
   if (draggable) el.title = `Move ${label.toLowerCase()}: drag – the section is recalculated`;
   const m = new maplibregl.Marker({ element: el, anchor: "bottom", offset: [0, -4], draggable }).setLngLat(p).addTo(map);
@@ -924,7 +924,7 @@ export function showResults() {
     const st = NARROW_STYLE[f.kind];
     const el = document.createElement("button");
     el.className = "nr-marker";
-    el.style.cssText = `background:${st.color};color:#fff;font:700 11px system-ui;width:24px;height:24px;border-radius:5px;border:2px solid #fff;box-shadow:0 1px 3px #0008;padding:0;cursor:pointer;transform:rotate(45deg)`;
+    el.style.cssText = `background:${st.color};color:#fff;font:600 11px var(--font);width:24px;height:24px;border-radius:4px;border:2px solid #fff;box-shadow:0 1px 3px #0008;padding:0;cursor:pointer;transform:rotate(45deg)`;
     el.innerHTML = `<span style="display:inline-block;transform:rotate(-45deg)">${st.letter}</span>`;
     el.title = `${f.title} – ${f.detail}`;
     el.addEventListener("click", (ev) => { ev.stopPropagation(); focusNarrow(i); });
@@ -993,7 +993,7 @@ export function showResults() {
   renderOwnList();
   renderOsm();
   resetTourIndex();
-  $("tour-label").textContent = `View ${tourStops().length} marked spots in the aerial image`;
+  renderTourNav();
   $("results").hidden = false;
   $("profile-wrap").hidden = false;
   map.resize();
@@ -1218,7 +1218,7 @@ document.querySelectorAll<HTMLButtonElement>(".modes button").forEach((b) =>
 );
 $("reset").addEventListener("click", async () => {
   const own = wwLabels.filter((l) => l.show).length;
-  if ((trip.length || own) && !(await askConfirm(`Clear the map completely?\n${trip.length} trip section${trip.length === 1 ? "" : "s"} and ${own} spot${own === 1 ? "" : "s"} will be deleted.\n(Can be undone with ↶.)`, "Reset", true))) return;
+  if ((trip.length || own) && !(await askConfirm(`Clear the map completely?\n${trip.length} trip section${trip.length === 1 ? "" : "s"} and ${own} spot${own === 1 ? "" : "s"} will be deleted.\n(Can be undone.)`, "Reset", true))) return;
   if (trip.length || own) pushUndo();
   wwLabels = wwLabels.filter((l) => !l.show); // nur reine Lern-Markierungen der (eingefrorenen) Erkennung bleiben
   wwHidden = [];
@@ -1234,7 +1234,7 @@ $("undo").addEventListener("click", undo);
 $("own-clear").addEventListener("click", async () => {
   const n = wwLabels.filter((l) => l.show).length;
   if (!n) return setStatus("No spots saved.");
-  if (!(await askConfirm(`Delete all ${n} spots? (Can be undone with ↶.)`, "Delete", true))) return;
+  if (!(await askConfirm(`Delete all ${n} spots? (Can be undone.)`, "Delete", true))) return;
   pushUndo();
   wwLabels = wwLabels.filter((l) => !l.show); // reine Lern-Markierungen der Erkennung bleiben
   afterLabelChange();
@@ -1468,7 +1468,6 @@ showPresetDesc();
 const SIDEBAR_KEY = "packraft.sidebarCollapsed";
 function setSidebarCollapsed(c: boolean) {
   $("app").classList.toggle("sidebar-collapsed", c);
-  $("sidebar-toggle").textContent = c ? "›" : "‹";
   $("sidebar-toggle").setAttribute("aria-expanded", String(!c));
   try { localStorage.setItem(SIDEBAR_KEY, c ? "1" : "0"); } catch { /* privater Modus */ }
   map.resize();
@@ -1481,7 +1480,6 @@ try { if (localStorage.getItem(SIDEBAR_KEY) === "1") setSidebarCollapsed(true); 
 const PROFILE_KEY = "packraft.profileCollapsed";
 function setProfileCollapsed(c: boolean, remember = true) {
   $("profile-wrap").classList.toggle("collapsed", c);
-  $("profile-toggle").textContent = c ? "▴ Elevation profile" : "▾ Elevation profile";
   $("profile-toggle").setAttribute("aria-expanded", String(!c));
   if (remember) try { localStorage.setItem(PROFILE_KEY, c ? "1" : "0"); } catch { /* privater Modus */ }
   map.resize();
