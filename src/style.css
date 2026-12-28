@@ -244,7 +244,7 @@ button.linkish { background: none; border: 0; padding: 0; color: inherit; font: 
 /* Höhenprofil einklappbar */
 #profile-wrap { position: relative; }
 .profile-toggle { position: absolute; top: -17px; left: 50%; transform: translateX(-50%); z-index: 3; padding: 5px 22px; font-size: 0.9rem; font-weight: 600; background: var(--panel); color: var(--fg); border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 1px 4px #0003; min-width: 150px; }
-#profile-wrap.collapsed { height: 14px; }
+#profile-wrap.collapsed { height: 14px !important; } /* !important: gezogene Höhe steht als Inline-Stil */
 #profile-wrap.collapsed #profile { display: none; }
 #profile-wrap.collapsed .profile-toggle { top: -34px; }
 button.undo { font-weight: 700; display: inline-flex; align-items: center; gap: 4px; border-width: 2px; }
@@ -438,4 +438,25 @@ button.undo:disabled { opacity: 0.4; }
   .mobile-sum:not([hidden]), .mobile-help, .mobile-set-row:not([hidden]) { margin-bottom: 4px; }
   .mobile-set-row button { min-height: 38px; }
   .mobile-sum button { min-height: 34px; padding: 4px 10px; }
+}/* Eigene Rückfragen (ui/dialog.ts) statt confirm()/prompt() – Knöpfe englisch statt in Browsersprache */
+.app-dialog { border: 1px solid var(--line); border-radius: 12px; padding: 18px; max-width: min(420px, calc(100vw - 32px)); background: var(--panel); color: var(--fg); box-shadow: 0 8px 30px rgb(0 0 0 / 0.35); }
+.app-dialog::backdrop { background: rgb(0 0 0 / 0.35); }
+.app-dialog-msg { margin: 0 0 14px; white-space: pre-line; line-height: 1.4; }
+.app-dialog-input { width: 100%; box-sizing: border-box; margin: 0 0 14px; padding: 8px; }
+.app-dialog-input[hidden] { display: none; }
+.app-dialog-btns { display: flex; justify-content: flex-end; gap: 8px; }
+.app-dialog-btns button { min-width: 88px; min-height: 40px; }
+.app-dialog-btns button.danger { background: #c0392b; border-color: #c0392b; color: #fff; }
+/* Höhenprofil: Höhe am oberen Rand ziehen (Nutzer 28.12.2026), Doppelklick = Standardhöhe */
+.profile-resize { position: absolute; left: 0; right: 0; top: -5px; height: 10px; cursor: ns-resize; z-index: 2; touch-action: none; }
+.profile-resize::before, .profile-resize::after { content: ""; position: absolute; top: 3px; width: 44px; height: 4px; border-radius: 2px; background: var(--muted); opacity: 0.55; }
+.profile-resize::before { left: 22%; }
+.profile-resize::after { right: 22%; }
+.profile-resize:hover, .profile-resize.dragging { background: rgb(31 120 180 / 0.25); }
+.profile-resize:hover::before, .profile-resize:hover::after, .profile-resize.dragging::before, .profile-resize.dragging::after { opacity: 1; background: var(--accent); }
+#profile-wrap.collapsed .profile-resize { display: none; }
+body.resizing-profile, body.resizing-profile * { cursor: ns-resize !important; user-select: none; }
+@media (max-width: 760px) {
+  .profile-resize { top: -11px; height: 22px; }
+  .profile-resize::before, .profile-resize::after { top: 9px; }
 }

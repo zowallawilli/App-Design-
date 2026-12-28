@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Packraft Planner</title>
+    <title>Trail to River</title>
     <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><path d='M2 20c4-3 8 3 12 0s8 3 12 0 4 0 4 0v6H2z' fill='%232b83ba'/><path d='M8 16h16l-3 3H11z' fill='%23f46d43'/></svg>" />
   </head>
   <body>
@@ -11,7 +11,7 @@
     <div id="first-hint" class="first-hint" role="dialog" aria-labelledby="first-hint-title" hidden>
       <div class="first-hint-box">
         <h2 id="first-hint-title">A planning aid – not a substitute for scouting</h2>
-        <p>Packraft Planner is a prototype. Gradient, hazards, gorges and gauges are <b>indicators</b> derived from
+        <p>Trail to River is a prototype. Gradient, hazards, gorges and gauges are <b>indicators</b> derived from
           open data (elevation models, OpenStreetMap, aerial imagery, official gauges). They can be wrong or missing –
           e.g. weirs, wood, fresh rockfall. Check every spot on site; you are responsible for your descent.</p>
         <button id="first-hint-ok">Got it</button>
@@ -21,7 +21,7 @@
     <div id="app">
       <aside id="panel">
         <header>
-          <h1>Packraft Planner</h1>
+          <h1>Trail to River</h1>
           <p class="sub">Gradient analysis of river sections · prototype</p>
         </header>
 
@@ -298,6 +298,7 @@
         </div>
         <button id="sidebar-toggle" class="sidebar-toggle" title="Collapse/expand the sidebar (more room for the map)" aria-expanded="true">‹</button>
         <div id="profile-wrap" hidden>
+          <div id="profile-resize" class="profile-resize" role="separator" aria-orientation="horizontal" aria-label="Drag to resize the elevation profile" title="Drag to resize the elevation profile · double-click = default height"></div>
           <button id="profile-toggle" class="profile-toggle" title="Collapse/expand the elevation profile (more room for the map)" aria-expanded="true">▾ Elevation profile</button>
           <div id="profile"></div>
         </div>

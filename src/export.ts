@@ -89,7 +89,7 @@ export function toGpx(a: Analysis, name: string, narrows?: NarrowsResult, whitew
 }
 
 const gpxDoc = (name: string, desc: string, wpts: string[], trks: string[]) => `<?xml version="1.0" encoding="UTF-8"?>
-<gpx version="1.1" creator="Packraft Planner" xmlns="http://www.topografix.com/GPX/1/1"
+<gpx version="1.1" creator="Trail to River" xmlns="http://www.topografix.com/GPX/1/1"
   xmlns:gpxx="http://www.garmin.com/xmlschemas/GpxExtensions/v3"
   xmlns:gpx_style="http://www.topografix.com/GPX/gpx_style/0/2"
   xmlns:osmand="https://osmand.net">
@@ -136,7 +136,7 @@ export function gpxParts(a: Analysis, name: string, narrows?: NarrowsResult, whi
   const desc =
     `${km(a.length)} km, ${a.drop.toFixed(0)} m elevation loss, avg. ${a.meanGradient.toFixed(1)} m/km. ` +
     (steepTxt.length ? `Steep stretches: ${steepTxt.join("; ")}. ` : "") +
-    "Gradient is an indicator, not a difficulty rating – scout on site. Created with Packraft Planner.";
+    "Gradient is an indicator, not a difficulty rating – scout on site. Created with Trail to River.";
   const main = o.split
     ? stretches(a, { byClass: true }).map((s) =>
         trk(`${name} · km ${kmDe(s.d0)}–${kmDe(s.d1)} · ${Math.round(s.gradient)} m/km`, `${s.label}: ${s.hint}. Indicator from the elevation profile.`, "Packrafting", s.color, ptsIn(s.d0, s.d1)))
@@ -162,7 +162,7 @@ export function toFullTourGpx(
   const placeWpts = bodyOf(toTourGpx([], places));
   const wpts = rivers.flatMap((r) => r.parts.wpts);
   const names = [...rivers.map((_, i) => `River ${i + 1}`), ...hikes.map((h) => h.name)].join(" · ");
-  return gpxDoc(title, `${names}. Created with Packraft Planner – indicator, check on site.`, [...wpts, ...(placeWpts ? [`  ${placeWpts}`] : [])], blocks.map((b) => b.trk));
+  return gpxDoc(title, `${names}. Created with Trail to River – indicator, check on site.`, [...wpts, ...(placeWpts ? [`  ${placeWpts}`] : [])], blocks.map((b) => b.trk));
 }
 
 /** Gesamte Tour als GPX: je Flussabschnitt und Verbindungsweg ein Track, höchster Punkt der Wege als Wegpunkt */
@@ -180,7 +180,7 @@ export function toTourGpx(
     return (m / 1000).toFixed(1);
   };
   const trk = (it: (typeof items)[number]) =>
-    `  <trk>\n    <name>${esc(it.name)}</name>\n    <desc>${esc(`${it.type === "Hiking" ? "Hike route on foot" : "River section"}, ${it.desc ?? `${lenKm(it.pts)} km`}. Created with Packraft Planner – indicator, check on site.`)}</desc>\n    <type>${esc(it.type)}</type>\n${colorExt(it.type === "Hiking" ? "#2e7d32" : "#1f78b4")}    <trkseg>\n` +
+    `  <trk>\n    <name>${esc(it.name)}</name>\n    <desc>${esc(`${it.type === "Hiking" ? "Hike route on foot" : "River section"}, ${it.desc ?? `${lenKm(it.pts)} km`}. Created with Trail to River – indicator, check on site.`)}</desc>\n    <type>${esc(it.type)}</type>\n${colorExt(it.type === "Hiking" ? "#2e7d32" : "#1f78b4")}    <trkseg>\n` +
     it.pts.map((q) => `      <trkpt lat="${q.p[1].toFixed(6)}" lon="${q.p[0].toFixed(6)}"><ele>${q.z.toFixed(1)}</ele></trkpt>`).join("\n") + `\n    </trkseg>\n  </trk>`;
   const wpt = (p: LngLat, z: number | undefined, name: string, desc: string, sym: string, type: string) =>
     `  <wpt lat="${p[1].toFixed(6)}" lon="${p[0].toFixed(6)}">\n${z !== undefined ? `    <ele>${z.toFixed(1)}</ele>\n` : ""}    <name>${esc(name)}</name>\n    <desc>${esc(desc)}</desc>\n    <sym>${sym}</sym>\n    <type>${esc(type)}</type>\n  </wpt>`;
@@ -190,7 +190,7 @@ export function toTourGpx(
     return a && b ? [wpt(a.p, a.z, `Put-in ${it.name}`, `Put-in · ${Math.round(a.z)} m a.s.l.`, "Boat Ramp", "Put-in"), wpt(b.p, b.z, `Take-out ${it.name}`, `Take-out · ${Math.round(b.z)} m a.s.l.`, "Boat Ramp", "Take-out")] : [];
   });
   return `<?xml version="1.0" encoding="UTF-8"?>
-<gpx version="1.1" creator="Packraft Planner" xmlns="http://www.topografix.com/GPX/1/1"
+<gpx version="1.1" creator="Trail to River" xmlns="http://www.topografix.com/GPX/1/1"
   xmlns:gpxx="http://www.garmin.com/xmlschemas/GpxExtensions/v3"
   xmlns:gpx_style="http://www.topografix.com/GPX/gpx_style/0/2"
   xmlns:osmand="https://osmand.net">

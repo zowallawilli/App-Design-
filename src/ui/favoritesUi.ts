@@ -4,6 +4,7 @@ import { type Favorite, loadFavorites, findFavorite, removeFavorite, addFavorite
 import { placeName, sectionName } from "../osm";
 import { $, active, busy, escapeHtml, fitLine, fmtKm, pushUndo, resetAll, runAnalysis, setMode, setRouteEditRaw, setStatus, src, trip, type FavSrc, type TourItem } from "../main";
 import { renderTour } from "./tour";
+import { askConfirm, askText } from "./dialog";
 
 /** Favoriten (früh deklariert: renderTour greift beim Start darauf zu) */
 export let favs: Favorite[] = loadFavorites();
@@ -66,8 +67,8 @@ export function renderFavs() {
     ren.className = "ghost fav-ren";
     ren.title = "Rename";
     ren.textContent = "✎";
-    ren.addEventListener("click", () => {
-      const n = prompt("Favourite name:", f.name);
+    ren.addEventListener("click", async () => {
+      const n = await askText("Favourite name:", f.name);
       if (n === null || !n.trim()) return;
       favs = renameFavorite(favs, f.id, n);
       saveFavorites(favs);
@@ -77,8 +78,8 @@ export function renderFavs() {
     del.className = "ghost fav-del";
     del.title = "Delete from favourites";
     del.textContent = "✕";
-    del.addEventListener("click", () => {
-      if (!confirm(`Delete “${f.name}” from favourites?`)) return;
+    del.addEventListener("click", async () => {
+      if (!(await askConfirm(`Delete “${f.name}” from favourites?`, "Delete", true))) return;
       favs = removeFavorite(favs, f.id);
       saveFavorites(favs);
       renderFavs();

@@ -45,6 +45,7 @@ import { initShare, openSharedTour } from "./ui/share";
 import { initReport } from "./ui/report";
 import { initFirstHint } from "./ui/firstHint";
 import type { SatNow } from "./satState";
+import { askConfirm } from "./ui/dialog";
 
 // ---------- DOM ----------
 export const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -1035,9 +1036,9 @@ $("ww-export").addEventListener("click", async () => {
     setStatus(`Upload failed (${(e as Error).message}) – saved as a file instead.`, true);
   }
 });
-$("ww-clear").addEventListener("click", () => {
+$("ww-clear").addEventListener("click", async () => {
   if (!wwLabels.length) return setStatus("No markers saved.");
-  if (!confirm(`Delete all ${wwLabels.length} markers in this browser? The trained model is kept. Tip: “Export markers” first.`)) return;
+  if (!(await askConfirm(`Delete all ${wwLabels.length} markers in this browser? The trained model is kept. Tip: “Export markers” first.`, "Delete", true))) return;
   wwLabels = [];
   wwHidden = [];
   saveHidden(wwHidden);
@@ -1132,9 +1133,9 @@ document.querySelectorAll<HTMLButtonElement>(".modes button").forEach((b) =>
     setMode(m === "route" ? "route-in" : "draw");
   }),
 );
-$("reset").addEventListener("click", () => {
+$("reset").addEventListener("click", async () => {
   const own = wwLabels.filter((l) => l.show).length;
-  if ((trip.length || own) && !confirm(`Clear the map completely?\n${trip.length} trip section${trip.length === 1 ? "" : "s"} and ${own} spot${own === 1 ? "" : "s"} will be deleted.\n(Can be undone with ↶.)`)) return;
+  if ((trip.length || own) && !(await askConfirm(`Clear the map completely?\n${trip.length} trip section${trip.length === 1 ? "" : "s"} and ${own} spot${own === 1 ? "" : "s"} will be deleted.\n(Can be undone with ↶.)`, "Reset", true))) return;
   if (trip.length || own) pushUndo();
   wwLabels = wwLabels.filter((l) => !l.show); // nur reine Lern-Markierungen der (eingefrorenen) Erkennung bleiben
   wwHidden = [];
@@ -1147,10 +1148,10 @@ $("reset").addEventListener("click", () => {
   setMode("idle");
 });
 $("undo").addEventListener("click", undo);
-$("own-clear").addEventListener("click", () => {
+$("own-clear").addEventListener("click", async () => {
   const n = wwLabels.filter((l) => l.show).length;
   if (!n) return setStatus("No spots saved.");
-  if (!confirm(`Delete all ${n} spots? (Can be undone with ↶.)`)) return;
+  if (!(await askConfirm(`Delete all ${n} spots? (Can be undone with ↶.)`, "Delete", true))) return;
   pushUndo();
   wwLabels = wwLabels.filter((l) => !l.show); // reine Lern-Markierungen der Erkennung bleiben
   afterLabelChange();
@@ -1403,6 +1404,65 @@ function setProfileCollapsed(c: boolean, remember = true) {
   if (!c) requestAnimationFrame(drawChart);
 }
 $("profile-toggle").addEventListener("click", () => setProfileCollapsed(!$("profile-wrap").classList.contains("collapsed")));
+// Höhe des Profils am oberen Rand ziehen (Nutzer 28.12.2026); je Ansicht (Handy/Desktop) gespeichert, Doppelklick = Standard
+const profileHeightKey = () => `packraft.profileHeight.${isNarrow() ? "m" : "d"}`;
+const MIN_PROFILE = 140, MIN_MAP = 140; // darunter wird die Höhenachse unlesbar
+function applyProfileHeight(h: number | null) {
+  const wrap = $("profile-wrap");
+  if (h === null) wrap.style.removeProperty("height");
+  else {
+    // nie so hoch, dass die Karte verschwindet (auch nach Drehen/Fenster verkleinern)
+    const max = Math.max(MIN_PROFILE, wrap.offsetHeight + $("map").clientHeight - MIN_MAP);
+    wrap.style.height = `${Math.round(Math.min(max, Math.max(MIN_PROFILE, h)))}px`;
+  }
+  map.resize();
+}
+{
+  const grip = $("profile-resize");
+  let startY = 0, startH = 0, raf = 0, nextH = 0, lastTap = 0;
+  grip.addEventListener("pointerdown", (e) => {
+    e.preventDefault();
+    grip.setPointerCapture(e.pointerId);
+    startY = e.clientY;
+    startH = $("profile-wrap").offsetHeight;
+    grip.classList.add("dragging");
+    document.body.classList.add("resizing-profile");
+  });
+  grip.addEventListener("pointermove", (e) => {
+    if (!grip.hasPointerCapture(e.pointerId)) return;
+    nextH = startH + (startY - e.clientY);
+    if (!raf) raf = requestAnimationFrame(() => { raf = 0; applyProfileHeight(nextH); });
+  });
+  const end = (e: PointerEvent) => {
+    if (!grip.hasPointerCapture(e.pointerId)) return;
+    grip.releasePointerCapture(e.pointerId);
+    grip.classList.remove("dragging");
+    document.body.classList.remove("resizing-profile");
+    // Doppelklick/Doppeltippen selbst erkennen (preventDefault beim Drücken unterdrückt „dblclick“) → Standardhöhe
+    if (Math.abs(e.clientY - startY) < 4) {
+      const now = Date.now();
+      if (now - lastTap < 400) {
+        lastTap = 0;
+        applyProfileHeight(null);
+        try { localStorage.removeItem(profileHeightKey()); } catch { /* privater Modus */ }
+        return;
+      }
+      lastTap = now;
+      return; // reiner Klick ändert nichts
+    }
+    lastTap = 0;
+    try { localStorage.setItem(profileHeightKey(), String($("profile-wrap").offsetHeight)); } catch { /* privater Modus */ }
+  };
+  grip.addEventListener("pointerup", end);
+  grip.addEventListener("pointercancel", end);
+  const restoreHeight = () => {
+    let h: number | null = null;
+    try { const v = Number(localStorage.getItem(profileHeightKey())); if (v > 0) h = v; } catch { /* privater Modus */ }
+    if (h !== null || $("profile-wrap").style.height) applyProfileHeight(h);
+  };
+  restoreHeight();
+  window.matchMedia("(max-width: 760px)").addEventListener("change", restoreHeight);
+}
 try { if (localStorage.getItem(PROFILE_KEY) === "1") setProfileCollapsed(true); } catch { /* privater Modus */ }
 // Handy quer (Prüfung 28.12.2026): bei ~340 px Höhe ließ das Profil kaum Platz für die Karte → dort eingeklappt
 // starten (per Knopf aufklappbar, gespeicherte Wahl bleibt); zurück ins Hochformat: gespeicherte Wahl

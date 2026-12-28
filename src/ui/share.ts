@@ -7,6 +7,7 @@ import type { WhitewaterLabel } from "../whitewater";
 import { $, pushUndo, resetAll, setStatus, setWwLabels, trip, wwLabels } from "../main";
 import { restoreTrip, tripData, type SavedTrip } from "./tour";
 import { afterLabelChange } from "./ownPlaces";
+import { askConfirm } from "./dialog";
 
 interface SharePayload {
   v: 1;
@@ -63,7 +64,7 @@ export async function openSharedTour(): Promise<boolean> {
     return false;
   }
   const n = data.trip.items.length, nl = data.labels?.length ?? 0;
-  const ok = confirm(`Open the shared trip? (${n} section${n === 1 ? "" : "s"}${nl ? `, ${nl} spots` : ""})\nYour current trip will be replaced – can be undone with ↶.`);
+  const ok = await askConfirm(`Open the shared trip? (${n} section${n === 1 ? "" : "s"}${nl ? `, ${nl} spots` : ""})\nYour current trip will be replaced – can be undone with ↶.`, "Open trip");
   if (!ok) return false;
   pushUndo();
   resetAll(true);
