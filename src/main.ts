@@ -10,7 +10,7 @@ import { download, shareFile, toCsv, toGeoJson } from "./export";
 import { type OsmPlace } from "./osmPlaces";
 import { haversine, lineLength, locateOnLine, type LngLat } from "./geo";
 import { geocode, waterwaysInBbox } from "./osm";
-import { hikeLayersInBbox, waterInBbox } from "./vectorWater";
+import { OFM_TILEJSON, hikeLayersInBbox, waterInBbox } from "./vectorWater";
 import { checkOffRiver, offRiverText, type OffRiver } from "./offRiver";
 import { findHike, type HikeResult } from "./hike";
 import { PRESETS } from "./presets";
@@ -33,7 +33,7 @@ import { analyzeTrib, loadTribs } from "./ui/tribs";
 import { campOn, setCamp } from "./ui/camp";
 import { drawChart, jumpTo } from "./ui/chart";
 import { focusNarrow, hazards, loadOsm, renderHazards, renderOsm, resetTourIndex, tour, tourStops } from "./ui/places";
-import { favSource, renderFavs, toggleFavorite } from "./ui/favoritesUi";
+import { favSource, initFavMenu, renderFavs, toggleFavorite } from "./ui/favoritesUi";
 import { fileBase, gpxFile, gpxText } from "./ui/exportUi";
 import { addLabelAt, afterLabelChange, exportPlaces, moveLabelTo, ownMarkers, renderLabels, renderOwnList, renderOwnMarkers } from "./ui/ownPlaces";
 import { hikeEditOf, hikeFromEdit, insertPopup, moveAnchor, nearestAnchor, renderEditHandles } from "./ui/edit";
@@ -86,9 +86,23 @@ type BaseKey = keyof typeof BASEMAPS;
 export const empty = { type: "FeatureCollection", features: [] } as GeoJSON.FeatureCollection;
 
 
+// Orts- und Flussnamen über Luftbild/Sentinel-2 (Nutzer 28.12.2026): OpenFreeMap-Vektorkacheln (OSM, kostenlos, ohne Schlüssel).
+// Lateinische Umschrift bevorzugt (Zentralasien u. a.), sonst der Name vor Ort.
+const LABEL_NAME = ["coalesce", ["get", "name:latin"], ["get", "name"]] as unknown as string;
+const LABEL_HALO = { "text-halo-color": "rgba(15, 22, 18, 0.85)", "text-halo-width": 1.4, "text-halo-blur": 0.3 };
+export const NAME_LAYERS = ["names-water-line", "names-water-point", "names-river", "names-place-small", "names-place"];
+const KEY_NAMES = "packraft.names";
+// Nebenflüsse / OSM-Stellen: Standard aus, eigene Knöpfe im Block „Paddle“ (Nutzer 28.12.2026)
+const KEY_TRIBS = "packraft.showTribs", KEY_OSMP = "packraft.showOsmPlaces";
+const flagOn = (k: string) => { try { return localStorage.getItem(k) === "1"; } catch { return false; } };
+const saveFlag = (k: string, on: boolean) => { try { localStorage.setItem(k, on ? "1" : "0"); } catch { /* privater Modus */ } };
+export const namesWanted = () => { try { return localStorage.getItem(KEY_NAMES) !== "0"; } catch { return true; } };
+
 const style: StyleSpecification = {
   version: 8,
+  glyphs: "https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf",
   sources: {
+    names: { type: "vector", url: OFM_TILEJSON, attribution: '© <a href="https://openfreemap.org">OpenFreeMap</a> © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' },
     ...Object.fromEntries(
       Object.entries(BASEMAPS).map(([k, b]) => [
         k,
@@ -129,8 +143,8 @@ const style: StyleSpecification = {
     },
     { id: "river", type: "line", source: "river", paint: { "line-color": "#7fd3ff", "line-width": 3, "line-opacity": 0.85 } },
     // Nebenflüsse (anklicken = analysieren)
-    { id: "tribs-hit", type: "line", source: "tribs", paint: { "line-color": "#000", "line-width": 14, "line-opacity": 0 } },
-    { id: "tribs", type: "line", source: "tribs", layout: { "line-cap": "round" }, paint: { "line-color": "#00b4d8", "line-width": 3.5, "line-dasharray": [1.2, 1.2] } },
+    { id: "tribs-hit", type: "line", source: "tribs", layout: { visibility: flagOn(KEY_TRIBS) ? "visible" : "none" }, paint: { "line-color": "#000", "line-width": 14, "line-opacity": 0 } },
+    { id: "tribs", type: "line", source: "tribs", layout: { "line-cap": "round", visibility: flagOn(KEY_TRIBS) ? "visible" : "none" }, paint: { "line-color": "#00b4d8", "line-width": 3.5, "line-dasharray": [1.2, 1.2] } },
     // weitere Abschnitte der Tour (blass) und Verbindungswege
     { id: "tour-river", type: "line", source: "tour", filter: ["==", ["get", "kind"], "fluss"], layout: { "line-cap": "round" }, paint: { "line-color": ["get", "color"], "line-width": 5, "line-opacity": 0.9 } },
     { id: "tour-hike-casing", type: "line", source: "tour", filter: ["==", ["get", "kind"], "weg"], layout: { "line-cap": "round" }, paint: { "line-color": "#fff", "line-width": ["match", ["get", "sel"], 2, 7, 1, 5, 3], "line-opacity": ["match", ["get", "sel"], 0, 0.4, 0.9] } },
@@ -152,6 +166,39 @@ const style: StyleSpecification = {
     {
       id: "narrows", type: "line", source: "narrows", layout: { "line-cap": "round" },
       paint: { "line-color": ["get", "color"], "line-width": 4, "line-offset": -9 },
+    },
+    // Namen (unter den Zeichnungen und Markern, über Strecke und Tour)
+    {
+      id: "names-river", type: "symbol", source: "names", "source-layer": "waterway", minzoom: 9,
+      filter: ["any", ["==", ["get", "class"], "river"], ["all", [">=", ["zoom"], 13], ["in", ["get", "class"], ["literal", ["stream", "canal"]]]]],
+      layout: { "symbol-placement": "line", "text-field": LABEL_NAME, "text-font": ["Noto Sans Italic"], "text-size": ["interpolate", ["linear"], ["zoom"], 9, 11, 15, 14], "text-letter-spacing": 0.08, "symbol-spacing": 350, "text-max-angle": 30, visibility: namesWanted() ? "visible" : "none" },
+      paint: { "text-color": "#c9ecff", ...LABEL_HALO },
+    },
+    {
+      id: "names-water-line", type: "symbol", source: "names", "source-layer": "water_name", filter: ["match", ["geometry-type"], ["LineString", "MultiLineString"], true, false],
+      layout: { "symbol-placement": "line", "text-field": LABEL_NAME, "text-font": ["Noto Sans Italic"], "text-size": 13, "text-letter-spacing": 0.1, visibility: namesWanted() ? "visible" : "none" },
+      paint: { "text-color": "#c9ecff", ...LABEL_HALO },
+    },
+    {
+      id: "names-water-point", type: "symbol", source: "names", "source-layer": "water_name", filter: ["match", ["geometry-type"], ["MultiPoint", "Point"], true, false],
+      layout: { "text-field": LABEL_NAME, "text-font": ["Noto Sans Italic"], "text-size": 13, "text-max-width": 8, visibility: namesWanted() ? "visible" : "none" },
+      paint: { "text-color": "#c9ecff", ...LABEL_HALO },
+    },
+    {
+      id: "names-place-small", type: "symbol", source: "names", "source-layer": "place", minzoom: 12,
+      filter: ["in", ["get", "class"], ["literal", ["hamlet", "isolated_dwelling", "locality", "neighbourhood"]]],
+      layout: { "text-field": LABEL_NAME, "text-font": ["Noto Sans Regular"], "text-size": 11.5, "text-max-width": 8, visibility: namesWanted() ? "visible" : "none" },
+      paint: { "text-color": "#f1efe8", ...LABEL_HALO },
+    },
+    {
+      id: "names-place", type: "symbol", source: "names", "source-layer": "place",
+      filter: ["in", ["get", "class"], ["literal", ["city", "town", "village"]]],
+      layout: {
+        "text-field": LABEL_NAME, "text-font": ["match", ["get", "class"], "village", ["literal", ["Noto Sans Regular"]], ["literal", ["Noto Sans Bold"]]],
+        "text-size": ["match", ["get", "class"], "city", 16, "town", 14, 12.5], "text-max-width": 8, "symbol-sort-key": ["match", ["get", "class"], "city", 0, "town", 1, 2],
+        visibility: namesWanted() ? "visible" : "none",
+      },
+      paint: { "text-color": "#ffffff", ...LABEL_HALO },
     },
     { id: "draft-line", type: "line", source: "draft", filter: ["==", ["geometry-type"], "LineString"], paint: { "line-color": "#ffd166", "line-width": 3, "line-dasharray": [2, 1] } },
     { id: "draft-pts", type: "circle", source: "draft", filter: ["==", ["geometry-type"], "Point"], paint: { "circle-radius": 4, "circle-color": "#ffd166", "circle-stroke-color": "#000", "circle-stroke-width": 1 } },
@@ -192,10 +239,24 @@ document.querySelectorAll<HTMLButtonElement>("#basemap button[data-base]").forEa
   b.addEventListener("click", () => {
     const key = b.dataset.base as BaseKey;
     for (const k of Object.keys(BASEMAPS)) map.setLayoutProperty(`base-${k}`, "visibility", k === key ? "visible" : "none");
+    currentBase = key;
+    applyNames();
     void updateImageDate();
     document.querySelectorAll("#basemap button[data-base]").forEach((x) => x.classList.toggle("on", x === b));
   }),
 );
+// Namen nur über Luftbild/Sentinel-2 (Topo hat eigene Beschriftung), Schalter „Names“ gespeichert
+let currentBase: BaseKey = "esri";
+function applyNames() {
+  const on = $<HTMLInputElement>("names-on").checked && currentBase !== "topo";
+  for (const id of NAME_LAYERS) if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", on ? "visible" : "none");
+  $("names-label").hidden = currentBase === "topo";
+}
+$<HTMLInputElement>("names-on").checked = namesWanted();
+$<HTMLInputElement>("names-on").addEventListener("change", (e) => {
+  try { localStorage.setItem(KEY_NAMES, (e.target as HTMLInputElement).checked ? "1" : "0"); } catch { /* privater Modus */ }
+  applyNames();
+});
 $<HTMLInputElement>("terrain").addEventListener("change", (e) => {
   const on = (e.target as HTMLInputElement).checked;
   map.setTerrain(on ? { source: "dem", exaggeration: 1.4 } : null);
@@ -1100,7 +1161,29 @@ $<HTMLInputElement>("opt-ww").checked = false; // eingefroren und ausgeblendet (
 $("opt-ww").addEventListener("change", (e) => {
   try { localStorage.setItem(WWAUTO_KEY, (e.target as HTMLInputElement).checked ? "1" : "0"); } catch { /* privater Modus */ }
 });
-["opt-seg", "opt-dem", "opt-res", "opt-conf", "opt-narrows", "opt-width", "opt-ww", "opt-osmplaces"].forEach((id) =>
+// Schalter Nebenflüsse / OSM-Stellen (der Flussname kommt weiter aus loadTribs – nur die Anzeige wird geschaltet)
+function setToggle(id: string, on: boolean) {
+  $(id).classList.toggle("on", on);
+  $(id).setAttribute("aria-pressed", String(on));
+}
+function setTribsShown(on: boolean) {
+  for (const l of ["tribs", "tribs-hit"]) if (map.getLayer(l)) map.setLayoutProperty(l, "visibility", on ? "visible" : "none");
+  setToggle("tribs-btn", on);
+  saveFlag(KEY_TRIBS, on);
+}
+function setOsmShown(on: boolean) {
+  $<HTMLInputElement>("opt-osmplaces").checked = on;
+  setToggle("osmp-btn", on);
+  saveFlag(KEY_OSMP, on);
+  if (current) void loadOsm(current.analysis, runId); // an: laden, aus: Liste + Marker leeren
+}
+setToggle("tribs-btn", flagOn(KEY_TRIBS));
+$<HTMLInputElement>("opt-osmplaces").checked = flagOn(KEY_OSMP);
+setToggle("osmp-btn", flagOn(KEY_OSMP));
+$("tribs-btn").addEventListener("click", () => setTribsShown(!$("tribs-btn").classList.contains("on")));
+$("osmp-btn").addEventListener("click", () => setOsmShown(!$("osmp-btn").classList.contains("on")));
+
+["opt-seg", "opt-dem", "opt-res", "opt-conf", "opt-narrows", "opt-width", "opt-ww"].forEach((id) =>
   $(id).addEventListener("change", () => {
     if (lastSection && !busy) void runAnalysis(lastSection.line, lastSection.name, lastSection.source, "", lastSection.literature);
   }),
@@ -1369,6 +1452,7 @@ $("fav-toggle").addEventListener("click", () => {
   if (f) toggleFavorite(f);
 });
 renderFavs();
+initFavMenu();
 
 // ---------- Referenzstrecken ----------
 const presetSel = $<HTMLSelectElement>("preset");

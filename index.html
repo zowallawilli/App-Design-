@@ -26,7 +26,6 @@
       <aside id="panel">
         <header>
           <h1 class="brand"><svg class="logo" xmlns="http://www.w3.org/2000/svg" viewBox="18 0 1021 228" role="img" aria-labelledby="logo-title"><title id="logo-title">Trail to River</title><path class="lg-river" d="M197.52 110L197.28 109.72A16 16 0 0 1 192.11 134.34L162.36 149.04A18 18 0 0 0 164.38 182.17L238 208L76.5 208L43.47 174.97A20 20 0 0 1 53.41 141.28L155.39 119.34A7 7 0 0 0 159.28 107.99L160.97 110Z"/><path class="lg-mtn" d="M46.48 110L122 20L197.52 110L160.97 110L122 63.56L83.03 110Z"/><path class="lg-text" d="M272 111.8L342.2 111.8L342.2 126.1L314.25 126.1L314.25 208L299.95 208L299.95 126.1L272 126.1ZM338.3 140.4L352.6 140.4L352.6 150.15C356.5 143.26 363.26 139.62 372.1 139.62L372.1 154.18C359.36 154.18 352.6 161.85 352.6 174.2L352.6 208L338.3 208ZM436.06 140.4L450.36 140.4L450.36 208L436.06 208L436.06 202.21A34.58 34.58 0 1 1 436.06 146.19ZM395.5 174.2A20.28 20.28 0 0 0 436.06 174.2A20.28 20.28 0 0 0 395.5 174.2ZM467.26 140.4L481.56 140.4L481.56 208L467.26 208ZM464.79 120.9A9.62 9.62 0 0 1 484.03 120.9A9.62 9.62 0 0 1 464.79 120.9ZM498.46 111.8L512.76 111.8L512.76 208L498.46 208ZM565.41 120.9L579.71 120.9L579.71 140.4L595.96 140.4L595.96 154.05L579.71 154.05L579.71 185.9A7.8 7.8 0 0 0 587.51 193.7L596.61 193.7L596.61 208L587.51 208A22.1 22.1 0 0 1 565.41 185.9L565.41 154.05L555.66 154.05L555.66 140.4L565.41 140.4ZM607.66 174.2A34.58 34.58 0 0 1 676.82 174.2A34.58 34.58 0 0 1 607.66 174.2ZM621.96 174.2A20.28 20.28 0 0 0 662.52 174.2A20.28 20.28 0 0 0 621.96 174.2ZM715.82 111.8L752.87 111.8A31.2 31.2 0 0 1 761.78 172.9L786.29 208L768.85 208L745.24 174.2L730.12 174.2L730.12 208L715.82 208ZM730.12 126.1L730.12 159.9L752.87 159.9A16.9 16.9 0 0 0 752.87 126.1ZM798.37 140.4L812.67 140.4L812.67 208L798.37 208ZM795.9 120.9A9.62 9.62 0 0 1 815.14 120.9A9.62 9.62 0 0 1 795.9 120.9ZM829.57 140.4L845.17 140.4L862.07 182.65L878.97 140.4L894.57 140.4L867.53 208L856.61 208ZM962.65 197.34A34.58 34.58 0 1 1 970.64 182L918.23 182A20.28 20.28 0 0 0 952.02 187.77ZM917.35 169L956.55 169A20.28 20.28 0 0 0 917.35 169ZM985.18 140.4L999.48 140.4L999.48 150.15C1003.38 143.26 1010.14 139.62 1018.98 139.62L1018.98 154.18C1006.24 154.18 999.48 161.85 999.48 174.2L999.48 208L985.18 208Z"/></svg></h1>
-          <p class="sub">Gradient analysis of river sections · prototype</p>
         </header>
 
         <section>
@@ -40,8 +39,11 @@
 
         <section class="block block-river">
           <h2 class="block-title"><span class="block-ico">〰</span> Paddle <span class="hint">(analyse a river)</span></h2>
-          <span class="lbl">Favourites</span>
-          <ul id="fav-list" class="fav-list"></ul>
+          <!-- Favoriten als Aufklappmenü (Nutzer 28.12.2026: spart Platz bei vielen Favoriten) -->
+          <div id="fav-menu" class="fav-menu">
+            <button id="fav-open" class="ghost fav-open" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="fav-list"><span>★ Favourites</span><span id="fav-count" class="fav-count"></span><span class="fav-caret" aria-hidden="true">▾</span></button>
+            <ul id="fav-list" class="fav-list" hidden></ul>
+          </div>
           <!-- Referenzstrecken nur noch intern (Browser-Test), nicht in der Oberfläche (Nutzer 02.12.2026) -->
           <div id="preset-box" hidden>
             <select id="preset"></select>
@@ -51,6 +53,12 @@
           <span class="lbl">Your section</span>
           <div class="modes" role="group" aria-label="Mode">
             <button data-mode="route" title="Click put-in and take-out – the river course in between is traced from satellite imagery, OSM and the elevation model">Put-in / take-out</button>
+          </div>
+          <!-- Nebenflüsse und OSM-Stellen nur auf Wunsch (Nutzer 28.12.2026), Wahl wird gespeichert -->
+          <span class="lbl lbl-gap">Show along the river</span>
+          <div class="toggles">
+            <button id="tribs-btn" class="ghost toggle" type="button" aria-pressed="false" title="Show tributaries (blue dashed) – click one to analyse it down to the confluence">Tributaries</button>
+            <button id="osmp-btn" class="ghost toggle" type="button" aria-pressed="false" title="Show rapids, weirs, waterfalls, access points and portages mapped in OpenStreetMap (worldwide, unverified)">OSM spots</button>
           </div>
         </section>
 
@@ -116,7 +124,7 @@
           <span class="lbl" style="margin-top:10px">Gorges</span>
           <label class="check"><input type="checkbox" id="opt-narrows" checked /> Analyse gorges (valley cross-section) and hidden slot canyons</label>
           <span class="lbl" style="margin-top:10px">Spots from OpenStreetMap</span>
-          <label class="check"><input type="checkbox" id="opt-osmplaces" checked /> Show rapids, weirs, waterfalls, access points and portages from OSM (worldwide, unverified)</label>
+          <label class="check" hidden><input type="checkbox" id="opt-osmplaces" /> Show rapids, weirs, waterfalls, access points and portages from OSM (worldwide, unverified)</label>
           <p class="hint">The elevation model is always used. Without satellite/OSM the line only follows the valley floor and may cut bends in narrow gorges.</p>
         </details>
         <!-- eingefroren (Nutzer 30.11.2026): Schwallstellen-Erkennung, GitHub-Upload, Sentinel-Engstellen, NVE-Schlüssel – nicht sichtbar, Code bleibt -->
@@ -273,12 +281,14 @@
             <button id="mobile-more-btn" title="More" aria-label="More" aria-expanded="false">⋯</button>
           </div>
           <div id="mobile-more" class="mobile-more" hidden>
-            <button data-scroll="#fav-list">★ Favourites</button>
+            <button data-favmenu>★ Favourites</button>
             <button data-scroll="#search">Search place</button>
             <button data-proxy="#exp-gpx" data-more>GPX</button>
             <button data-proxy="#exp-link" data-more>Trip link</button>
             <button data-proxy="#exp-report" data-more>Report (PDF)</button>
             <button data-proxy="#camp-btn" data-more>Campsite filter</button>
+            <button data-proxy="#tribs-btn" data-more>Tributaries</button>
+            <button data-proxy="#osmp-btn" data-more>OSM spots</button>
             <button data-proxy="#reset" class="mb-danger">Reset</button>
           </div>
         </nav>
@@ -288,6 +298,7 @@
           <button data-base="esri" class="on" title="High-resolution aerial/satellite imagery (Esri World Imagery, 0.25–1 m depending on region)">Aerial</button>
           <button data-base="s2">Sentinel-2</button>
           <button data-base="topo">Topo</button>
+          <label id="names-label" title="Place and river names over the imagery (OpenStreetMap)"><input type="checkbox" id="names-on" checked /> Names</label>
           <label><input type="checkbox" id="terrain" /> 3D</label>
           <span id="rot" class="rot" hidden title="You can also rotate with the right mouse button or Ctrl + drag, with two fingers or with Shift + arrow keys">
             <button id="rot-left" aria-label="Rotate map left">⟲</button>

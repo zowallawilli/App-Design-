@@ -34,8 +34,9 @@ export const HIKE = {
   steepMax: 0.65,
   /** zweiter Versuch, falls es ohne Steilgelände keine Verbindung gibt */
   relaxed: { maxSlope: 0.8, steepMax: 1.0 },
-  /** Zeitfaktor weglos gegenüber Weg (Wege deutlich bevorzugen, auch wenn sie etwas länger sind) */
-  offTrail: 2.5,
+  /** Zeitfaktor weglos gegenüber Weg: Wege bevorzugen, aber nicht um jeden Preis. Nutzer 28.12.2026: 2,5 ließ deutlich
+   *  kürzere weglose Routen nur als Alternative erscheinen → 1,6 (≈ übliches Tempo weglos gegenüber Weg) */
+  offTrail: 1.6,
   /** Zeitfaktor für Fluss/See: praktisch gesperrt – queren nur über Brücken/Wege, sonst nur ohne jede Alternative */
   water: 2000,
   glacier: 3,

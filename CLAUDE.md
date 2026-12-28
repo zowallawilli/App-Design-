@@ -238,6 +238,13 @@ nicht zu leicht eingestuft werden – deshalb „kombiniert“ (schwierigere aus
   `--logo-*`), Zeichen für den Bericht in `src/logo.ts`, Icons in `public/` (favicon.svg = Kleinzeichnung, app-icon.svg,
   apple-touch-icon/icon-192/512.png, manifest.webmanifest). **Kartenfarben unverändert** (Gefälle-Farben, Verbindungsweg grün,
   Marker) – Sichtbarkeit auf dem Luftbild.
+- Nutzer 28.12.2026 (4): **Namen über dem Luftbild** (OpenFreeMap-Ebenen `names-*`, Schalter „Names“ `#names-on`, localStorage
+  `packraft.names`, bei Topo ausgeblendet); Unterzeile „Gradient analysis … prototype“ entfernt; **Favoriten als Aufklappmenü**
+  (`#fav-open` + `#fav-list`, `setFavMenu`/`initFavMenu`, Handy-Menü öffnet es); Verbindungsweg: Wege-Bonus schwächer
+  (`HIKE.offTrail` 2,5 → 1,6). **Flusslauf übers Gebirge** (Soča Bovec → Tolmin lief über Drežnica, +700 m): Ausschnitt wird
+  vergrößert, wenn der Weg in Fließrichtung > 80 m steigt (`maxClimb`, `CLIMB_MAX_M`), Verfeinerungsstücke schließen den groben
+  Verlauf ein (vorher schnitten sie den Bogen bei Srpenica ab). **Nebenflüsse und OSM-Stellen standardmäßig aus**: Knöpfe
+  `#tribs-btn`/`#osmp-btn` im Block Paddle (localStorage `packraft.showTribs`/`.showOsmPlaces`); der Flussname kommt weiter aus `loadTribs`.
 - Schritt 4 (02.12.2026): **feinere Höhenmodelle** je Region (`src/demSources.ts`, `fineSourceFor`): 3DEP, swissALTI3D, ArcticDEM
   (Oberflächenmodell → nur baumlose Gebiete; Oulankajoki/Wald verworfen). Flusslauf-Nachziehen und Zeltplatz-Filter ohne feine
   Modelle (`compositeTileLoader(..., fine=false)`, sonst zu viele Kacheln). Analyse-Zoom 14 in diesen Regionen, Querprofile auf

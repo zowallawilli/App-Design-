@@ -352,13 +352,18 @@ export async function traceRiver(putIn: LngLat, takeOut: LngLat, inpIn: RouteInp
     const ways = await inp.waterways(bb).catch(() => null);
     if (ways) ({ putIn, takeOut, adjusted, offWater } = snapEndsToRiver(putIn, takeOut, ways));
   }
-  let res: RouteResult & { touchesEdge: boolean } = await traceOnce(putIn, takeOut, inp, marginDeg);
-  for (let attempt = 0; attempt < 2 && res.touchesEdge; attempt++) {
+  let res: RouteResult & { touchesEdge: boolean; climbM: number } = await traceOnce(putIn, takeOut, inp, marginDeg);
+  // Ausschnitt vergrößern, wenn der Weg am Rand entlangläuft ODER bergauf über einen Rücken führt: Ein Fluss steigt nie –
+  // dann liegt sein Bogen außerhalb des Ausschnitts (Soča Bovec → Tolmin über Srpenica/Kobarid, Nutzer 28.12.2026:
+  // Linie lief über Drežnica, +700 m)
+  for (let attempt = 0; attempt < 2 && (res.touchesEdge || res.climbM > CLIMB_MAX_M); attempt++) {
     marginDeg *= 2;
-    inp.onProgress?.("River leaves the area – computing a larger area …");
-    res = await traceOnce(putIn, takeOut, inp, marginDeg);
+    inp.onProgress?.(res.touchesEdge ? "River leaves the area – computing a larger area …" : "Route climbs over a ridge – searching a larger area …");
+    const next = await traceOnce(putIn, takeOut, inp, marginDeg);
+    if (!res.touchesEdge && next.climbM >= res.climbM) break; // größerer Ausschnitt hilft nicht → beim ersten bleiben
+    res = next;
   }
-  const { touchesEdge: _ignored, ...coarse0 } = res;
+  const { touchesEdge: _ignored, climbM: _climb, ...coarse0 } = res;
   const coarse = { ...coarse0, adjusted, offWater };
   if (coarse.resolution <= REFINE_ABOVE_M) return coarse;
 
@@ -371,14 +376,16 @@ export async function traceRiver(putIn: LngLat, takeOut: LngLat, inpIn: RouteInp
   for (let k = 0; k < pieces; k++) {
     const a = k === 0 ? putIn : cut(k), b = k === pieces - 1 ? takeOut : cut(k + 1);
     const say = (m: string) => inp.onProgress?.(`Refining ${k + 1}/${pieces}: ${m}`);
+    const i0 = cum.findIndex((d) => d >= (total * k) / pieces), i1 = cum.findIndex((d) => d >= (total * (k + 1)) / pieces);
+    const coarsePiece = coarse.line.slice(i0, i1 < 0 ? undefined : i1 + 1);
     try {
       const span = haversine(a, b) / 1000;
-      const r = await traceOnce(a, b, { ...inp, onProgress: say }, Math.max(0.012, (span / 111) * 0.4));
+      // Rand: 0,4 × Luftlinie, höchstens ~1,5 km (der grobe Verlauf ist ohnehin eingeschlossen)
+      const r = await traceOnce(a, b, { ...inp, onProgress: say }, Math.min(0.0135, Math.max(0.012, (span / 111) * 0.4)), coarsePiece);
       parts.push(r);
     } catch {
       // Stück nicht verfeinerbar → groben Verlauf übernehmen
-      const i0 = cum.findIndex((d) => d >= (total * k) / pieces), i1 = cum.findIndex((d) => d >= (total * (k + 1)) / pieces);
-      parts.push({ ...coarse, line: coarse.line.slice(i0, i1 < 0 ? undefined : i1 + 1) });
+      parts.push({ ...coarse, line: coarsePiece });
     }
   }
   const lens = parts.map((p) => cumulative(p.line).at(-1) ?? 0);
@@ -394,6 +401,22 @@ export async function traceRiver(putIn: LngLat, takeOut: LngLat, inpIn: RouteInp
     adjusted,
     offWater,
   };
+}
+
+/** Größter Anstieg entlang der Linie in Fließrichtung (m), ab dem der Ausschnitt vergrößert wird.
+ *  Brücken, Fehler im Höhenmodell in Schluchten bleiben meist darunter. */
+export const CLIMB_MAX_M = 80;
+
+/** Größter Anstieg in Fließrichtung: max(z[j] − min(z[0..j])) */
+export function maxClimb(elev: ArrayLike<number>): number {
+  let lo = Infinity, best = 0;
+  for (let i = 0; i < elev.length; i++) {
+    const z = elev[i];
+    if (!Number.isFinite(z)) continue;
+    if (z < lo) lo = z;
+    else if (z - lo > best) best = z - lo;
+  }
+  return best;
 }
 
 /** Höchstens so lange wird auf OSM-Gewässer gewartet (ms); danach ohne OSM weiter. */
@@ -422,13 +445,16 @@ export const REFINE_ABOVE_M = 10;
 /** Länge der Stücke beim Feinabgleich (km). */
 export const REFINE_PIECE_KM = 6;
 
-async function traceOnce(putIn: LngLat, takeOut: LngLat, inp: RouteInputs, marginDeg: number): Promise<RouteResult & { touchesEdge: boolean }> {
+async function traceOnce(putIn: LngLat, takeOut: LngLat, inp: RouteInputs, marginDeg: number, cover: LngLat[] = []): Promise<RouteResult & { touchesEdge: boolean; climbM: number }> {
   const say = inp.onProgress ?? (() => {});
+  // Ausschnitt um Ein-/Ausstieg und (Verfeinerung) den ganzen groben Verlauf des Stücks – sonst schneidet er Flussbögen ab
+  const ends = [putIn, takeOut, ...cover];
+  const k = Math.cos((putIn[1] * Math.PI) / 180);
   const bbox: [number, number, number, number] = [
-    Math.min(putIn[0], takeOut[0]) - marginDeg / Math.cos((putIn[1] * Math.PI) / 180),
-    Math.min(putIn[1], takeOut[1]) - marginDeg,
-    Math.max(putIn[0], takeOut[0]) + marginDeg / Math.cos((putIn[1] * Math.PI) / 180),
-    Math.max(putIn[1], takeOut[1]) + marginDeg,
+    Math.min(...ends.map((p) => p[0])) - marginDeg / k,
+    Math.min(...ends.map((p) => p[1])) - marginDeg,
+    Math.max(...ends.map((p) => p[0])) + marginDeg / k,
+    Math.max(...ends.map((p) => p[1])) + marginDeg,
   ];
 
   say("Loading elevation model …");
@@ -572,6 +598,7 @@ async function traceOnce(putIn: LngLat, takeOut: LngLat, inp: RouteInputs, margi
     resolution: mpp,
     reversed,
     touchesEdge,
+    climbM: maxClimb(path.map((c) => g.elev[c])), // Pfad läuft von a (oben) nach b (unten)
   };
 }
 

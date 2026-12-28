@@ -132,3 +132,12 @@ describe("traceRiver", () => {
     expect(haversine(r.line[0], takeOut)).toBeLessThan(150);
   });
 });
+
+describe("maxClimb (Fluss steigt nie)", () => {
+  it("misst den größten Anstieg in Fließrichtung", async () => {
+    const { maxClimb } = await import("../src/route");
+    expect(maxClimb([500, 480, 470, 460])).toBe(0);
+    expect(maxClimb([450, 440, 900, 1150, 600, 180])).toBe(710);
+    expect(maxClimb([300, 290, 310, 280, NaN, 270])).toBe(20);
+  });
+});

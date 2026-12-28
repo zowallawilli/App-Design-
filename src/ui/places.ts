@@ -97,8 +97,9 @@ export function focusHazard(i: number) {
 export async function loadOsm(a: Analysis, id: number) {
   if (!current || current.analysis !== a) return;
   if (!$<HTMLInputElement>("opt-osmplaces").checked) {
+    const wasShown = !!current.osm?.places.length;
     current.osm = { status: "off", places: [] };
-    return renderOsm();
+    return wasShown ? showResults() : renderOsm(); // ausgeschaltet: OSM-Marker von der Karte nehmen
   }
   current.osm = { status: "loading", places: [] };
   renderOsm();
@@ -122,7 +123,7 @@ export function renderOsm() {
   const o = current?.osm;
   list.innerHTML = "";
   if (!o || o.status === "loading") list.innerHTML = `<li class="hint loading-inline"><span class="spin"></span> Loading from OpenStreetMap …</li>`;
-  else if (o.status === "off") list.innerHTML = `<li class="hint">Switched off (analysis settings).</li>`;
+  else if (o.status === "off") list.innerHTML = `<li class="hint">Switched off – turn on with “OSM spots” (Paddle).</li>`;
   else if (o.status === "error") {
     list.innerHTML = `<li class="hint">${o.message ?? "OpenStreetMap unreachable"} <button class="ghost osm-retry">Reload</button></li>`;
     list.querySelector(".osm-retry")?.addEventListener("click", () => current && void loadOsm(current.analysis, runId));
