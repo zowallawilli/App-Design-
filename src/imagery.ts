@@ -3,6 +3,10 @@
 // Metadaten-Dienst mit Layern je Auflösungsstufe (SRC_DATE, SRC_RES, NICE_NAME …).
 
 import type { LngLat } from "./geo";
+import { timedFetch } from "./net";
+
+/** Zeitlimits je Anfrage (Prüfung 28.12.2026: langsamer Dienst ließ die Kopfzeile minutenlang bei „loading …“) */
+const POINT_MS = 12000, BATCH_MS = 15000;
 
 const META_ROOT = "https://metadata.maptiles.arcgis.com/arcgis/rest/services";
 
@@ -23,7 +27,7 @@ let serviceUrl: Promise<string> | null = null;
 /** Neuesten Metadaten-Dienst ermitteln (entspricht dem aktuell angezeigten Bildstand). */
 export function metadataService(fetchFn: typeof fetch = fetch): Promise<string> {
   if (!serviceUrl) {
-    serviceUrl = fetchFn(`${META_ROOT}?f=json`)
+    serviceUrl = timedFetch(POINT_MS, fetchFn)(`${META_ROOT}?f=json`)
       .then((r) => r.json())
       .then((d: { services: { name: string }[] }) => {
         const names = d.services.map((s) => s.name).filter((n) => /^World_Imagery_Metadata_\d{4}_r\d+$/.test(n)).sort();
@@ -54,6 +58,7 @@ const parseDate = (v: string | number | null | undefined) => {
  */
 export async function imageryAt(p: LngLat, zoom: number | "max" = "max", fetchFn: typeof fetch = fetch): Promise<ImageryInfo | null> {
   const base = await metadataService(fetchFn);
+  const tf = timedFetch(POINT_MS, fetchFn);
   const results = await Promise.all(
     (zoom === "max" ? LAYERS_DETAIL : LAYERS_ALL).map(async (l) => {
       const url =
@@ -62,7 +67,7 @@ export async function imageryAt(p: LngLat, zoom: number | "max" = "max", fetchFn
       // fehlgeschlagene Ebene einmal wiederholen (Inn 12/2026: sonst fehlte das Bilddatum in der Kopfzeile)
       for (let attempt = 0; attempt < 2; attempt++) {
         try {
-          const d = (await (await fetchFn(url)).json()) as { error?: unknown; features?: { attributes: Record<string, string | number> }[] };
+          const d = (await (await tf(url)).json()) as { error?: unknown; features?: { attributes: Record<string, string | number> }[] };
           if (d.error) throw new Error("Esri metadata: error");
           return d.features?.map((f) => f.attributes) ?? [];
         } catch {
@@ -114,6 +119,7 @@ export function inRings(p: LngLat, rings: number[][][]): boolean {
 export async function imageryAtMany(points: LngLat[], fetchFn: typeof fetch = fetch): Promise<(ImageryInfo | null)[]> {
   if (!points.length) return [];
   const base = await metadataService(fetchFn);
+  const tf = timedFetch(BATCH_MS, fetchFn);
   const geom = JSON.stringify({ points: points.map((p) => [Math.round(p[0] * 1e6) / 1e6, Math.round(p[1] * 1e6) / 1e6]), spatialReference: { wkid: 4326 } });
   const perLayer = await Promise.all(
     LAYERS_DETAIL.map(async (l) => {
@@ -122,10 +128,18 @@ export async function imageryAtMany(points: LngLat[], fetchFn: typeof fetch = fe
         outFields: "SRC_DATE,SRC_RES,NICE_NAME,NICE_DESC,MinMapLevel,MaxMapLevel,DrawOrder",
         returnGeometry: "true", outSR: "4326", maxAllowableOffset: "0.00005", geometryPrecision: "6", f: "json",
       });
-      const res = await fetchFn(`${base}/${l}/query?${q}`);
-      const d = (await res.json()) as { error?: unknown; features?: { attributes: Attrs; geometry?: { rings: number[][][] } }[] };
-      if (d.error || !d.features) throw new Error("Esri metadata: batch query failed");
-      return d.features;
+      // je Ebene mit Zeitlimit und einem zweiten Versuch; eine hängende Ebene blockiert nicht mehr alle
+      for (let attempt = 0; attempt < 2; attempt++) {
+        try {
+          const res = await tf(`${base}/${l}/query?${q}`);
+          const d = (await res.json()) as { error?: unknown; features?: { attributes: Attrs; geometry?: { rings: number[][][] } }[] };
+          if (d.error || !d.features) throw new Error("Esri metadata: batch query failed");
+          return d.features;
+        } catch (e) {
+          if (attempt === 1) throw e;
+        }
+      }
+      return [];
     }),
   );
   return points.map((p) => pickImagery(perLayer.flat().filter((f) => f.geometry && inRings(p, f.geometry.rings)).map((f) => f.attributes), "max"));

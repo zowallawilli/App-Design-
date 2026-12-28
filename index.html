@@ -3,15 +3,19 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Packraft Planner</title>
-    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><path d='M2 20c4-3 8 3 12 0s8 3 12 0 4 0 4 0v6H2z' fill='%232b83ba'/><path d='M8 16h16l-3 3H11z' fill='%23f46d43'/></svg>" />
+    <title>Trail to River</title>
+    <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <meta name="theme-color" content="#2B332C" />
+    <meta name="apple-mobile-web-app-title" content="Trail to River" />
   </head>
   <body>
     <!-- Hinweis beim ersten Öffnen (Nutzer 02.12.2026) -->
     <div id="first-hint" class="first-hint" role="dialog" aria-labelledby="first-hint-title" hidden>
       <div class="first-hint-box">
         <h2 id="first-hint-title">A planning aid – not a substitute for scouting</h2>
-        <p>Packraft Planner is a prototype. Gradient, hazards, gorges and gauges are <b>indicators</b> derived from
+        <p>Trail to River is a prototype. Gradient, hazards, gorges and gauges are <b>indicators</b> derived from
           open data (elevation models, OpenStreetMap, aerial imagery, official gauges). They can be wrong or missing –
           e.g. weirs, wood, fresh rockfall. Check every spot on site; you are responsible for your descent.</p>
         <button id="first-hint-ok">Got it</button>
@@ -21,7 +25,7 @@
     <div id="app">
       <aside id="panel">
         <header>
-          <h1>Packraft Planner</h1>
+          <h1 class="brand"><svg class="logo" xmlns="http://www.w3.org/2000/svg" viewBox="18 0 1021 228" role="img" aria-labelledby="logo-title"><title id="logo-title">Trail to River</title><path class="lg-river" d="M197.52 110L197.28 109.72A16 16 0 0 1 192.11 134.34L162.36 149.04A18 18 0 0 0 164.38 182.17L238 208L76.5 208L43.47 174.97A20 20 0 0 1 53.41 141.28L155.39 119.34A7 7 0 0 0 159.28 107.99L160.97 110Z"/><path class="lg-mtn" d="M46.48 110L122 20L197.52 110L160.97 110L122 63.56L83.03 110Z"/><path class="lg-text" d="M272 111.8L342.2 111.8L342.2 126.1L314.25 126.1L314.25 208L299.95 208L299.95 126.1L272 126.1ZM338.3 140.4L352.6 140.4L352.6 150.15C356.5 143.26 363.26 139.62 372.1 139.62L372.1 154.18C359.36 154.18 352.6 161.85 352.6 174.2L352.6 208L338.3 208ZM436.06 140.4L450.36 140.4L450.36 208L436.06 208L436.06 202.21A34.58 34.58 0 1 1 436.06 146.19ZM395.5 174.2A20.28 20.28 0 0 0 436.06 174.2A20.28 20.28 0 0 0 395.5 174.2ZM467.26 140.4L481.56 140.4L481.56 208L467.26 208ZM464.79 120.9A9.62 9.62 0 0 1 484.03 120.9A9.62 9.62 0 0 1 464.79 120.9ZM498.46 111.8L512.76 111.8L512.76 208L498.46 208ZM565.41 120.9L579.71 120.9L579.71 140.4L595.96 140.4L595.96 154.05L579.71 154.05L579.71 185.9A7.8 7.8 0 0 0 587.51 193.7L596.61 193.7L596.61 208L587.51 208A22.1 22.1 0 0 1 565.41 185.9L565.41 154.05L555.66 154.05L555.66 140.4L565.41 140.4ZM607.66 174.2A34.58 34.58 0 0 1 676.82 174.2A34.58 34.58 0 0 1 607.66 174.2ZM621.96 174.2A20.28 20.28 0 0 0 662.52 174.2A20.28 20.28 0 0 0 621.96 174.2ZM715.82 111.8L752.87 111.8A31.2 31.2 0 0 1 761.78 172.9L786.29 208L768.85 208L745.24 174.2L730.12 174.2L730.12 208L715.82 208ZM730.12 126.1L730.12 159.9L752.87 159.9A16.9 16.9 0 0 0 752.87 126.1ZM798.37 140.4L812.67 140.4L812.67 208L798.37 208ZM795.9 120.9A9.62 9.62 0 0 1 815.14 120.9A9.62 9.62 0 0 1 795.9 120.9ZM829.57 140.4L845.17 140.4L862.07 182.65L878.97 140.4L894.57 140.4L867.53 208L856.61 208ZM962.65 197.34A34.58 34.58 0 1 1 970.64 182L918.23 182A20.28 20.28 0 0 0 952.02 187.77ZM917.35 169L956.55 169A20.28 20.28 0 0 0 917.35 169ZM985.18 140.4L999.48 140.4L999.48 150.15C1003.38 143.26 1010.14 139.62 1018.98 139.62L1018.98 154.18C1006.24 154.18 999.48 161.85 999.48 174.2L999.48 208L985.18 208Z"/></svg></h1>
           <p class="sub">Gradient analysis of river sections · prototype</p>
         </header>
 
@@ -241,8 +245,8 @@
             <button id="exp-link" class="ghost" title="The whole trip with your spots and checklists as a link – anyone who opens it can load the trip">Trip link</button>
             <button id="exp-report" class="ghost" title="Trip report to print or save as PDF (Print → Save as PDF)">Report (PDF)</button>
             <button id="exp-gpx" class="ghost" title="Whole trip as GPX (all river sections and routes, your spots, steep sections, hazards)">GPX</button>
-            <button id="exp-csv" class="ghost">CSV</button>
-            <button id="exp-geojson" class="ghost">GeoJSON</button>
+            <button id="exp-csv" class="ghost" title="Elevation profile of the selected river section as a table (CSV)">CSV</button>
+            <button id="exp-geojson" class="ghost" title="Selected river section with spots as GeoJSON">GeoJSON</button>
           </div>
           <input id="share-link-out" class="share-link-out" readonly hidden aria-label="Trip link" />
         </section>
@@ -298,6 +302,7 @@
         </div>
         <button id="sidebar-toggle" class="sidebar-toggle" title="Collapse/expand the sidebar (more room for the map)" aria-expanded="true">‹</button>
         <div id="profile-wrap" hidden>
+          <div id="profile-resize" class="profile-resize" role="separator" aria-orientation="horizontal" aria-label="Drag to resize the elevation profile" title="Drag to resize the elevation profile · double-click = default height"></div>
           <button id="profile-toggle" class="profile-toggle" title="Collapse/expand the elevation profile (more room for the map)" aria-expanded="true">▾ Elevation profile</button>
           <div id="profile"></div>
         </div>

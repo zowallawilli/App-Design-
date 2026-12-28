@@ -1,4 +1,4 @@
-# Packraft-Planer – Projektkontext für Claude
+# Trail to River (früher Packraft-Planer) – Projektkontext für Claude
 
 Web-App für einen Packrafting-Expeditionsguide: Flussabschnitte auf Befahrbarkeit prüfen
 (Gefälle aus Höhenmodellen, Luft-/Satellitenbilder mit Aufnahmedatum, Pegel/Abfluss am
@@ -41,7 +41,7 @@ Aktueller Arbeitsauftrag mit allen Nutzeranforderungen zu Pegeln/Wetter: `docs/A
   Zeltplatz-Filter = campsite filter · Zahmwasser = flatwater · Wucht = power (stream power) · Luftbild = aerial image ·
   Aufnahmedatum = capture date · Paddeln/Zu Fuß = Paddle/On foot · Verbindungsweg = hike route · eigener Wandertrack =
   own hiking track · Wegpunkte setzen = draw track · Eigene Stellen = my spots · Favoriten = favourites · Tour = trip ·
-  Tourbericht = trip report · Tour-Link = trip link · Zurücksetzen = reset · Rückgängig = undo · App = „Packraft Planner“.
+  Tourbericht = trip report · Tour-Link = trip link · Zurücksetzen = reset · Rückgängig = undo · App = „Trail to River“ (seit 28.12.2026, vorher „Packraft Planner“).
 - Interne Kennungen bleiben deutsch (z. B. `kind: "fluss" | "weg"`, `LabelKind` „schwall“, Tendenz-Schlüssel sind jetzt
   englisch: „rather low / normal / slightly high / high“). Gespeicherte alte Namen „Eigene Strecke“ → `englishName` (tour.ts).
   Ergebnis-Zwischenspeicher: `analysisSettings().v = 3` (alte deutsche Ergebnisse werden neu berechnet).
@@ -221,6 +221,23 @@ nicht zu leicht eingestuft werden – deshalb „kombiniert“ (schwierigere aus
   `body.tool-active` / `data-mode` → Schilder ohne Tipps; Kurzergebnis `#mobile-sum`; Menü `#mobile-more`; Popup
   „Eigene Stelle“ mit `className: "sheet"` = Blatt unten; Profil: „m ü. M.“ oben, Tooltip zweizeilig; Handy-Texte über
   `touchText`. Desktop unverändert. Prüfskript-Muster: Playwright `devices['iPhone 13']`, `page.touchscreen.tap`.
+- Prüfung Desktop + Handy 28.12.2026 → behoben: deutsche Reste („Talenge“, „Ausleitung“) und Ausleitungs-Erkennung auf englische
+  Pegel-Notizen umgestellt (`/residual-flow|diversion/` in `ui/flow.ts` – nach Übersetzungen Text-Regex prüfen!); Handy-Kurzergebnis
+  beobachtet `#res-title`; Esri-Bildinfo mit Zeitlimit (`timedFetch` 12/15 s in imagery.ts, Kopfzeile „capture date unavailable“);
+  Orthofoto-Kacheln mit Zeitlimit, erste Runde ohne Antwort → „… not reachable“; Handy quer (`max-height: 500px`) Profil eingeklappt
+  ohne die gespeicherte Wahl zu ändern; Strecken-Popup am Handy als Blatt; „Save spots“ = immer Datei `my-spots-…json` (nie Upload);
+  Ortssuche mit „Searching …“ + 15 s; `#mode-help` am Handy über `touchText`; `#panel > * { flex-shrink: 0 }` (Statuszeile lief über);
+  Einheiten in der Tour-Liste mit geschütztem Leerzeichen; Tippflächen ≥ 32 px für kleine Links; CSV/GeoJSON-Knöpfe mit Erklärung.
+- Nutzer 28.12.2026 (2): App heißt **„Trail to River“** (Titel, GPX `creator`, Bericht; interne Schlüssel `packraft.*` bleiben).
+  Rückfragen nie mit `confirm()`/`prompt()` (Knöpfe in Browsersprache, z. B. „Abbrechen“) → `askConfirm`/`askText` in
+  `src/ui/dialog.ts`; e2e bestätigt sie per `AUTO_OK` und meldet jeden Browser-Dialog als Fehler. Höhenprofil am oberen Rand
+  ziehbar (`#profile-resize`, je Ansicht `packraft.profileHeight.d`/`.m`, Doppelklick = Standard, Profil ≥ 140 px, Karte ≥ 140 px).
+- Nutzer 28.12.2026 (3): **Markenkit** umgesetzt – Farben als CSS-Variablen in `style.css` (`--accent` Tanne #34432F, `--river`
+  Gletscherblau #6496A3, `--river-ink` #46727E für Flächen mit weißer Schrift, `--foot` Tanne; dunkel: Grund #1b211e, Akzent
+  #6E9FAB, Zu Fuß Flechte #DDE0CC), Schrift „Avenir Next“. Logo einzeilig inline in `index.html` (`.logo`, Farben über
+  `--logo-*`), Zeichen für den Bericht in `src/logo.ts`, Icons in `public/` (favicon.svg = Kleinzeichnung, app-icon.svg,
+  apple-touch-icon/icon-192/512.png, manifest.webmanifest). **Kartenfarben unverändert** (Gefälle-Farben, Verbindungsweg grün,
+  Marker) – Sichtbarkeit auf dem Luftbild.
 - Schritt 4 (02.12.2026): **feinere Höhenmodelle** je Region (`src/demSources.ts`, `fineSourceFor`): 3DEP, swissALTI3D, ArcticDEM
   (Oberflächenmodell → nur baumlose Gebiete; Oulankajoki/Wald verworfen). Flusslauf-Nachziehen und Zeltplatz-Filter ohne feine
   Modelle (`compositeTileLoader(..., fine=false)`, sonst zu viele Kacheln). Analyse-Zoom 14 in diesen Regionen, Querprofile auf

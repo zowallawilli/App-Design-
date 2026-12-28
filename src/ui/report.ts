@@ -11,6 +11,7 @@ import { NOTE_FIELDS, cleanNotes, type Notes } from "../notes";
 import { $, current, escapeHtml as esc, fmtDate, fmtKm, map, setCurrent, setStatus, trip, wwLabels } from "../main";
 import { hazards } from "./places";
 import { ownOnRoute } from "./ownPlaces";
+import { LOGO_MARK_SVG } from "../logo";
 import { fmtElev, fmtH } from "./tour";
 import { valueText } from "./flow";
 
@@ -112,7 +113,7 @@ export async function buildReport(withMap = true): Promise<string> {
   const free = wwLabels.filter((l) => l.show);
   const img = withMap ? await overviewImage() : null;
   const today = new Date().toISOString().slice(0, 10);
-  return `<header class="rp-head"><h1>Packraft trip</h1><p>${trip.length} section${trip.length === 1 ? "" : "s"} · total ${fmtKm(sumKm)}${sumH ? ` · on foot ~${fmtH(sumH)}` : ""} · created ${fmtDate(today)} with Packraft Planner</p></header>` +
+  return `<header class="rp-head"><span class="rp-logo">${LOGO_MARK_SVG}</span><h1>Packraft trip</h1><p>${trip.length} section${trip.length === 1 ? "" : "s"} · total ${fmtKm(sumKm)}${sumH ? ` · on foot ~${fmtH(sumH)}` : ""} · created ${fmtDate(today)} with Trail to River</p></header>` +
     (img ? `<img class="rp-map" src="${img}" alt="Trip overview map">` : "") +
     parts.join("") +
     (free.length ? `<section class="rp-item"><h3>All my spots</h3><ul class="rp-list">${free.map((l) => `<li>${esc(labelText(l))}${l.note ? ` – ${esc(l.note)}` : ""} – ${gm(l.p)}</li>`).join("")}</ul></section>` : "") +

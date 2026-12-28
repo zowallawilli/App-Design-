@@ -82,6 +82,8 @@ export function initMobileBar(getMode: () => string, map: maplibregl.Map) {
   mo3.observe($("results"), { attributes: true, attributeFilter: ["hidden"] });
   mo3.observe($("stats"), { childList: true });
   mo3.observe($("route-warn"), { attributes: true, attributeFilter: ["hidden"] });
+  // Flussname kommt oft erst nach dem Ergebnis (tribs.ts) – sonst stand bis zum Pegel-Laden „Your section“ (Prüfung 28.12.2026)
+  mo3.observe($("res-title"), { childList: true, characterData: true, subtree: true });
   $("mobile-sum-go").addEventListener("click", () => $("results").scrollIntoView({ behavior: "smooth", block: "start" }));
 
   // Fadenkreuz + „Hier setzen“: Karte unter den Punkt schieben statt mit dem Finger zu zielen (Finger verdeckt die Stelle)

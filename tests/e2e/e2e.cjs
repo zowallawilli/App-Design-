@@ -12,6 +12,8 @@ const results = [];
 const check = (name, ok, info = '') => { results.push([ok ? 'OK ' : 'FEHLER', name, info]); };
 /** Prüfungen, die wegen einer hakenden externen Quelle einmal wiederholt wurden (werden am Ende genannt) */
 const retried = [];
+// eigene Rückfragen (ui/dialog.ts) bestätigen wie früher d.accept(); erst prüfen, dass kein Browser-Dialog mehr kommt
+const AUTO_OK = () => setInterval(() => { const b = document.querySelector('dialog.app-dialog[open] [data-ok]'); if (b) b.click(); }, 100);
 (async () => {
   const proxy = process.env.HTTPS_PROXY;
   const browser = await chromium.launch({ proxy: proxy ? { server: proxy, bypass: 'localhost,127.0.0.1' } : undefined, args: ['--ignore-certificate-errors'] });
@@ -19,7 +21,9 @@ const retried = [];
   const page = await ctx.newPage();
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
-  page.on('dialog', (d) => d.accept()); // Rückfragen (Tour löschen) bestätigen
+  const nativeDialogs = [];
+  page.on('dialog', (d) => { nativeDialogs.push(d.message().slice(0, 40)); d.accept(); }); // darf nicht mehr vorkommen
+  await ctx.addInitScript(AUTO_OK);
   page.on('console', m => { if (m.type() === 'error' && !/Failed to load resource|tile|Access to fetch/i.test(m.text())) errors.push(m.text().slice(0, 150)); });
   await page.route(/overpass/, r => osmMode === 'ok' ? r.fulfill({ status: 200, contentType: 'application/json', body: mock, headers: { 'access-control-allow-origin': '*' } }) : r.abort());
   await page.route(/nominatim/, r => r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify([{ display_name: 'Bovec, Slowenien', lon: '13.552', lat: '46.338' }]) }));
@@ -56,6 +60,14 @@ const retried = [];
   check('Ballast entfernt: kein NVE-/GitHub-Schlüssel, keine Engstellen-/Schwallstellen-Option, ein GPX-Knopf', !(await page.isVisible('#nve-key')) && !(await page.isVisible('#gh-token')) && !(await page.isVisible('#opt-width')) && !(await page.isVisible('#opt-ww')) && (await page.locator('#tour-gpx, #tour-gpx-bottom').count()) === 0 && (await page.locator('#exp-gpx').count()) === 1);
   check('Referenz: Ergebnis mit OSM + Sentinel-2', await resultsVisible() && /OpenStreetMap/.test(await stat('River line')) && /Sentinel-2/.test(await stat('River line')), `${await stat('River line')} · ${await stat('Length')} · ${await stat('Avg. gradient')} · Literatur: ${await stat('Guidebook')} · Status: ${await status()}`);
   check('Referenz: Name', (await page.textContent('#res-title')).includes('Na Logu'), await page.textContent('#res-title'));
+  {
+    // Prüfung 28.12.2026: Strecken-Popup und Kennzahlen ohne deutsche Reste („Talenge“)
+    const more = await page.textContent('#stats-more');
+    const mid = await page.evaluate(() => { const f = window.__map.queryRenderedFeatures({ layers: ['section-hit'] })[0]; const c = f?.geometry?.coordinates; return c ? c[Math.floor(c.length / 2)] : null; });
+    let pop = '';
+    if (mid) { await clickLL(mid); pop = (await page.locator('.maplibregl-popup').first().textContent().catch(() => '')) || ''; await page.keyboard.press('Escape'); await page.evaluate(() => document.querySelectorAll('.maplibregl-popup').forEach((p) => p.remove())); }
+    check('Kennzahlen + Strecken-Popup englisch (Confined valley, keine „Talenge“)', /Confined valley/.test(more) && /m\/km/.test(pop) && !/Talenge/.test(more + pop), `${pop.slice(0, 80)}`);
+  }
   check('Schwallstellen-Erkennung standardmäßig aus (experimentell), Eigene Stellen + OSM-Abschnitt da', !(await page.isChecked('#opt-ww')) && !(await page.isVisible('#ww-section')) && await page.isVisible('#osm-list') && (await page.locator('.ww-marker').count()) === 0, (await page.textContent('#osm-list')).replace(/\s+/g, ' ').slice(0, 100));
 
   // 2 Parameter ändern → neu rechnen
@@ -158,7 +170,7 @@ const retried = [];
 
   // 11 Reset + Parameter ändern darf nichts anzeigen
   await page.$eval('#load-preset', (b) => b.click()); await waitIdle();
-  await page.click('#reset');
+  await page.click('#reset'); await page.waitForTimeout(400);
   await page.selectOption('#opt-seg', '250'); await page.waitForTimeout(2500);
   await page.selectOption('#opt-seg', '500');
   check('Reset: Parameter ändern zeigt nichts', !(await resultsVisible()));
@@ -345,7 +357,7 @@ const retried = [];
     const ownTxt = (await page.textContent('#own-list')).replace(/\s+/g, ' ');
     check('Erkennung aus: kein Schwallstellen-Abschnitt, eigene Stelle bleibt in Liste und Karte', !(await page.isVisible('#ww-section')) && (await page.locator('.ww-marker').count()) === 0 && /Rapid/.test(ownTxt) && (await page.locator('.own-marker').count()) >= 1, ownTxt.slice(0, 120));
     // weltweit ohne Analyse: Stelle setzen, verschieben, löschen
-    await page.click('#reset');
+    await page.click('#reset'); await page.waitForTimeout(400);
     await view([69.5, 39.0], 12); // Zentralasien, kein Orthofoto
     const n0 = await page.locator('.own-marker').count();
     await page.click('#own-btn');
@@ -405,7 +417,7 @@ const retried = [];
   await clickLL([9.1754, 61.7042]); await clickLL([9.3016, 61.7517]);
   await page.waitForTimeout(300);
   const midBusy = await page.evaluate(() => document.body.classList.contains('busy'));
-  await page.click('#reset');
+  await page.click('#reset'); await page.waitForTimeout(400);
   await page.click('[data-mode="route"]');
   await clickLL([9.1754, 61.7042]); await clickLL([9.3016, 61.7517]); await waitIdle();
   check('Zurücksetzen während Berechnung, danach neue Messung', midBusy && await resultsVisible(), `busy mittendrin: ${midBusy} · ${await stat('Length')} · ${await status()}`);
@@ -437,6 +449,22 @@ const retried = [];
     if (ext !== 'csv' && (await page.locator('#ww-list .ww-id').count()) > 0) check(`Export ${ext} enthält Schwallstellen`, /Rapid|rapid/.test(txt));
   }
 
+  {
+    // Profilhöhe ziehen (Nutzer 28.12.2026): 120 px nach oben → höher, Doppelklick → Standard
+    const h0 = await page.evaluate(() => document.querySelector('#profile-wrap').offsetHeight);
+    const g = await page.locator('#profile-resize').boundingBox();
+    const x = g.x + g.width * 0.22 + 20, y = g.y + g.height / 2;
+    await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x, y - 60); await page.mouse.move(x, y - 120); await page.mouse.up();
+    await page.waitForTimeout(300);
+    const h1 = await page.evaluate(() => document.querySelector('#profile-wrap').offsetHeight);
+    const saved = await page.evaluate(() => localStorage.getItem('packraft.profileHeight.d'));
+    const svgH = await page.evaluate(() => document.querySelector('#profile svg')?.getAttribute('height'));
+    const g2 = await page.locator('#profile-resize').boundingBox(); // Griff ist mit dem Profil nach oben gewandert
+    await page.mouse.dblclick(x, g2.y + g2.height / 2); await page.waitForTimeout(300);
+    const h2 = await page.evaluate(() => document.querySelector('#profile-wrap').offsetHeight);
+    if (h2 !== h0) await page.evaluate(() => { localStorage.removeItem('packraft.profileHeight.d'); document.querySelector('#profile-wrap').style.removeProperty('height'); window.__map.resize(); }); // Folgeprüfungen mit Standardhöhe
+    check('Höhenprofil per Ziehen vergrößern, Doppelklick = Standard', h1 >= h0 + 100 && saved === String(h1) && Number(svgH) > h0 && h2 === h0, `${h0} → ${h1} (svg ${svgH}) → ${h2}`);
+  }
   check('Teilen-Knopf sichtbar, Quellen eingeklappt', await page.isVisible('#exp-share') && !(await page.isVisible('#ww-meta')) && !(await page.isVisible('#stats-more')));
   {
     const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#exp-gpx')]);
@@ -479,7 +507,7 @@ const retried = [];
 
   // 16b Tour: Nebenfluss anklicken, Verbindungsweg, Tour-GPX, Zurücksetzen löscht alles
   {
-    await page.click('#reset');
+    await page.click('#reset'); await page.waitForTimeout(400);
     await page.$eval('#preset', (el, v) => { el.value = v; el.dispatchEvent(new Event('change')); }, 'koritnica'); await page.$eval('#load-preset', (b) => b.click()); await waitIdle();
     await page.waitForFunction(() => window.__map.getSource('tribs').serialize().data.features?.length > 0, null, { timeout: 60000 }).catch(() => {});
     const trib = await page.evaluate(() => { const f = window.__map.getSource('tribs').serialize().data.features; if (!f?.length) return null; const l = f[0].geometry.coordinates; return { name: f[0].properties.name, p: l[Math.floor(l.length / 2)] }; });
@@ -526,8 +554,9 @@ const retried = [];
     const link = await page.inputValue('#share-link-out');
     const nItems = await page.locator('#tour-list > li').count();
     const ctx2 = await browser.newContext({ viewport: { width: 1400, height: 900 } });
+    await ctx2.addInitScript(AUTO_OK);
     const p2 = await ctx2.newPage();
-    p2.on('dialog', (d) => d.accept());
+    p2.on('dialog', (d) => { nativeDialogs.push(d.message().slice(0, 40)); d.accept(); });
     p2.on('pageerror', (e) => errors.push('Link-Seite: ' + e.message));
     await p2.goto(link.replace(/^https?:\/\/[^/]+/, 'http://localhost:5173'));
     await p2.waitForFunction(() => window.__map && window.__map.loaded());
@@ -553,12 +582,12 @@ const retried = [];
     check('Neuladen: ganze Tour wiederhergestellt (Flüsse neu analysiert, Verbindungsweg)', (await page.locator('#tour-list > li').count()) === 3 && /Koritnica/.test(t3) && /Hike route/.test(t3) && (await page.locator('.trip-tag').count()) >= 2, `${await page.textContent('#status')} · ${t3.slice(0, 160)}`);
     await page.locator('#tour-list > li').first().locator('.tour-item').click(); await page.waitForTimeout(800);
     const back = await page.isVisible('#results') && /Koritnica/.test(await page.textContent('#res-title'));
-    await page.click('#reset');
+    await page.click('#reset'); await page.waitForTimeout(600); // eigene Rückfrage wird nach ≤ 100 ms bestätigt
     const ownLeft = await page.locator('.own-marker').count();
     check('Abschnitt wieder anzeigen; Zurücksetzen leert alles (Tour + eigene Stellen)', back && !(await page.isVisible('#tour-panel')) && ownLeft === 0 && !(await page.isVisible('#own-panel')), `eigene Stellen übrig: ${ownLeft}`);
     await page.click('#undo'); await page.waitForTimeout(1500);
     check('↶ nach Zurücksetzen stellt Tour und eigene Stellen wieder her', (await page.locator('#tour-list > li').count()) === 3, `${await page.locator('#tour-list > li').count()} Abschnitte`);
-    await page.click('#reset');
+    await page.click('#reset'); await page.waitForTimeout(400);
     // Favorit abrufen → neu analysiert, an die (leere) Tour gehängt; ✕ löscht ihn
     const favKeep = (await page.locator('#fav-list .fav-load').count()) === 1;
     await page.locator('#fav-list .fav-load').first().click(); await waitIdle();
@@ -567,7 +596,7 @@ const retried = [];
     check('Favoriten: bleiben nach Neuladen/Zurücksetzen, Abruf analysiert und hängt an die Tour', favKeep && (await page.locator('#tour-list > li').count()) === 1 && /Koritnica/.test(t4) && (await resultsVisible()) && star === '★', `${t4.slice(0, 80)} · ${star}`);
     await page.locator('#fav-list .fav-del').first().click(); await page.waitForTimeout(300);
     check('Favoriten: ✕ löscht, ☆ im Ergebnis wieder leer', (await page.locator('#fav-list .fav-load').count()) === 0 && (await page.textContent('#fav-toggle')) === '☆');
-    await page.click('#reset');
+    await page.click('#reset'); await page.waitForTimeout(400);
   }
 
   // 17 Kartenwechsel + 3D
@@ -600,6 +629,7 @@ const retried = [];
   check('Hinweis beim ersten Öffnen (Planungshilfe), nach „Verstanden“ nicht mehr', hintShown && !(await page.isVisible('#first-hint')));
   check('Keine JS-Fehler', errors.length === 0, errors.join(' | '));
   for (const r of results) console.log(r.join('  '));
+  check('Rückfragen im eigenen englischen Fenster (kein Browser-Dialog mit „Abbrechen“)', nativeDialogs.length === 0, nativeDialogs.join(' | '));
   if (retried.length) console.log('WIEDERHOLT (externe Quelle hakte, beim 2. Versuch geprüft):', retried.join(', '));
   console.log('Dauer', Math.round((Date.now() - t0) / 1000), 's');
   await browser.close();

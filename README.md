@@ -1,4 +1,4 @@
-# Packraft-Planer – Prototyp Phase 1
+# Trail to River (früher „Packraft-Planer“) – Prototyp Phase 1
 
 Webanwendung zur **Gefälleanalyse von Flussabschnitten** für die Packrafting-Tourenplanung.
 Ein- und Ausstieg werden auf der Karte gesetzt, der Flusslauf dazwischen wird automatisch aus
