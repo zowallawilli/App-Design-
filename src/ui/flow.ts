@@ -2,8 +2,8 @@
 
 import { type Analysis } from "../analysis";
 import { imageryAlong } from "../imagery";
-import { riverCell, seriesFor, officialGauges } from "../discharge";
-import { riversInBbox, glacierAreaNearLines } from "../vectorWater";
+import { officialGauges } from "../discharge";
+import { riversInBbox, glacierAreaNearLines, riverNameAt, riverNamesAlong } from "../vectorWater";
 import { catchmentFromRivers, type Catchment } from "../catchment";
 import { matchGauge, type Gauge, type Reading, TIROL_ARCHIVE_START, hasHistory } from "../gauges";
 import { type Glacier, type Basin, regimeOf, assess, captureNote } from "../weather";
@@ -32,10 +32,7 @@ export async function loadFlowInfo(a: Analysis, _id: number) {
   const line = a.profile.map((p) => p.p);
   let info: FlowInfo;
   try {
-    // GloFAS-Modell nur noch intern: hilft beim Auswählen des richtigen Pegels (gleicher Fluss,
-    // kein Seitenbach) – angezeigt wird es nicht, dafür ist es zu ungenau.
-    const [imagery, cell] = await Promise.all([withTimeout(imageryAlong(pts), 45000, [] as Awaited<ReturnType<typeof imageryAlong>>), withTimeout(riverCell(line), 15000, null)]);
-    const series = cell ? await withTimeout(seriesFor(cell), 15000, null) : null;
+    const [imagery, names] = await Promise.all([withTimeout(imageryAlong(pts), 45000, [] as Awaited<ReturnType<typeof imageryAlong>>), withTimeout(riverNamesAlong(line), 20000, [] as string[])]);
     const dates = [...new Set(imagery.map((im) => im.date))];
     const today = new Date().toISOString().slice(0, 10);
     // Wetter im Einzugsgebiet oberhalb des Einstiegs: Fluss + Zubringer flussaufwärts verfolgen
@@ -47,14 +44,13 @@ export async function loadFlowInfo(a: Analysis, _id: number) {
     // Wetterabfrage eingefroren (Nutzer 26.11.2026): Hinweise nur aus Jahreszeit, Aufnahmedatum und Regime.
     // (Einzugsgebiet-Anzeige auf Nutzerwunsch 27.11.2026 entfernt – Regime grob aus Gletschern und Höhe oberhalb.)
     const [{ match: gauge0, errors: gaugeErrors }, iceKm2, maxElev] = await Promise.all([
-      withTimeout(matchGauge(line, series, dates, fetch, catchment.fallback ? undefined : catchment.river).catch((e) => ({ match: null, errors: [String(e)] })), 30000, { match: null, errors: ["gauge query: timeout (30 s)"] }),
+      withTimeout(matchGauge(line, dates, { rivers: names, riverAt: riverNameAt }).catch((e) => ({ match: null, errors: [String(e)] })), 30000, { match: null, errors: ["gauge query: timeout (30 s)"] }),
       // nur Gletscher an den flussaufwärts verfolgten Flussläufen (nicht im Umkreis – sonst zählen Nachbartäler mit)
       catchment.fallback ? Promise.resolve(0) : withTimeout(glacierAreaNearLines([...catchment.lines, line.slice(0, 1)], 5), 15000, undefined),
       withTimeout(catchmentMaxElevation(line, catchment), 15000, undefined),
     ]);
     // Pegel nur mit gemessenem Wert am selben Fluss – keine Schätzungen aus Nachbarpegeln
-    const sameRiver = (r?: string) => !r || !catchment.river || catchment.fallback || norm(r) === norm(catchment.river) || norm(r).includes(norm(catchment.river)) || norm(catchment.river).includes(norm(r));
-    const gauge = gauge0 && !gauge0.gauge.estimate && !(gauge0.unverified && !sameRiver(gauge0.gauge.river)) ? gauge0 : null;
+    const gauge = gauge0 && !gauge0.gauge.estimate ? gauge0 : null;
     // Gletschereinfluss: Stammdaten des Pegels (Tirol: vergletscherter Anteil), sonst Gletscher im Gebiet
     const pct = gauge?.gauge.glacierPct ?? gauge?.others.find((o) => o.glacierPct !== undefined)?.glacierPct;
     const glacier: Glacier = pct !== undefined
@@ -224,7 +220,7 @@ export function renderFlowInfo() {
   const cal = gm
     ? `<p class="hint"><b>Official gauge:</b> <a href="${gm.gauge.url}" target="_blank" rel="noopener">${esc(gm.gauge.name)}</a>${gm.gauge.river ? ` (${esc(gm.gauge.river)})` : ""} · ${PROVIDER_LABEL[gm.gauge.provider]} · ${gm.gauge.distanceKm < 0.1 ? "on the route" : `${gm.gauge.distanceKm.toFixed(1)} km from the line`}` +
       `${gm.gauge.note ? ` · ${esc(gm.gauge.note)}` : ""}.` +
-      (gm.unverified ? ` <span class="stale">river assignment unverified (comparison data unavailable) – check the river name.</span>` : "") +
+      (gm.unverified ? ` <span class="stale">river assignment unverified (river name unknown) – check the river name.</span>` : "") +
       (!gm.latest ? " This gauge publishes no flow (only the water level class) – for the power rating please enter your own value." : "") +
       `${gm.others.length ? ` Other gauges on the route: ${gm.others.map((o, i) => `<a href="${o.url}" target="_blank" rel="noopener">${esc(o.name)}</a>${o.river && o.river !== gm.gauge.river ? ` (${esc(o.river)})` : ""} ${valueText(o, gm.othersLatest[i])}`).join(", ")}.` : ""}</p>`
     : `<p class="hint">No official gauge with flow found on this route. The water level can then only be roughly estimated from season and regime (“Notes”).</p>`;

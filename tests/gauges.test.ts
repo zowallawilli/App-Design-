@@ -1,53 +1,69 @@
 import { describe, expect, it } from "vitest";
-import { matchGauge, titleCase, TIROL_MIRROR, resetGaugeCache } from "../src/gauges";
+import { matchGauge, sameRiverName, titleCase, TIROL_MIRROR, resetGaugeCache } from "../src/gauges";
 import { officialGauges } from "../src/discharge";
 
 const SMHI = "https://opendata-download-hydroobs.smhi.se/api/version/1.0/parameter/1";
 const days = (n: number) => Array.from({ length: n }, (_, i) => new Date(Date.now() - (n - i) * 864e5).toISOString().slice(0, 10));
 
-/** Fake-SMHI: Station 1 = Bach (0,3 m³/s), Station 2 = Fluss (~50 m³/s, folgt dem Modell) */
-function fakeFetch(model: Map<string, number>): typeof fetch {
-  return (async (url: string) => {
-    const ok = (body: unknown, text = false) => new Response(text ? (body as string) : JSON.stringify(body), { status: 200 });
-    if (url === `${SMHI}.json`)
-      return ok({
-        station: [
-          { key: "1", name: "LISJÖBÄCKEN", latitude: 60.0005, longitude: 13.1, active: true, catchmentName: "KLARÄLVEN" },
-          { key: "2", name: "EDSFORSEN", latitude: 60.001, longitude: 13.1, active: true, catchmentName: "KLARÄLVEN" },
-        ],
-      });
-    const m = /station\/(\d)\/period\/(latest-day\/data\.json|corrected-archive\/data\.csv)/.exec(url);
-    if (!m) return new Response("", { status: 404 });
-    const st = m[1];
-    if (m[2].startsWith("latest")) return ok({ value: [{ date: Date.now(), value: st === "1" ? 0.3 : 52 }] });
-    const lines = [...model].map(([d, q], i) => `${d};${st === "1" ? (0.3 + (i % 3) * 0.01).toFixed(2) : (q * 1.3).toFixed(1)};G;;`);
-    lines.push("2019-09-08;61.5;G;;");
-    return ok(`Datum;Vattenföring;Kvalitet\n${lines.join("\n")}`, true);
-  }) as unknown as typeof fetch;
-}
+/** Fake-SMHI: Station 1 = Bach, Station 2 = Fluss; der Dienst nennt bei beiden nur das Einzugsgebiet */
+const smhiFetch = (async (url: string) => {
+  const ok = (body: unknown, text = false) => new Response(text ? (body as string) : JSON.stringify(body), { status: 200 });
+  if (url === `${SMHI}.json`)
+    return ok({
+      station: [
+        { key: "1", name: "LISJÖBÄCKEN", latitude: 60.0005, longitude: 13.101, active: true, catchmentName: "KLARÄLVEN" },
+        { key: "2", name: "EDSFORSEN", latitude: 60.001, longitude: 13.105, active: true, catchmentName: "KLARÄLVEN" },
+      ],
+    });
+  const m = /station\/(\d)\/period\/(latest-day\/data\.json|corrected-archive\/data\.csv)/.exec(url);
+  if (!m) return new Response("", { status: 404 });
+  if (m[2].startsWith("latest")) return ok({ value: [{ date: Date.now(), value: m[1] === "1" ? 0.3 : 52 }] });
+  return ok(`Datum;Vattenföring;Kvalitet\n2019-09-08;${m[1] === "1" ? 0.4 : 61.5};G;;`, true);
+}) as unknown as typeof fetch;
+const klar: [number, number][] = Array.from({ length: 41 }, (_, i) => [13.1, 59.99 + i * 0.0005]);
+const osmKlar = async (p: [number, number]) => (p[0] > 13.103 ? "Klarälven" : "Lisjöbäcken");
 
 describe("Pegel", () => {
   it("Namen Unicode-sicher in Titelschreibweise", () => {
     expect(titleCase("LISJÖBÄCKEN ÖVRE")).toBe("Lisjöbäcken Övre");
   });
 
-  it("wählt den Pegel am Fluss (passt zum Modell), nicht den Bach daneben", async () => {
-    const t = days(40);
-    const model = new Map(t.map((d, i) => [d, 30 + 10 * Math.sin(i / 4)]));
-    const series = { time: [...model.keys()], q: [...model.values()] };
-    const line: [number, number][] = [[13.1, 59.99], [13.1, 60.0], [13.1, 60.01]];
-    const { match } = await matchGauge(line, series, ["2019-09-08"], fakeFetch(model));
+  it("wählt den Pegel am Fluss (OSM-Name an der Station), nicht den näheren Bach", async () => {
+    resetGaugeCache();
+    const { match } = await matchGauge(klar, ["2019-09-08"], { rivers: ["Klarälven"], riverAt: osmKlar, fetchFn: smhiFetch });
     expect(match?.gauge.name).toBe("Edsforsen");
-    expect(match?.factor).toBeCloseTo(1.3, 1); // Modell 30 % zu niedrig
-    expect(match?.correlation).toBeGreaterThan(0.99);
+    expect(match?.gauge.river).toBe("Klarälven");
+    expect(match?.others).toEqual([]); // der Bach erscheint auch nicht als weiterer Pegel
+    expect(match?.unverified).toBe(false);
     expect(match?.onDates.get("2019-09-08")).toBe(61.5); // gemessen am Aufnahmetag
     expect(match?.latest?.q).toBe(52);
   });
 
-  it("kein Pegel weiter als 1,5 km von der Linie", async () => {
-    const model = new Map(days(20).map((d) => [d, 10]));
-    const { match } = await matchGauge([[14.0, 61.0], [14.01, 61.0]], { time: [...model.keys()], q: [...model.values()] }, [], fakeFetch(model));
+  it("SMHI: Einzugsgebiet zählt nicht als Flussname", async () => {
+    resetGaugeCache();
+    const { match, errors } = await matchGauge(klar, [], { rivers: ["Klarälven"], riverAt: async () => "Lisjöbäcken", fetchFn: smhiFetch });
     expect(match).toBeNull();
+    expect(errors.join()).toContain("another river");
+  });
+
+  it("ohne Flussnamen: nächster Pegel, als ungeprüft markiert", async () => {
+    resetGaugeCache();
+    const { match } = await matchGauge(klar, [], { riverAt: osmKlar, fetchFn: smhiFetch });
+    expect(match?.gauge.name).toBe("Lisjöbäcken");
+    expect(match?.unverified).toBe(true);
+  });
+
+  it("kein Pegel weiter als 1,5 km von der Linie", async () => {
+    resetGaugeCache();
+    const { match } = await matchGauge([[14.0, 61.0], [14.01, 61.0]], [], { fetchFn: smhiFetch });
+    expect(match).toBeNull();
+  });
+
+  it("zweisprachige Flussnamen", () => {
+    expect(sameRiverName("Eisack - Isarco", "Eisack")).toBe(true);
+    expect(sameRiverName("L'Ubaye", "Ubaye")).toBe(true);
+    expect(sameRiverName("Inn", "Innbach")).toBe(false);
+    expect(sameRiverName(undefined, undefined)).toBe(false);
   });
 });
 
@@ -59,15 +75,12 @@ describe("Pegel Tirol (Spiegel)", () => {
       { id: "201319", name: "Imst (Bahnhof)", river: "Inn", lat: 47.1437, lon: 10.5528, q: null, time: null, dayMean: null, nnq: 2.44, nqt: 16.2, hhq: 1085, level: "niedrig" },
     ],
   };
-  const f = (async (url: string) =>
-    url === TIROL_MIRROR ? new Response(JSON.stringify(mirror), { status: 200 }) : new Response("", { status: 404 })) as unknown as typeof fetch;
 
-  it("nimmt den gemessenen Pegel an der Strecke, auch wenn das Modell 10× daneben liegt", async () => {
+  it("Sanna: Pegel Bruggen (Sanna), nicht der näher gelegene Pegel am Inn", async () => {
     resetGaugeCache();
-    const t = days(10);
-    const model = { time: t, q: t.map(() => 49) };
-    const line: [number, number][] = [[10.54, 47.14], [10.5628, 47.1434]];
-    const { match } = await matchGauge(line, model, [], f);
+    const st = [{ ...mirror.stations[0], lon: 10.565 }, { ...mirror.stations[1], name: "Landeck Perjen", lon: 10.5629, lat: 47.1435, q: 11.7, time: "2026-11-25T12:00:00.000Z" }];
+    const g = (async (url: string) => new Response(JSON.stringify({ ...mirror, stations: st }), { status: url === TIROL_MIRROR ? 200 : 404 })) as unknown as typeof fetch;
+    const { match } = await matchGauge([[10.54, 47.14], [10.5628, 47.1434]], [], { rivers: ["Sanna"], fetchFn: g });
     expect(match?.gauge.name).toBe("Landeck Bruggen");
     expect(match?.latest?.q).toBe(4.872);
     expect(match?.gauge.note).toContain("NQT 3.4 m³/s");
@@ -75,8 +88,8 @@ describe("Pegel Tirol (Spiegel)", () => {
 
   it("Pegel ohne Abfluss (nur Wasserstandsklasse) wird angezeigt, wenn kein anderer da ist", async () => {
     resetGaugeCache();
-    const { match } = await matchGauge([[10.55, 47.1437], [10.553, 47.1437]], null, [], (async (url: string) =>
-      new Response(JSON.stringify({ ...mirror, stations: [mirror.stations[1]] }), { status: url === TIROL_MIRROR ? 200 : 404 })) as unknown as typeof fetch);
+    const { match } = await matchGauge([[10.55, 47.1437], [10.553, 47.1437]], [], { fetchFn: (async (url: string) =>
+      new Response(JSON.stringify({ ...mirror, stations: [mirror.stations[1]] }), { status: url === TIROL_MIRROR ? 200 : 404 })) as unknown as typeof fetch });
     expect(match?.gauge.name).toBe("Imst (Bahnhof)");
     expect(match?.latest).toBeNull();
     expect(match?.gauge.note).toContain("no flow published");
@@ -92,7 +105,7 @@ describe("Pegel Tirol (Spiegel)", () => {
 
 describe("Neue Quellen", () => {
   const days10 = days(12);
-  it("Tirol: Tageswerte aus dem Archiv → Verlauf und Eichfaktor", async () => {
+  it("Tirol: Tageswerte aus dem Archiv", async () => {
     resetGaugeCache();
     const st = { id: "202036", name: "Landeck Bruggen", river: "Sanna", lat: 47.14338, lon: 10.5628, area: 727, km: 0.1, alt: 775, q: 5, time: "2026-11-25T12:00:00.000Z", dayMean: 5, nnq: 1, nqt: 3, hhq: 491, level: "niedrig" };
     const arch = { dm: Object.fromEntries(days10.map((d, i) => [d, 4 + i * 0.5])), s: {} };
@@ -100,10 +113,7 @@ describe("Neue Quellen", () => {
       url === TIROL_MIRROR ? new Response(JSON.stringify({ fetched: "", stations: [st] }))
         : url.endsWith("/tirol-archiv/202036.json") ? new Response(JSON.stringify(arch))
         : new Response("", { status: 404 })) as unknown as typeof fetch;
-    const model = { time: days10, q: days10.map((_, i) => 40 + i * 5) };
-    const { match } = await matchGauge([[10.54, 47.14], [10.5628, 47.1434]], model, [days10[3]], f);
-    expect(match?.correlation).toBeGreaterThan(0.99);
-    expect(match?.factor).toBeCloseTo(0.1, 1);
+    const { match } = await matchGauge([[10.54, 47.14], [10.5628, 47.1434]], [days10[3]], { fetchFn: f });
     expect(match?.onDates.get(days10[3])).toBe(5.5);
   });
 
@@ -117,7 +127,7 @@ describe("Neue Quellen", () => {
       if (url.startsWith(`${H}/obs_elab`)) return new Response(JSON.stringify({ data: [{ date_obs_elab: "2019-07-01", resultat_obs_elab: 347 }] }));
       return new Response("", { status: 404 });
     }) as unknown as typeof fetch;
-    const { match } = await matchGauge([[5.949, 45.9], [5.951, 45.9]], null, ["2019-07-01"], f);
+    const { match } = await matchGauge([[5.949, 45.9], [5.951, 45.9]], ["2019-07-01"], { fetchFn: f });
     expect(match?.gauge.provider).toBe("HUBEAU");
     expect(match?.latest?.q).toBeCloseTo(2.23);
     expect(match?.onDates.get("2019-07-01")).toBeCloseTo(0.347);
@@ -137,7 +147,7 @@ describe("Neue Quellen", () => {
       if (url.startsWith(`${B}/timeseries?station_code=19850PG`)) return new Response(JSON.stringify(rows));
       return new Response("", { status: 404 });
     }) as unknown as typeof fetch;
-    const { match } = await matchGauge([[10.599, 46.64], [10.601, 46.64]], null, ["2019-07-05"], f);
+    const { match } = await matchGauge([[10.599, 46.64], [10.601, 46.64]], ["2019-07-05"], { fetchFn: f });
     expect(match?.gauge.provider).toBe("BZ");
     expect(match?.gauge.river).toBe("Etsch");
     expect(match?.latest).toEqual({ time: "2026-11-25T16:20:00+01:00", q: 39.8 });
@@ -164,20 +174,20 @@ describe("Pegel abseits der Strecke", () => {
       { uuid: "a", name: "Oben", water: "LAHN", lon: 7.97, q: 10 }, // ~2,1 km oberhalb
       { uuid: "b", name: "Unten", water: "LAHN", lon: 8.14, q: 20 }, // ~2,9 km unterhalb
     ]);
-    const { match } = await matchGauge(line, null, [], f);
+    const { match } = await matchGauge(line, [], { rivers: ["Lahn"], fetchFn: f });
     expect(match?.gauge.estimate?.method).toBe("zwischen");
     const L = 7.15, u = 2.14, d = 2.86, wd = (u + L / 2) / (u + L + d);
     expect(match?.latest?.q).toBeCloseTo(10 * (1 - wd) + 20 * wd, 0);
   });
 
-  it("einzelner Pegel abseits nur, wenn er zur Wassermenge des Modells passt", async () => {
+  it("einzelner Pegel abseits nur am gleichen Fluss", async () => {
     resetGaugeCache();
-    const t = days(12);
     const f = mk([{ uuid: "c", name: "Bach", water: "KLEINBACH", lon: 7.97, q: 0.4 }]);
-    const { match } = await matchGauge(line, { time: t, q: t.map(() => 30) }, [], f);
-    expect(match).toBeNull();
+    expect((await matchGauge(line, [], { rivers: ["Lahn"], fetchFn: f })).match).toBeNull();
     resetGaugeCache();
-    const { match: m2 } = await matchGauge(line, { time: t, q: t.map(() => 30) }, [], mk([{ uuid: "c", name: "Oben", water: "LAHN", lon: 7.97, q: 25 }]));
-    expect(m2?.gauge.note).toContain("above the put-in");
+    const g = mk([{ uuid: "c", name: "Oben", water: "LAHN", lon: 7.97, q: 25 }]);
+    expect((await matchGauge(line, [], { rivers: ["Lahn"], fetchFn: g })).match?.gauge.note).toContain("above the put-in");
+    resetGaugeCache();
+    expect((await matchGauge(line, [], { fetchFn: g })).match).toBeNull(); // Flussname unbekannt → kein Pegel abseits
   });
 });

@@ -682,100 +682,80 @@ export async function gaugesBeyondEnds(line: LngLat[], maxKm = 5, fetchFn: typeo
 export const hasHistory = (p: Provider) => p !== "PEGELONLINE" && p !== "BAFU" && p !== "ARSO";
 
 // ---------------------------------------------------------------------------
-// Passenden Pegel wählen und das Modell daran eichen
+// Passenden Pegel wählen
 
 export interface GaugeMatch {
   gauge: NearGauge;
   latest: Reading | null;
-  /** gemessen ÷ Modell (letzte 45 Tage); null, wenn nicht bestimmbar */
-  factor: number | null;
-  correlation: number | null;
   /** gemessene Tageswerte an gewünschten Tagen (z. B. Aufnahmetage) */
   onDates: Map<string, number>;
   /** weitere Pegel an der Strecke (zur Auswahl/Info) */
   others: NearGauge[];
-  /** Zuordnung zum Fluss ungeprüft: mehrere Pegel an verschiedenen Gewässern, aber keine Vergleichsdaten */
+  /** Zuordnung zum Fluss ungeprüft: Flussname der Strecke unbekannt (z. B. Bach ohne Namen neben einem großen Fluss) */
   unverified: boolean;
   /** aktuelle Werte der weiteren Pegel (gleiche Reihenfolge wie others) */
   othersLatest: (Reading | null)[];
 }
 
-const iso = (d: Date) => d.toISOString().slice(0, 10);
+/** SMHI und SYKE nennen das Haupteinzugsgebiet, nicht den Fluss am Pegel (Vindelälven steht unter „Umeälven“) */
+const BASIN_NAME = new Set<Provider>(["SMHI", "SYKE"]);
+/** Messstellen an Stollen, Kanälen, Ausleitungen messen nicht den Fluss selbst */
+const sideChannel = (g: Gauge) => /tunnel|canal|d[ée]rivation|galerie|restitution|usine|stollen|kanal|ausleitung|wehr\b|turbine/i.test(g.name);
+
+/** gleicher Fluss? Zweisprachige Namen („Eisack - Isarco“, „Soča / Isonzo“) gelten je Teil. */
+export function sameRiverName(a?: string, b?: string): boolean {
+  const parts = (n?: string) => (n ?? "").split(/\s*\/\s*|\s+[-–]\s+|\s*[(),;]\s*/).map(norm).filter(Boolean);
+  const pb = parts(b);
+  return parts(a).some((x) => pb.includes(x));
+}
+
+export interface MatchOptions {
+  /** Namen des Flusses entlang der Strecke (OSM); leer = unbekannt */
+  rivers?: string[];
+  /** OSM-Name des Gewässers an einem Punkt – ordnet Pegel zu, deren Anbieter keinen oder einen anderssprachigen Namen nennt */
+  riverAt?: (p: LngLat) => Promise<string | undefined>;
+  fetchFn?: typeof fetch;
+}
 
 /**
- * Pegel an der Strecke suchen und den zum Fluss passenden wählen: Bei mehreren Kandidaten
- * gewinnt der, dessen Tagesverlauf am besten zum Modellabfluss passt (gleicher Fluss);
- * Seitenbäche mit ganz anderer Wassermenge werden verworfen.
+ * Pegel an der Strecke suchen und den am gleichen Fluss wählen: Entscheidend ist der Flussname (Anbieter oder
+ * OSM an der Station), bei mehreren der nächste mit Messwert. Pegel an einem anderen Fluss werden verworfen,
+ * auch wenn sie nah an der Strecke stehen. (Bis 12/2026 entschied das GloFAS-Modell – an der Sanna falsch.)
  */
-export async function matchGauge(
-  line: LngLat[],
-  model: { time: string[]; q: (number | null)[] } | null,
-  dates: string[],
-  fetchFn: typeof fetch = fetch,
-  /** Name des Flusses (aus OSM) – Pegel am gleichen Gewässer gelten ohne Modellvergleich (Modell oft um ein Mehrfaches daneben) */
-  riverName?: string,
-): Promise<{ match: GaugeMatch | null; errors: string[] }> {
-  const sameName = (g: Gauge) => !!riverName && !!norm(g.river) && norm(g.river) === norm(riverName);
-  // Messstellen an Stollen, Kanälen, Ausleitungen messen nicht den Fluss selbst
-  const sideChannel = (g: Gauge) => /tunnel|canal|d[ée]rivation|galerie|restitution|usine|stollen|kanal|ausleitung|wehr\b|turbine/i.test(g.name);
-  let { gauges, errors } = await gaugesAlong(line, 1.5, fetchFn);
-  let virtual = false;
-  if (!gauges.length) {
-    // jenseits der Enden bis 5 km, Pegel am gleichen Fluss bis 8 km (Ubaye: Roche-Rousse 5,7 km unterhalb)
-    const b = await gaugesBeyondEnds(line, 8, fetchFn);
-    ({ gauges, virtual } = b);
-    if (!virtual) gauges = gauges.filter((g) => g.distanceKm <= 5 || (sameName(g) && !sideChannel(g)));
-    errors = [...errors, ...b.errors];
-    // einzelner Pegel abseits der Strecke nur, wenn das Modell zum Vergleich da ist
-    if (!virtual && !model) gauges = gauges.filter((g) => sameName(g) && !sideChannel(g));
-  }
-  if (!gauges.length) return { match: null, errors };
-  const to = iso(new Date(Date.now() - 864e5));
-  const from = iso(new Date(Date.now() - 45 * 864e5));
-  const modelAt = (d: string) => {
-    if (!model) return null;
-    const i = model.time.indexOf(d);
-    return i >= 0 ? model.q[i] : null;
+export async function matchGauge(line: LngLat[], dates: string[], opt: MatchOptions = {}): Promise<{ match: GaugeMatch | null; errors: string[] }> {
+  const { rivers = [], riverAt, fetchFn = fetch } = opt;
+  const isRiver = (name?: string) => rivers.some((r) => sameRiverName(r, name));
+  /** Flussname am Pegel klären: true = gleicher Fluss, false = anderer, null = unbekannt */
+  const resolve = async <T extends NearGauge>(g0: T): Promise<{ g: T; same: boolean | null }> => {
+    const g = BASIN_NAME.has(g0.provider) ? { ...g0, river: undefined } : g0;
+    if (isRiver(g.river)) return { g, same: true };
+    const osm = await riverAt?.([g.lon, g.lat]).catch(() => undefined);
+    const named = { ...g, river: g.river ?? osm };
+    if (!rivers.length || (!g.river && !osm)) return { g: named, same: null };
+    return { g: named, same: isRiver(osm) };
   };
-  type Cand = { g: NearGauge; r: number | null; factor: number | null; latest: Reading | null; score: number };
-  const cands: Cand[] = [];
-  for (const g of gauges.slice(0, 6)) {
-    try {
-      const [latest, recent] = await Promise.all([latestReading(g, fetchFn).catch(() => null), dailyValues(g, from, to, fetchFn).catch(() => new Map<string, number>())]);
-      const pairs: [number, number][] = [];
-      for (const [d, q] of recent) {
-        const m = modelAt(d);
-        if (m !== null && m > 0) pairs.push([q, m]);
-      }
-      let r: number | null = null, factor: number | null = null;
-      if (pairs.length >= 10) {
-        const n = pairs.length, mx = pairs.reduce((a, p) => a + p[0], 0) / n, my = pairs.reduce((a, p) => a + p[1], 0) / n;
-        let sxy = 0, sxx = 0, syy = 0;
-        for (const [x, y] of pairs) { sxy += (x - mx) * (y - my); sxx += (x - mx) ** 2; syy += (y - my) ** 2; }
-        r = sxy / Math.sqrt(sxx * syy || 1);
-        factor = mx / my;
-      } else if (latest && model) {
-        // ohne Historie: nur Größenordnung mit dem heutigen Modellwert vergleichen
-        const m = modelAt(latest.time.slice(0, 10)) ?? modelAt(to);
-        if (m && m > 0) factor = latest.q / m;
-      }
-      // Pegel direkt auf der Linie (< 300 m) gilt immer – das Modell kann für kleine Flüsse um
-      // ein Vielfaches danebenliegen (Oulankajoki: Modell 1–7 m³/s, gemessen 16–20 m³/s)
-      // gleicher Fluss: großzügiger (Modell oft um ein Mehrfaches daneben), aber nicht völlig andere Größenordnung (Stollen)
-      const nameOk = sameName(g) && !sideChannel(g) && (factor === null || (factor > 0.05 && factor < 20));
-      const plausible = g.distanceKm < 0.3 || virtual || nameOk || (factor === null ? g.distanceKm <= 1.5 : factor > 0.2 && factor < 5);
-      // Pegel ohne aktuellen Wert und ohne Historie (nur Wasserstandsklasse) nur notfalls wählen
-      const empty = !latest && !recent.size ? 2 : 0;
-      const score = (plausible ? 0 : 10) + empty + (sideChannel(g) ? 5 : 0) + (r === null ? 1 : 1 - r) + g.distanceKm / 5;
-      cands.push({ g, r, factor: plausible ? factor : null, latest, score });
-    } catch (e) {
-      errors.push(`${g.provider} ${g.name}: ${(e as Error).message}`);
-    }
+  let { gauges, errors } = await gaugesAlong(line, 1.5, fetchFn);
+  let list = await Promise.all(gauges.slice(0, 12).map(resolve));
+  let virtual = false;
+  if (!list.some((x) => x.same !== false)) {
+    // jenseits der Enden bis 8 km, nur am gleichen Fluss (Ubaye: Roche-Rousse 5,7 km unterhalb)
+    const b = await gaugesBeyondEnds(line, 8, fetchFn);
+    errors = [...errors, ...b.errors];
+    virtual = b.virtual;
+    const beyond = virtual ? b.gauges.map((g) => ({ g, same: null })) : (await Promise.all(b.gauges.map(resolve))).filter((x) => x.same === true && !sideChannel(x.g));
+    if (!beyond.length && list.length) errors.push(`gauge ${list[0].g.name} is on another river`);
+    list = beyond;
   }
-  if (!cands.length) return { match: null, errors };
+  list = list.filter((x) => x.same !== false).slice(0, 6);
+  if (!list.length) return { match: null, errors };
+  const cands = await Promise.all(list.map(async ({ g, same }) => {
+    const latest = await latestReading(g, fetchFn).catch(() => null);
+    // Pegel ohne aktuellen Wert (nur Wasserstandsklasse) und an Ausleitungen nur notfalls
+    return { g, latest, score: (same ? 0 : 3) + (latest ? 0 : 2) + (sideChannel(g) ? 5 : 0) + g.distanceKm / 5 };
+  }));
   cands.sort((a, b) => a.score - b.score);
   const best = cands[0];
-  if (best.score >= 10 && model) return { match: null, errors: [...errors, `gauge ${best.g.name} does not match the river (different flow volume)`] };
+  gauges = cands.map((c) => c.g);
   // gemessene Werte an den gewünschten Tagen (nur Anbieter mit Historie)
   const others = gauges.filter((g) => g !== best.g).slice(0, 4);
   const onDates = new Map<string, number>();
@@ -789,12 +769,10 @@ export async function matchGauge(
     match: {
       gauge: best.g,
       latest: best.latest,
-      factor: best.r === null || best.r >= 0.6 ? best.factor : null,
-      correlation: best.r,
       onDates,
       others,
-      unverified: !model && new Set(gauges.slice(0, 4).map((g) => (g.river ?? "").toLowerCase())).size > 1,
-      othersLatest: await Promise.all(others.map((g) => latestReading(g, fetchFn).catch(() => null))),
+      unverified: !rivers.length,
+      othersLatest: others.map((g) => cands.find((c) => c.g === g)?.latest ?? null),
     },
     errors,
   };

@@ -131,13 +131,17 @@ bei 44 % mehr als fünffach daneben (kleine Flüsse < 5 m³/s: 63 %). In Zeitrei
 viel wie am Aufnahmetag“ in 49 % der Fälle ±50 %, die Klasse niedrig/mittel/hoch in 44 % exakt; auch ein am Pegel
 geeichtes Modell lag an anderen Tagen nur zu 35 % innerhalb ±30 %. Gründe: Die Rasterzelle trifft oft einen
 anderen Fluss oder Hang, Kraftwerksausleitungen und Speicher fehlen. Eine solche Zahl würde mehr in die Irre
-führen als helfen. GloFAS wird nur noch intern genutzt, um bei mehreren Pegeln den am richtigen Fluss zu wählen.
+führen als helfen. Seit 28.12.2026 wird GloFAS **gar nicht mehr abgefragt** (Open-Meteo ist nur für nicht-kommerzielle Nutzung frei).
+
+**Welcher Pegel gehört zum Fluss?** Es zählt der Flussname: Name beim Anbieter oder – falls er fehlt, in anderer Sprache ist oder
+nur das Einzugsgebiet nennt (SMHI, SYKE) – der Name des nächsten OSM-Gewässers an der Station (≤ 250 m, `riverNameAt`). Die Namen
+der Strecke kommen aus denselben Vektorkacheln (`riverNamesAlong`). Pegel an einem anderen Fluss entfallen, auch als „weitere Pegel“.
+Vorher entschied das Modell – an der Sanna falsch: Es wählte Landeck Perjen (Inn, 11,7 m³/s) statt Landeck Bruggen (Sanna, 6,7 m³/s).
 
 **Stellen im Luftbild ansehen:** Mit ◀ ▶ springt die Karte nacheinander zu allen markierten Stellen
 (Gefahren- und Schwallstellen, Stufen, Schluchten) und zoomt so weit ins Luftbild, dass Blöcke und Stufen erkennbar sind.
 
-Grenzen: GloFAS ist ein Modell; für kleine Flüsse (< ~500 km² Einzugsgebiet) und nahe Mündungen
-kann der gewählte Rasterpunkt am falschen Fluss liegen (er wird auf der Karte blau angezeigt).
+Grenzen: Ist der Fluss in OSM ohne Namen, gilt der nächste Pegel bis 1,5 km neben der Strecke mit dem Hinweis „river assignment unverified“.
 
 ## Luftbild schärfer ansehen (Recherche 11/2026)
 
@@ -254,8 +258,8 @@ App den Abfluss am Aufnahmetag des Bildes – so wird die Wellengröße mit dem 
 - **Linie verlässt den Fluss (07.12.2026):** liegt ein Teilstück ≥ 300 m mehr als 100 m neben jedem OSM-Gewässer oder ein Ende
   mehr als 100 m daneben, zeigt das Ergebnis einen roten Warnkasten mit km-Angabe und Gefälle („Gefälle dort nicht aussagekräftig“).
   Anlass: Soča mit Ausstieg am Hang → Linie einen Bach hinauf, 603 m/km ohne Warnung. Wasserfälle im Fluss lösen nichts aus.
-- **Pegel jenseits der Strecke:** Pegel am gleichen Fluss (Name) bis 8 km ober-/unterhalb werden ohne Modellvergleich genommen,
-  solange die Größenordnung passt; Messstellen an Stollen/Kanälen werden zurückgestuft (Ubaye: „tunnel“ misst 55 l/s).
+- **Pegel jenseits der Strecke:** Pegel am gleichen Fluss (Name) bis 8 km ober-/unterhalb werden genommen;
+  Messstellen an Stollen/Kanälen nicht (Ubaye: „tunnel“ misst 55 l/s).
 - **Teilen & Bericht (02.12.2026):** „Tour-Link“ (unten bei Export) packt die ganze Tour samt eigenen Stellen und
   Checklisten komprimiert in die Adresse – wer ihn öffnet, wird gefragt, ob er die Tour übernimmt. Je Abschnitt eine
   **Checkliste** (Genehmigung, Shuttle/Anreise, Notausstiege, Mobilfunk/Notruf, Literatur, Notiz), auch im GPX. „Bericht
@@ -651,11 +655,14 @@ Die Schwellen stehen in `src/analysis.ts` (`GRADIENT_CLASSES`) und sollen mit ei
 
 ## Datenquellen
 
+Lizenzen und vorgeschriebene Namensnennungen stehen in der App unter **„Data & licences“** (Fußzeile, `#licences` in `index.html`) – bei neuen
+Quellen dort ergänzen.
+
 | Daten | Quelle | Hinweis |
 |---|---|---|
 | Höhen Norwegen | [Kartverket, Nasjonal høydemodell DTM](https://www.geonorge.no/) über WCS | Laserscanning, 1 m; CC BY 4.0; in EPSG:3857-Kacheln abgefragt. Bei Störung automatisch globales Modell |
 | Höhen weltweit | [AWS Terrain Tiles](https://registry.opendata.aws/terrain-tiles/) (Terrarium) | SRTM, EU-DEM, nationale DGMs; Auflösung regional 3–90 m |
-| Wetter (Hinweise ohne Pegel) | [Open-Meteo Historical Weather](https://open-meteo.com/en/docs/historical-weather-api) (ERA5) und Forecast-API für die letzten Tage | frei, ohne Schlüssel, CC BY 4.0; 10 000 Abfragen/Tag je IP |
+| Wetter (Hinweise ohne Pegel) | Open-Meteo – **wird nicht abgefragt** (seit 26.11.2026 eingefroren, Code in `src/weather.ts`) | frei nur für nicht-kommerzielle Nutzung |
 | Satellitendaten | [Sentinel-2 L2A](https://registry.opendata.aws/sentinel-2-l2a-cogs/) (ESA Copernicus) über den STAC-Katalog von Element 84 | Bänder Grün, Rot, NIR; nur das benötigte Fenster wird gelesen (Cloud-Optimized GeoTIFF) |
 | Gewässer | OpenStreetMap über Overpass API (3 Server, gestaffelt) | © OSM-Mitwirkende, ODbL |
 | Ortssuche | Nominatim | Nutzungsbedingungen beachten (sparsame Nutzung) |
