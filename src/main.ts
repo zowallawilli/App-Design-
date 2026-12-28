@@ -30,6 +30,7 @@ import { exportJson, loadHidden, loadLabels, saveHidden, mergeLabels, parseImpor
 import { clearGaugeMarker, clearImgMarkers, hideSatImage, loadFlowInfo, loadSat, rateMode, rated, ratingQ, renderFlowInfo, updateQOptions } from "./ui/flow";
 import { computeSpots, renderWhitewater, runWhitewater, showLearnResult } from "./frozen/whitewaterUi";
 import { analyzeTrib, loadTribs } from "./ui/tribs";
+import { initSatBase, satBaseText, setSatBase } from "./ui/satBase";
 import { campOn, setCamp } from "./ui/camp";
 import { drawChart, jumpTo } from "./ui/chart";
 import { focusNarrow, hazards, loadOsm, renderHazards, renderOsm, renderTourNav, resetTourIndex, tour } from "./ui/places";
@@ -70,18 +71,15 @@ const BASEMAPS = {
     attribution: "Imagery © Esri, Vantor/Maxar, Earthstar Geographics et al.",
     maxzoom: 19,
   },
-  s2: {
-    tiles: ["https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2023_3857/default/g/{z}/{y}/{x}.jpg"],
-    attribution: '<a href="https://s2maps.eu">Sentinel-2 cloudless</a> by EOX IT Services GmbH (contains modified Copernicus Sentinel data 2023)',
-    maxzoom: 15,
-  },
   topo: {
     tiles: ["https://tile.opentopomap.org/{z}/{x}/{y}.png"],
     attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors, SRTM | style © <a href="https://opentopomap.org">OpenTopoMap</a> (CC-BY-SA)',
     maxzoom: 17,
   },
 } as const;
-type BaseKey = keyof typeof BASEMAPS;
+/** „s2“ = aktuelles Sentinel-2-Bild als Bild-Ebene `s2-now` (ui/satBase.ts), keine Kacheln (Nutzer 28.12.2026: nur das aktuelle Bild,
+ *  nicht mehr das EOX-Mosaik 2023) */
+type BaseKey = keyof typeof BASEMAPS | "s2";
 
 export const empty = { type: "FeatureCollection", features: [] } as GeoJSON.FeatureCollection;
 
@@ -240,6 +238,7 @@ document.querySelectorAll<HTMLButtonElement>("#basemap button[data-base]").forEa
     const key = b.dataset.base as BaseKey;
     for (const k of Object.keys(BASEMAPS)) map.setLayoutProperty(`base-${k}`, "visibility", k === key ? "visible" : "none");
     currentBase = key;
+    setSatBase(key === "s2");
     applyNames();
     void updateImageDate();
     document.querySelectorAll("#basemap button[data-base]").forEach((x) => x.classList.toggle("on", x === b));
@@ -298,6 +297,7 @@ const imgCache = new Map<string, Promise<ImageryInfo | null>>();
 export async function updateImageDate() {
   const el = $("img-date");
   updateExternalLinks();
+  if (currentBase === "s2") { el.classList.remove("warn"); return (el.textContent = satBaseText()); }
   const esriOn = map.getLayoutProperty("base-esri", "visibility") !== "none";
   if (!esriOn || map.getZoom() < (current ? 8 : 12)) { el.classList.remove("warn"); return (el.textContent = ""); }
   const id = ++imgReq;
@@ -1453,6 +1453,7 @@ $("fav-toggle").addEventListener("click", () => {
 });
 renderFavs();
 initFavMenu();
+initSatBase();
 
 // ---------- Referenzstrecken ----------
 const presetSel = $<HTMLSelectElement>("preset");

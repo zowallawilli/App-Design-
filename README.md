@@ -44,7 +44,7 @@ NODE_USE_ENV_PROXY=1 npx tsx scripts/soca.mts
 | **Gefahrenstellen** | Rote Welle: nicht einsehbare steile Klamm (Satellit/Höhenmodell) oder eigene Gefahrenstelle. Steile Abschnitte zeigt die Gefälle-Farbe. Nur mit eingeschalteter experimenteller Luftbild-Auswertung zusätzlich Abbruchkanten und Stufen mit Weißwasser. |
 | **Schwallstellen (experimentell)** | Weißwasser im offenen Orthofoto (siehe unten) – seit 26.11.2026 **standardmäßig aus** (Analyse-Parameter → „Schwallstellen-Erkennung experimentell“), weil offene Orthofotos nur in AT, SI, USA und Teilen Islands vorliegen und die Trefferquote bei ~70 % liegt. Regler, Grad-Auswahl und Lernen eingeklappt unter „Erkennung einstellen & lernen“; Code bleibt erhalten. |
 | **Export** | GPX (Track mit Höhen, Ein-/Ausstieg, Gefahren-, Schwallstellen und Schluchten als Wegpunkte mit Höhe und Beschreibung), CSV, GeoJSON. „GPX an Gaia / GPS-App senden“ öffnet am Handy das Teilen-Menü (siehe unten). |
-| **Hintergrund** | Esri-Satellitenbild, Sentinel-2 cloudless (EOX), OpenTopoMap, 3D-Gelände. „Schärfer ↗“ öffnet dieselbe Stelle in Google Maps, Google Earth oder Apple Karten. |
+| **Hintergrund** | „Satellite“ (Esri), „Sentinel-2“ = neueste wolkenarme Szene der letzten 60 Tage im Ausschnitt (Earth Search, beim Auswählen geladen), OpenTopoMap, 3D-Gelände. „Schärfer ↗“ öffnet dieselbe Stelle in Google Maps, Google Earth oder Apple Karten. |
 | **3D drehen** | In der 3D-Ansicht: ⟲ ⟳ dreht um 45°, „Rundflug“ kreist langsam um die Kartenmitte (Klick in die Karte stoppt), „N“ stellt Norden nach oben. Außerdem rechte Maustaste bzw. Strg + Ziehen, zwei Finger oder Umschalt + Pfeiltasten. |
 
 ## Flusslauf automatisch nachziehen (Modus „Ein-/Ausstieg“)
@@ -663,7 +663,7 @@ Die Schwellen stehen in `src/analysis.ts` (`GRADIENT_CLASSES`) und sollen mit ei
 | Orthofoto Österreich | [basemap.at](https://basemap.at) | CC BY 4.0; Weißwasser-Suche (als Hintergrund entfernt 11/2026 – gilt nur für Österreich) |
 | Orthofoto Island | NÁTT „Grunnkort – Loftmynd“ (gis.natt.is, WMS) | CC BY 4.0 („Náttúrufræðistofnun, Grunnkort – Loftmynd“); Weißwasser- und Abbruchkanten-Suche |
 | Orthofoto Slowenien | GURS DOF 2023 (Kachelcache auf gisportal.furs.gov.si) | CC BY 4.0 („Javne informacije Slovenije, Geodetska uprava RS“); Weißwasser-Suche |
-| Satellitenbild | Sentinel-2 cloudless 2023 (EOX) | CC BY-NC-SA 4.0 |
+| Satellitenbild aktuell | Copernicus Sentinel-2 L2A (Earth Search, AWS Open Data) | Copernicus-Lizenz (frei) |
 | Topo | OpenTopoMap | CC-BY-SA |
 
 ## Abgleich Sjoa (Norwegen): Gefälle und Schluchten vs. Literatur

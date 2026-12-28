@@ -610,6 +610,19 @@ const AUTO_OK = () => setInterval(() => { const b = document.querySelector('dial
   }
 
   // 17 Kartenwechsel + 3D
+  // Sentinel-2 = nur das aktuelle Bild (neueste wolkenarme Szene, 60 Tage), Knopf „Satellite“ = Esri (Nutzer 28.12.2026)
+  {
+    await view([13.56, 46.31], 12.3);
+    const label = (await page.textContent('[data-base="esri"]')).trim();
+    await page.click('[data-base="s2"]');
+    await page.waitForFunction(() => /Sentinel-2/.test(document.querySelector('#img-date').textContent) && !/searching/.test(document.querySelector('#img-date').textContent), null, { timeout: 60000 }).catch(() => {});
+    const txt = await page.textContent('#img-date');
+    const vis = await page.evaluate(() => [window.__map.getLayer('s2-now') ? window.__map.getLayoutProperty('s2-now', 'visibility') : '-', window.__map.getLayoutProperty('base-esri', 'visibility')].join(','));
+    const ok = /Sentinel-2 · \d+ \w{3} 20\d\d · 10 m/.test(txt) ? vis === 'visible,none' : /no cloud-free/.test(txt);
+    check('Sentinel-2 zeigt das aktuelle Bild mit Datum, Knopf „Satellite“', label === 'Satellite' && ok && !(await page.evaluate(() => !!window.__map.getSource('s2'))), `${label} · ${txt} · ${vis}`);
+    await page.click('[data-base="esri"]'); await page.waitForTimeout(300);
+    check('Zurück auf Satellite blendet Sentinel-2 aus', await page.evaluate(() => window.__map.getLayoutProperty('s2-now', 'visibility') !== 'visible' && window.__map.getLayoutProperty('base-esri', 'visibility') === 'visible'));
+  }
   await page.click('[data-base="s2"]'); await page.click('[data-base="topo"]'); await page.check('#terrain'); await page.waitForTimeout(1500); await page.uncheck('#terrain');
   await page.check('#terrain'); await page.waitForTimeout(800);
   await page.click('#rot-right'); await page.waitForTimeout(1200);
