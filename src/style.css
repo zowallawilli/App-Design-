@@ -561,3 +561,16 @@ h1.brand { margin: 0 0 2px; line-height: 0; }
 .toggles { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
 .toggles .toggle.on { background: var(--river-ink); color: var(--accent-fg); border-color: var(--river-ink); }
 .lbl-gap { display: block; margin-top: 12px; }
+
+/* Seite „Data & licences“ (ui/licences.ts) */
+.linklike { background: none; border: 0; padding: 0; min-height: 0; font: inherit; color: inherit; text-decoration: underline; cursor: pointer; }
+.licences { max-width: min(640px, calc(100vw - 32px)); max-height: min(80vh, 80dvh); overflow-y: auto; padding-top: 0; font-size: var(--fs-m); line-height: 1.45; }
+.licences h2 { position: sticky; top: 0; margin: 0 -20px 8px; padding: 16px 20px 8px; background: var(--panel); font-size: var(--fs-xl); }
+.licences h3 { margin: 16px 0 4px; font-size: var(--fs-l); }
+.licences p { margin: 0 0 8px; }
+.licences ul { margin: 0; padding-left: 20px; }
+.licences li { margin: 4px 0; }
+.licences li ul { font-size: var(--fs-s); color: var(--muted); }
+.licences a { color: inherit; }
+.licences .app-dialog-btns { position: sticky; bottom: -20px; margin: 16px -20px -20px; padding: 12px 20px; background: var(--panel); border-top: 1px solid var(--line); }
+@media (max-width: 760px) { .linklike { min-height: 32px; } }

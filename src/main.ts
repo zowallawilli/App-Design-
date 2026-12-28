@@ -46,6 +46,7 @@ import { initMobileBar, isNarrow, touchText } from "./ui/mobile";
 import { initShare, openSharedTour } from "./ui/share";
 import { initReport } from "./ui/report";
 import { initFirstHint } from "./ui/firstHint";
+import { initLicences } from "./ui/licences";
 import type { SatNow } from "./satState";
 import { askConfirm } from "./ui/dialog";
 
@@ -101,7 +102,7 @@ const style: StyleSpecification = {
   version: 8,
   glyphs: "https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf",
   sources: {
-    names: { type: "vector", url: OFM_TILEJSON, attribution: '© <a href="https://openfreemap.org">OpenFreeMap</a> © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' },
+    names: { type: "vector", url: OFM_TILEJSON, attribution: '<a href="https://openfreemap.org">OpenFreeMap</a> <a href="https://openmaptiles.org/">© OpenMapTiles</a> <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap</a>' },
     ...Object.fromEntries(
       Object.entries(BASEMAPS).map(([k, b]) => [
         k,
@@ -1568,6 +1569,7 @@ else map.once("load", () => void startTour());
 initShare();
 initReport();
 initFirstHint();
+initLicences();
 
 $("load-preset").addEventListener("click", async () => {
   const pr = PRESETS.find((p) => p.id === presetSel.value);

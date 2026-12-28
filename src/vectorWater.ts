@@ -91,6 +91,34 @@ export async function waterInBbox(bbox: [number, number, number, number], fetchF
   return (await Promise.all(jobs)).flat();
 }
 
+/** Name des nächsten benannten Fließgewässers höchstens `maxM` Meter neben p (feinste Kacheln). */
+export async function riverNameAt(p: LngLat, maxM = 250, fetchFn: typeof fetch = tileFetch): Promise<string | undefined> {
+  const kx = 111200 * Math.cos((p[1] * Math.PI) / 180), ky = 111200;
+  const dx = maxM / kx, dy = maxM / ky;
+  let best: string | undefined, bestM = maxM;
+  for (const f of await waterInBbox([p[0] - dx, p[1] - dy, p[0] + dx, p[1] + dy], fetchFn)) {
+    if (!f.name || f.area) continue;
+    for (let i = 1; i < f.coords.length; i++) {
+      const ax = (f.coords[i - 1][0] - p[0]) * kx, ay = (f.coords[i - 1][1] - p[1]) * ky;
+      const bx = (f.coords[i][0] - p[0]) * kx - ax, by = (f.coords[i][1] - p[1]) * ky - ay;
+      const t = Math.max(0, Math.min(1, -(ax * bx + ay * by) / (bx * bx + by * by || 1)));
+      const m = Math.hypot(ax + t * bx, ay + t * by);
+      if (m < bestM) { bestM = m; best = f.name; }
+    }
+  }
+  return best;
+}
+
+/** Flussnamen entlang einer Strecke: Namen an mindestens einem Viertel der benannten Stichproben (auch Namenswechsel, z. B. Trisanna → Sanna). */
+export async function riverNamesAlong(line: LngLat[], fetchFn: typeof fetch = tileFetch): Promise<string[]> {
+  const n = Math.min(9, line.length);
+  const pts = Array.from({ length: n }, (_, i) => line[Math.round((i * (line.length - 1)) / Math.max(1, n - 1))]);
+  const names = (await Promise.all(pts.map((p) => riverNameAt(p, 100, fetchFn).catch(() => undefined)))).filter((x): x is string => !!x);
+  const votes = new Map<string, number>();
+  for (const x of names) votes.set(x, (votes.get(x) ?? 0) + 1);
+  return [...votes].filter(([, v]) => v >= names.length / 4).sort((a, b) => b[1] - a[1]).map(([x]) => x);
+}
+
 /**
  * Gletscherfläche (km²) im Umkreis `radiusKm` um einen Punkt aus der OpenMapTiles-Ebene „landcover“
  * (Klasse ice/glacier, OSM natural=glacier). Grobe Näherung für Gletschereinfluss – der Umkreis ist

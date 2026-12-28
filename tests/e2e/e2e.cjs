@@ -46,6 +46,7 @@ const AUTO_OK = () => setInterval(() => { const b = document.querySelector('dial
   const status = () => page.textContent('#status');
   const stat = async (k) => page.evaluate((k) => { const dts = [...document.querySelectorAll('#results dt')]; const dt = dts.find(d => d.textContent === k); return dt ? dt.nextElementSibling.textContent : null; }, k);
   const waitIdle = async (ms = 240000) => { await page.waitForTimeout(300); await page.waitForFunction(() => !document.body.classList.contains('busy'), null, { timeout: ms }); await page.waitForTimeout(200); };
+  let openMeteo = 0; page.on('request', (r) => { if (/open-meteo\.com/.test(r.url())) openMeteo++; });
   const view = (c, z) => page.evaluate(([c, z]) => new Promise(res => { window.__map.jumpTo({ center: c, zoom: z }); window.__map.once('idle', res); setTimeout(res, 3000); }), [c, z]);
   const clickLL = async (ll) => {
     const pt = await page.evaluate((ll) => window.__map.project(ll), ll);
@@ -607,6 +608,17 @@ const AUTO_OK = () => setInterval(() => { const b = document.querySelector('dial
     await page.locator('#fav-list .fav-del').first().click(); await page.waitForTimeout(300);
     check('Favoriten: ✕ löscht, ☆ im Ergebnis wieder leer', (await page.locator('#fav-list .fav-load').count()) === 0 && (await page.getAttribute('#fav-toggle', 'aria-pressed')) === 'false');
     await page.click('#reset'); await page.waitForTimeout(400);
+  }
+
+  // Seite „Data & licences“: öffnet, nennt die Pflichtquellen, schließt (28.12.2026)
+  {
+    await page.click('#licences-open');
+    const txt = await page.textContent('#licences');
+    const open = await page.evaluate(() => document.querySelector('#licences').open);
+    await page.click('#licences button');
+    const closed = await page.evaluate(() => !document.querySelector('#licences').open);
+    check('Data & licences: Quellen und Lizenzen', open && closed && ['OpenStreetMap', 'OpenMapTiles', 'Esri', 'Copernicus', 'swisstopo', 'Kartverket', 'Polar Geospatial', 'SMHI', 'Land Tirol'].every((x) => txt.includes(x)));
+    check('Keine Abfragen an Open-Meteo', openMeteo === 0, String(openMeteo));
   }
 
   // 17 Kartenwechsel + 3D

@@ -64,10 +64,10 @@ Im Dev-Modus ist die Karte als `window.__map` erreichbar (für e2e-Klicks).
 | `src/analysis.ts` | Profil (isoton, geglättet), Gefälleklassen, Hotspots, Steilstufen (≥ 8 m / 100 m) |
 | `src/narrows.ts` | Schluchten (Talquerschnitt), verdeckte Klammen, optionale Sentinel-Engstellen |
 | `src/power.ts` | Wucht = Strömungsleistung Ω = ρ·g·Q·S, kombinierte Bewertung, Wellen → Fließgeschwindigkeit |
-| `src/discharge.ts` | GloFAS (Open-Meteo Flood API) – nur noch intern zur Pegelauswahl, nicht anzeigen; Länderlinks zu Pegeln |
+| `src/discharge.ts` | Länderlinks zu offiziellen Pegeln (GloFAS-Abfrage 28.12.2026 entfernt) |
 | `src/catchment.ts` | Einzugsgebiet oberhalb (Fluss + Zubringer flussaufwärts verfolgen, Bezugspunkte fürs Wetter, Fläche, Speicher) |
 | `src/weather.ts` | Hinweise ohne Pegel: Jahreszeit + Abflussregime (`regimeOf`: Gletscher / Schneeschmelze / Regen) → Tendenz. Wetterabfrage (Open-Meteo) **eingefroren** seit 26.11.2026, Code bleibt |
-| `src/gauges.ts` | Offizielle Pegel: SMHI, SYKE, NVE, PEGELONLINE, BAFU, ARSO, HD Tirol, Hub'Eau (FR), Südtirol; `matchGauge` (auch Pegel bis 5 km ober-/unterhalb, interpoliert) |
+| `src/gauges.ts` | Offizielle Pegel: SMHI, SYKE, NVE, PEGELONLINE, BAFU, ARSO, HD Tirol, Hub'Eau (FR), Südtirol; `matchGauge` (Zuordnung über den Flussnamen, am gleichen Fluss auch bis 8 km ober-/unterhalb) |
 | `src/estimate.ts` | Abfluss für Pegel ohne Q aus Nachbarpegeln (Einzugsgebiet, Flusskilometer, Ausleitungs-Erkennung) |
 | `src/dem.ts` | Höhen: AWS Terrarium global, Kartverket 1 m für Norwegen (WCS, ohne INTERPOLATION-Parameter!); feine Regionalmodelle über `demSources.ts` |
 | `src/demSources.ts` | USGS 3DEP (USA), swissALTI3D (CH, STAC), ArcticDEM v4.1 (nur baumlos: IS, GL, Svalbard, Arktis-Kanada) als Web-Mercator-Kacheln, Schutzschalter je Quelle |
@@ -258,6 +258,11 @@ nicht zu leicht eingestuft werden – deshalb „kombiniert“ (schwierigere aus
 - Nutzer 28.12.2026 (7): **Karte stufenlos drehen** (`src/ui/rotate.ts`): MapLibre dreht schon mit zwei Fingern (Touch),
   rechter Maustaste/Strg + Ziehen; ergänzt Trackpad-Drehgeste in Safari (GestureEvent, dreht + zoomt um den Fingerpunkt, nur bei
   `pointer: fine`) und Alt/Option + Scrollen (Chrome/Firefox haben keine Drehgeste). Knöpfe ⟲ ⟳ N bleiben (3D).
+- Nutzer 28.12.2026 (7): **Quellen und Lizenzen** – Seite „Data & licences“ (`#licences` in `index.html`,
+  `src/ui/licences.ts`, Link in der Fußzeile): **jede neue Datenquelle dort mit Lizenz und Pflichtnennung eintragen.** Open-Meteo wird
+  nicht mehr abgefragt (frei nur nicht-kommerziell; `weather.ts` bleibt eingefroren) – nicht wieder einbauen. Pegelauswahl jetzt über
+  den **Flussnamen** (`matchGauge` mit `rivers`/`riverAt`, `riverNameAt`/`riverNamesAlong` in `vectorWater.ts`): Anbietername oder
+  OSM-Name an der Station; SMHI/SYKE nennen nur das Einzugsgebiet, zählt nicht. Pegel an anderen Flüssen entfallen ganz.
 - Schritt 4 (02.12.2026): **feinere Höhenmodelle** je Region (`src/demSources.ts`, `fineSourceFor`): 3DEP, swissALTI3D, ArcticDEM
   (Oberflächenmodell → nur baumlose Gebiete; Oulankajoki/Wald verworfen). Flusslauf-Nachziehen und Zeltplatz-Filter ohne feine
   Modelle (`compositeTileLoader(..., fine=false)`, sonst zu viele Kacheln). Analyse-Zoom 14 in diesen Regionen, Querprofile auf

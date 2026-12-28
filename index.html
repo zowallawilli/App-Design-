@@ -37,6 +37,61 @@
         <button id="first-hint-ok">Got it</button>
       </div>
     </div>
+    <dialog id="licences" class="app-dialog licences" aria-labelledby="licences-title">
+      <h2 id="licences-title">Data &amp; licences</h2>
+      <p>Trail to River combines data from many providers. Thank you for making it available. The data was processed
+        (line tracing, smoothing, gradient). No provider endorses this app or guarantees that the data is correct.</p>
+      <h3>Maps, rivers and places</h3>
+      <ul>
+        <li><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a> – rivers, paths, places (ODbL). Queried via Overpass API (<a href="https://overpass-api.de/" target="_blank" rel="noopener">overpass-api.de</a>, <a href="https://overpass.private.coffee/" target="_blank" rel="noopener">Private.coffee</a>, <a href="https://overpass.kumi.systems/" target="_blank" rel="noopener">Kumi Systems</a>) and Nominatim</li>
+        <li><a href="https://openfreemap.org/" target="_blank" rel="noopener">OpenFreeMap</a> <a href="https://openmaptiles.org/" target="_blank" rel="noopener">© OpenMapTiles</a> – vector tiles, data from OpenStreetMap</li>
+        <li><a href="https://opentopomap.org/" target="_blank" rel="noopener">© OpenTopoMap</a> – topo map, map data © OpenStreetMap contributors, SRTM (<a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noopener">CC BY-SA</a>)</li>
+      </ul>
+      <h3>Imagery</h3>
+      <ul>
+        <li>Satellite: <a href="https://www.arcgis.com/home/item.html?id=10df2279f9684e4a9f6a7f08febac2a9" target="_blank" rel="noopener">Esri World Imagery</a> – Esri, Vantor, Earthstar Geographics, and the GIS User Community</li>
+        <li>Sentinel-2: contains modified <a href="https://dataspace.copernicus.eu/" target="_blank" rel="noopener">Copernicus Sentinel data</a> <span id="licences-year">2026</span>, found via <a href="https://element84.com/earth-search/" target="_blank" rel="noopener">Earth Search by Element 84</a></li>
+        <li>Whitewater detection (experimental): <a href="https://basemap.at/" target="_blank" rel="noopener">basemap.at</a> (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>) · Javne informacije Slovenije, Geodetska uprava RS, DOF 2023 (CC BY 4.0) · Náttúrufræðistofnun, Grunnkort – Loftmynd (CC BY 4.0) · USDA Farm Service Agency, NAIP; USGS The National Map</li>
+      </ul>
+      <h3>Elevation</h3>
+      <ul>
+        <li>Norway: <a href="https://www.kartverket.no/" target="_blank" rel="noopener">© Kartverket</a> (CC BY 4.0)</li>
+        <li>Switzerland: <a href="https://www.swisstopo.admin.ch/" target="_blank" rel="noopener">Federal Office of Topography swisstopo</a>, swissALTI3D</li>
+        <li>USA: 3DEP data courtesy of the U.S. Geological Survey</li>
+        <li>Arctic: DEM(s) provided by the <a href="https://www.pgc.umn.edu/data/arcticdem/" target="_blank" rel="noopener">Polar Geospatial Center</a>, ArcticDEM v4.1 (CC BY 4.0)</li>
+        <li>Rest of the world: <a href="https://registry.opendata.aws/terrain-tiles/" target="_blank" rel="noopener">AWS Terrain Tiles</a> (Mapzen/Tilezen):
+          <ul>
+            <li>ArcticDEM terrain data: DEM(s) were created from DigitalGlobe, Inc., imagery and funded under National Science Foundation awards 1043681, 1559691, and 1542736</li>
+            <li>Australia terrain data © Commonwealth of Australia (Geoscience Australia) 2017</li>
+            <li>Austria terrain data © offene Daten Österreichs – Digitales Geländemodell (DGM) Österreich</li>
+            <li>Canada terrain data contains information licensed under the Open Government Licence – Canada</li>
+            <li>Europe terrain data produced using Copernicus data and information funded by the European Union – EU-DEM layers</li>
+            <li>Global ETOPO1 terrain data: U.S. National Oceanic and Atmospheric Administration</li>
+            <li>Mexico terrain data source: INEGI, Continental relief, 2016</li>
+            <li>New Zealand terrain data: Copyright 2011 Crown copyright (c) Land Information New Zealand and the New Zealand Government (All rights reserved)</li>
+            <li>Norway terrain data © Kartverket</li>
+            <li>United Kingdom terrain data © Environment Agency copyright and/or database right 2015. All rights reserved</li>
+            <li>United States 3DEP (formerly NED) and global GMTED2010 and SRTM terrain data courtesy of the U.S. Geological Survey</li>
+          </ul>
+        </li>
+      </ul>
+      <h3>River gauges</h3>
+      <p>Provisional, unchecked readings. The gauge name in the results links to the official page.</p>
+      <ul>
+        <li>Sweden: <a href="https://www.smhi.se/" target="_blank" rel="noopener">SMHI</a> (CC BY 4.0)</li>
+        <li>Finland: <a href="https://www.syke.fi/" target="_blank" rel="noopener">Syke</a>, Hydrologiarajapinta (CC BY 4.0)</li>
+        <li>Norway: <a href="https://hydapi.nve.no/" target="_blank" rel="noopener">NVE HydAPI</a> (<a href="https://data.norge.no/nlod/en" target="_blank" rel="noopener">NLOD</a>)</li>
+        <li>Germany: <a href="https://www.pegelonline.wsv.de/" target="_blank" rel="noopener">WSV, PEGELONLINE</a> (DL-DE Zero 2.0)</li>
+        <li>Switzerland: <a href="https://www.hydrodaten.admin.ch/" target="_blank" rel="noopener">Federal Office for the Environment FOEN/BAFU</a>, via <a href="https://api.existenz.ch/" target="_blank" rel="noopener">api.existenz.ch</a> (non-commercial use)</li>
+        <li>Slovenia: <a href="https://www.arso.gov.si/" target="_blank" rel="noopener">Slovenian Environment Agency (ARSO)</a></li>
+        <li>Tyrol: <a href="https://hydro.tirol.gv.at/" target="_blank" rel="noopener">Land Tirol, Hydrographic Service</a></li>
+        <li>South Tyrol: <a href="https://data.civis.bz.it/" target="_blank" rel="noopener">Autonomous Province of Bolzano</a> (CC0)</li>
+        <li>France: <a href="https://hubeau.eaufrance.fr/" target="_blank" rel="noopener">Hub'Eau, Service central Vigicrues</a> (<a href="https://www.etalab.gouv.fr/licence-ouverte-open-licence" target="_blank" rel="noopener">Licence Ouverte / Etalab</a>)</li>
+      </ul>
+      <h3>Software</h3>
+      <p>MapLibre GL JS, vector-tile and pbf (BSD-3-Clause), geotiff.js and proj4js (MIT).</p>
+      <form method="dialog" class="app-dialog-btns"><button>Close</button></form>
+    </dialog>
     <div id="report" class="report" aria-hidden="true"></div>
     <div id="app">
       <aside id="panel">
@@ -275,7 +330,7 @@
           <input id="share-link-out" class="share-link-out" readonly hidden aria-label="Trip link" />
         </section>
 
-        <footer class="disclaimer">Gradient = indicator, not a difficulty rating – check on site. <span class="credits">Data: © OpenStreetMap contributors, Copernicus Sentinel-2 (ESA), AWS Terrain Tiles, Kartverket (CC BY 4.0).</span></footer>
+        <footer class="disclaimer">Gradient = indicator, not a difficulty rating – check on site. <span class="credits">Data: © OpenStreetMap contributors, Esri, Copernicus Sentinel-2, Kartverket and others – <button type="button" id="licences-open" class="linklike">Data &amp; licences</button></span></footer>
       </aside>
 
       <main id="main">
