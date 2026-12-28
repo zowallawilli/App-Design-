@@ -36,6 +36,8 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--fg); }
   width: 370px; flex: none; overflow-y: auto; background: var(--panel);
   border-right: 1px solid var(--line); padding: 14px 16px 18px; display: flex; flex-direction: column; gap: 14px;
 }
+/* Kinder der Seitenleiste nicht stauchen – sonst lief z. B. die Statuszeile über die Überschrift „Trip“ (Prüfung 28.12.2026) */
+#panel > * { flex-shrink: 0; }
 #main { position: relative; flex: 1; min-width: 0; display: flex; flex-direction: column; }
 #map { flex: 1; min-height: 0; }
 
@@ -321,6 +323,7 @@ button.undo:disabled { opacity: 0.4; }
 }
 /* Handy-Prüfung 24.12.2026: Kurzergebnis, Fadenkreuz, Menü „⋯“, Stellen-Fenster als Blatt, größere Tippziele */
 .mobile-sum, .mobile-set-row, .mobile-more, .crosshair { display: none; }
+
 @media (max-width: 760px) {
   .mobile-sum:not([hidden]) { display: flex; align-items: center; gap: 6px; margin: 0 0 6px; font-size: 0.85rem; font-weight: 600; }
   .mobile-sum span { flex: 1; min-width: 0; }
@@ -344,6 +347,7 @@ button.undo:disabled { opacity: 0.4; }
   body:not([data-mode="ww-label"]).tool-active .own-marker { pointer-events: none; }
   /* Stellen-Fenster als Blatt am unteren Rand (sonst oben abgeschnitten) */
   .maplibregl-popup.sheet { position: fixed; left: 0 !important; right: 0; top: auto !important; bottom: 0; transform: none !important; max-width: none !important; z-index: 40; }
+  .maplibregl-popup.sheet { flex-direction: column !important; align-items: stretch !important; } /* Anker links/rechts = Zeilenrichtung → Blatt sonst schmal */
   .maplibregl-popup.sheet .maplibregl-popup-tip { display: none; }
   .maplibregl-popup.sheet .maplibregl-popup-content { border-radius: 14px 14px 0 0; max-height: 62vh; overflow: auto; padding: 14px 14px calc(14px + env(safe-area-inset-bottom)); box-shadow: 0 -4px 20px rgb(0 0 0 / 0.3); }
   .maplibregl-popup.sheet button { min-height: 40px; min-width: 40px; }
@@ -421,3 +425,17 @@ button.undo:disabled { opacity: 0.4; }
 /* Strecke verlässt vermutlich den Fluss (Plausibilitätsprüfung) */
 .route-warn { background: #fdecea; color: #a01818; border: 1px solid #e8a3a3; border-radius: 6px; padding: 8px 10px; font-size: 0.9rem; margin: 4px 0 8px; }
 .route-warn[hidden] { display: none; }
+/* Handy: Tippflächen ≥ 32 px für kleine Links (Prüfung 28.12.2026). In der Kartenleiste ohne mehr Höhe (negativer Rand) */
+@media (max-width: 760px) {
+  #ext-view a { display: inline-block; padding: 9px 3px; margin: -9px 0; }
+  #flow-info a, .osm-link, #osm-list a { display: inline-block; padding: 8px 2px; min-height: 32px; box-sizing: border-box; }
+}
+/* Handy quer (Prüfung 28.12.2026): ganze Höhe für Karte + Leiste, Leiste kompakter, Profil startet eingeklappt (main.ts) */
+@media (max-width: 760px) and (max-height: 500px) and (orientation: landscape) {
+  #main { height: 100vh; height: 100dvh; }
+  .mobile-bar { padding: 4px 8px; }
+  .mobile-btns button { min-height: 36px; padding: 5px 4px; }
+  .mobile-sum:not([hidden]), .mobile-help, .mobile-set-row:not([hidden]) { margin-bottom: 4px; }
+  .mobile-set-row button { min-height: 38px; }
+  .mobile-sum button { min-height: 34px; padding: 4px 10px; }
+}

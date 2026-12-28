@@ -12,6 +12,10 @@
 import proj4 from "proj4";
 import type { LngLat } from "./geo";
 import { resample } from "./geo";
+import { timedFetch } from "./net";
+
+/** Zeitlimit je Orthofoto-Kachel (ms) */
+const TILE_MS = 15000;
 
 // ---------------------------------------------------------------------------------------------
 // Bildquellen
@@ -255,18 +259,26 @@ export async function sampleStrip(
   }
   const keys = [...tiles.keys()];
   if (opts.maxTiles && keys.length > opts.maxTiles) throw new Error(`Route too long for the whitewater search (${keys.length} image tiles, max. ${opts.maxTiles}).`);
-  let done = 0;
+  let done = 0, failed = 0;
+  // Zeitlimit je Kachel (Prüfung 28.12.2026: hängender FURS-Server hielt die Analyse > 4 min in der Ladeanzeige)
+  const tf = timedFetch(TILE_MS, fetchFn);
   const work = async (key: string) => {
     const [x, y] = key.split("/").map(Number);
     try {
-      const r = await fetchFn(src.tileUrl(x, y), { signal: opts.signal });
+      const r = await tf(src.tileUrl(x, y), { signal: opts.signal });
       if (r.ok) tiles.set(key, await decode(await r.arrayBuffer()));
+      else failed++;
     } catch (e) {
-      if ((e as Error).name === "AbortError") throw e;
+      if (opts.signal?.aborted) throw e; // vom Nutzer abgebrochen
+      failed++; // Zeitlimit oder Netzfehler: Kachel fehlt
     }
     opts.onProgress?.(++done, keys.length);
   };
-  for (let i = 0; i < keys.length; i += 12) await Promise.all(keys.slice(i, i + 12).map(work));
+  for (let i = 0; i < keys.length; i += 12) {
+    await Promise.all(keys.slice(i, i + 12).map(work));
+    // erste Runde komplett ohne Antwort → Dienst nicht erreichbar, nicht alle weiteren Kacheln abwarten
+    if (i === 0 && failed === done && done > 0) throw new Error(`${src.name} not reachable`);
+  }
 
   const rgb = new Uint8Array(rows * cols * 3), valid = new Uint8Array(rows * cols);
   for (let k = 0; k < rows * cols; k++) {

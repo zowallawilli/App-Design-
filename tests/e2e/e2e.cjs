@@ -56,6 +56,14 @@ const retried = [];
   check('Ballast entfernt: kein NVE-/GitHub-Schlüssel, keine Engstellen-/Schwallstellen-Option, ein GPX-Knopf', !(await page.isVisible('#nve-key')) && !(await page.isVisible('#gh-token')) && !(await page.isVisible('#opt-width')) && !(await page.isVisible('#opt-ww')) && (await page.locator('#tour-gpx, #tour-gpx-bottom').count()) === 0 && (await page.locator('#exp-gpx').count()) === 1);
   check('Referenz: Ergebnis mit OSM + Sentinel-2', await resultsVisible() && /OpenStreetMap/.test(await stat('River line')) && /Sentinel-2/.test(await stat('River line')), `${await stat('River line')} · ${await stat('Length')} · ${await stat('Avg. gradient')} · Literatur: ${await stat('Guidebook')} · Status: ${await status()}`);
   check('Referenz: Name', (await page.textContent('#res-title')).includes('Na Logu'), await page.textContent('#res-title'));
+  {
+    // Prüfung 28.12.2026: Strecken-Popup und Kennzahlen ohne deutsche Reste („Talenge“)
+    const more = await page.textContent('#stats-more');
+    const mid = await page.evaluate(() => { const f = window.__map.queryRenderedFeatures({ layers: ['section-hit'] })[0]; const c = f?.geometry?.coordinates; return c ? c[Math.floor(c.length / 2)] : null; });
+    let pop = '';
+    if (mid) { await clickLL(mid); pop = (await page.locator('.maplibregl-popup').first().textContent().catch(() => '')) || ''; await page.keyboard.press('Escape'); await page.evaluate(() => document.querySelectorAll('.maplibregl-popup').forEach((p) => p.remove())); }
+    check('Kennzahlen + Strecken-Popup englisch (Confined valley, keine „Talenge“)', /Confined valley/.test(more) && /m\/km/.test(pop) && !/Talenge/.test(more + pop), `${pop.slice(0, 80)}`);
+  }
   check('Schwallstellen-Erkennung standardmäßig aus (experimentell), Eigene Stellen + OSM-Abschnitt da', !(await page.isChecked('#opt-ww')) && !(await page.isVisible('#ww-section')) && await page.isVisible('#osm-list') && (await page.locator('.ww-marker').count()) === 0, (await page.textContent('#osm-list')).replace(/\s+/g, ' ').slice(0, 100));
 
   // 2 Parameter ändern → neu rechnen

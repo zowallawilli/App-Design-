@@ -221,6 +221,13 @@ nicht zu leicht eingestuft werden – deshalb „kombiniert“ (schwierigere aus
   `body.tool-active` / `data-mode` → Schilder ohne Tipps; Kurzergebnis `#mobile-sum`; Menü `#mobile-more`; Popup
   „Eigene Stelle“ mit `className: "sheet"` = Blatt unten; Profil: „m ü. M.“ oben, Tooltip zweizeilig; Handy-Texte über
   `touchText`. Desktop unverändert. Prüfskript-Muster: Playwright `devices['iPhone 13']`, `page.touchscreen.tap`.
+- Prüfung Desktop + Handy 28.12.2026 → behoben: deutsche Reste („Talenge“, „Ausleitung“) und Ausleitungs-Erkennung auf englische
+  Pegel-Notizen umgestellt (`/residual-flow|diversion/` in `ui/flow.ts` – nach Übersetzungen Text-Regex prüfen!); Handy-Kurzergebnis
+  beobachtet `#res-title`; Esri-Bildinfo mit Zeitlimit (`timedFetch` 12/15 s in imagery.ts, Kopfzeile „capture date unavailable“);
+  Orthofoto-Kacheln mit Zeitlimit, erste Runde ohne Antwort → „… not reachable“; Handy quer (`max-height: 500px`) Profil eingeklappt
+  ohne die gespeicherte Wahl zu ändern; Strecken-Popup am Handy als Blatt; „Save spots“ = immer Datei `my-spots-…json` (nie Upload);
+  Ortssuche mit „Searching …“ + 15 s; `#mode-help` am Handy über `touchText`; `#panel > * { flex-shrink: 0 }` (Statuszeile lief über);
+  Einheiten in der Tour-Liste mit geschütztem Leerzeichen; Tippflächen ≥ 32 px für kleine Links; CSV/GeoJSON-Knöpfe mit Erklärung.
 - Schritt 4 (02.12.2026): **feinere Höhenmodelle** je Region (`src/demSources.ts`, `fineSourceFor`): 3DEP, swissALTI3D, ArcticDEM
   (Oberflächenmodell → nur baumlose Gebiete; Oulankajoki/Wald verworfen). Flusslauf-Nachziehen und Zeltplatz-Filter ohne feine
   Modelle (`compositeTileLoader(..., fine=false)`, sonst zu viele Kacheln). Analyse-Zoom 14 in diesen Regionen, Querprofile auf

@@ -63,7 +63,7 @@ export async function loadFlowInfo(a: Analysis, _id: number) {
         ? { pct: (iceKm2 / catchment.areaKm2) * 100, areaKm2: iceKm2 }
         : { areaKm2: iceKm2 };
     // Fläche: Pegel-Stammdaten, sonst aus der Flusslänge geschätzt; Speicher/Ausleitungen oberhalb
-    const regulated = [...catchment.reservoirs, ...(gauge?.gauge.note && /Kraftwerksausleitung|Restwasser/.test(gauge.gauge.note) ? ["Ausleitung"] : [])];
+    const regulated = [...catchment.reservoirs, ...(gauge?.gauge.note && /residual-flow|diversion/i.test(gauge.gauge.note) ? ["diversion"] : [])];
     const basin: Basin = { areaKm2: gauge?.gauge.areaKm2 ?? (catchment.fallback ? undefined : catchment.areaKm2), regulated };
     const regime = regimeOf(glacier, maxElev, p0[1]);
     info = { imagery, gauge, gaugeErrors, conditions: new Map([...dates, today].map((d) => [d, assess(d, p0, null, glacier, basin, regime.kind)])), today, glacier, regime, catchment, basin };

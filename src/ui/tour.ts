@@ -22,7 +22,15 @@ export const fmtH = (h: number) => `${Math.floor(h)}:${String(Math.round((h % 1)
 
 export const fmtElev = (m: number) => `${Math.round(m)} m`.replace(/\B(?=(\d{3})+(?!\d))/g, ",");
 
+/** geschütztes Leerzeichen vor Einheiten – sonst stand „m“ allein in der nächsten Zeile (Prüfung 28.12.2026) */
+const keepUnits = (s: string) => s.replace(/ (?=(?:km|m|h|m\/km)\b)/g, "\u00a0").replace(/([↑↓~]) /g, "$1\u00a0");
+
 export function itemTitle(t: TourItem, i: number): { title: string; meta: string } {
+  const r = itemTitleRaw(t, i);
+  return { title: r.title, meta: keepUnits(r.meta) };
+}
+
+function itemTitleRaw(t: TourItem, i: number): { title: string; meta: string } {
   if (t.kind === "fluss" && t.cur) {
     const a = t.cur.analysis;
     return { title: `${i + 1} · ${t.cur.name}`, meta: `${fmtKm(a.length)} · ${Math.round(a.profile[0].z)} → ${Math.round(a.profile[a.profile.length - 1].z)} m · avg. ${a.meanGradient.toFixed(1)} m/km` };
@@ -64,7 +72,12 @@ export function renderTour() {
   const panel = $("tour-panel");
   panel.hidden = trip.length === 0;
   $("export-panel").hidden = trip.length === 0 && !current;
-  for (const id of ["exp-csv", "exp-geojson"]) $<HTMLButtonElement>(id).disabled = !current;
+  // ausgegraut mit Erklärung (Prüfung 28.12.2026)
+  for (const [id, what] of [["exp-csv", "Elevation profile of the selected river section as a table (CSV)"], ["exp-geojson", "Selected river section with spots as GeoJSON"]]) {
+    const b = $<HTMLButtonElement>(id);
+    b.disabled = !current;
+    b.title = current ? what : "Select a river section of the trip for CSV/GeoJSON (the GPX contains the whole trip)";
+  }
   saveTrip();
   updateFavToggle();
   const list = $("tour-list");

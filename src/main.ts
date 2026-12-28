@@ -39,7 +39,8 @@ import { addLabelAt, afterLabelChange, exportPlaces, moveLabelTo, ownMarkers, re
 import { hikeEditOf, hikeFromEdit, insertPopup, moveAnchor, nearestAnchor, renderEditHandles } from "./ui/edit";
 import { renderTour, restoreTrip } from "./ui/tour";
 import { initWhitewaterControls, setWwLearned, wwModels, wwParams } from "./frozen/whitewaterControls";
-import { initMobileBar } from "./ui/mobile";
+import { withTimeout } from "./net";
+import { initMobileBar, isNarrow, touchText } from "./ui/mobile";
 import { initShare, openSharedTour } from "./ui/share";
 import { initReport } from "./ui/report";
 import { initFirstHint } from "./ui/firstHint";
@@ -267,10 +268,11 @@ export async function updateImageDate() {
       ? `${info.date ? `Image: ${fmtDate(info.date)}` : "Overview image without capture date"} · ${info.resolution} m · ${info.provider}${cond ? ` · water level ${cond.tendency}` : ""}` +
         (other ? ` · ⚠ different image from the detail view (gauge/water level info refers to ${fmtDate(ref!.date)}) – zoom in` : "") +
         (capped ? " · Esri imagery only upscaled here – Google/Apple may be sharper ↗" : "")
-      : "";
+      : "Image: capture date unavailable";
     el.classList.toggle("warn", !!other);
   } catch {
-    if (id === imgReq) el.textContent = "";
+    // Esri antwortet nicht (Zeitlimit in imagery.ts) – nicht bei „loading …“ stehen lassen; nächste Bewegung fragt neu
+    if (id === imgReq) { el.textContent = "Image: capture date unavailable"; delete el.dataset.key; }
   }
 }
 /** Detailbild (Referenz der Pegel-/Wasserstand-Angaben) des Bildabschnitts nahe `p`, falls eine Strecke geladen ist */
@@ -448,7 +450,8 @@ export function setMode(m: Mode) {
   wwMarkers.forEach((mk) => mk.setDraggable(m === "ww-label"));
   ownMarkers.forEach((mk) => mk.setDraggable(m === "ww-label"));
   if (m !== "ww-label") labelPopup?.remove();
-  $("mode-help").textContent = MODE_HELP[m];
+  // Handy: auch die Anleitung in der Seitenleiste mit „Tap“ statt „Click“, ohne Tastatur-Hinweise (Prüfung 28.12.2026)
+  $("mode-help").textContent = isNarrow() ? touchText(MODE_HELP[m]) : MODE_HELP[m];
   const group = m.startsWith("route") ? "route" : m === "draw" ? "draw" : "";
   document.querySelectorAll<HTMLButtonElement>(".modes button").forEach((b) => b.classList.toggle("on", b.dataset.mode === group));
   $("finish-draw").hidden = m !== "draw" && m !== "wave";
@@ -907,7 +910,7 @@ export function showResults() {
   const more: [string, string][] = [
     ["River line", source],
     ["Elevation model", current.dem],
-    ["Talenge", a.confinedLength > 0 ? fmtKm(a.confinedLength) : "–"],
+    ["Confined valley", a.confinedLength > 0 ? fmtKm(a.confinedLength) : "–"],
   ];
   $("stats-more").innerHTML = more.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join("");
 
@@ -959,7 +962,12 @@ export function setMovingLabel(l: WhitewaterLabel | null) {
   movingLabel = l;
 }
 
-$("own-export").addEventListener("click", () => $("ww-export").click());
+// „Save spots“ speichert immer als Datei (nie GitHub-Upload) unter passendem Namen (Prüfung 28.12.2026)
+$("own-export").addEventListener("click", () => {
+  if (!wwLabels.length) return setStatus("No spots saved.");
+  download(`my-spots-${new Date().toISOString().slice(0, 10)}.json`, exportJson(wwLabels, wwParams, wwModels), "application/json");
+  setStatus(`${wwLabels.length} spot${wwLabels.length === 1 ? "" : "s"} saved as a file – “Load spots” reads it back.`);
+});
 $("own-import").addEventListener("click", () => $("ww-import").click());
 $("draw-btn").addEventListener("click", () => {
   if (busy) return;
@@ -1103,12 +1111,13 @@ map.on("click", "section-hit", (e) => {
   const f = e.features?.[0];
   if (!f) return;
   const p = f.properties as Record<string, number | string | boolean>;
-  new maplibregl.Popup({ closeButton: true })
+  // Handy: als Blatt unten (oben verdeckte die Hintergrund-Leiste die erste Zeile, Prüfung 28.12.2026)
+  new maplibregl.Popup({ closeButton: true, ...(isNarrow() ? { className: "sheet", maxWidth: "none" } : {}) })
     .setLngLat(e.lngLat)
     .setHTML(
       `<strong>${Number(p.gradient).toFixed(1)} m/km</strong><br>${p.label}<br>` +
         `km ${(Number(p.d0) / 1000).toFixed(1)}–${(Number(p.d1) / 1000).toFixed(1)} · ${Number(p.z0).toFixed(0)} → ${Number(p.z1).toFixed(0)} m` +
-        (p.confined === true || p.confined === "true" ? "<br>Talenge" : ""),
+        (p.confined === true || p.confined === "true" ? "<br>confined valley" : ""),
     )
     .addTo(map);
 });
@@ -1170,7 +1179,8 @@ function finishWave() {
   const vr = waveVelocityRange(lambda);
   const f1 = (x: number) => x.toFixed(1);
   const vTxt = vr.max - vr.min < 0.15 ? f1(vr.max) : `${f1(vr.min)}–${f1(vr.max)}`;
-  const img = $("img-date").textContent?.replace("Image: ", "") ?? "";
+  const imgTxt = $("img-date").textContent ?? "";
+  const img = /^Image: \d/.test(imgTxt) ? imgTxt.replace("Image: ", "") : ""; // nur mit Datum (nicht „loading …“/„unavailable“)
   // Abfluss am Aufnahmetag des Bildes an genau dieser Stelle (Bildstände wechseln entlang der Strecke)
   let imgFlow = "";
   if (current?.flow) {
@@ -1384,16 +1394,25 @@ try { if (localStorage.getItem(SIDEBAR_KEY) === "1") setSidebarCollapsed(true); 
 
 // Höhenprofil einklappen (mehr Platz für die Karte), Wahl bleibt im Browser
 const PROFILE_KEY = "packraft.profileCollapsed";
-function setProfileCollapsed(c: boolean) {
+function setProfileCollapsed(c: boolean, remember = true) {
   $("profile-wrap").classList.toggle("collapsed", c);
   $("profile-toggle").textContent = c ? "▴ Elevation profile" : "▾ Elevation profile";
   $("profile-toggle").setAttribute("aria-expanded", String(!c));
-  try { localStorage.setItem(PROFILE_KEY, c ? "1" : "0"); } catch { /* privater Modus */ }
+  if (remember) try { localStorage.setItem(PROFILE_KEY, c ? "1" : "0"); } catch { /* privater Modus */ }
   map.resize();
   if (!c) requestAnimationFrame(drawChart);
 }
 $("profile-toggle").addEventListener("click", () => setProfileCollapsed(!$("profile-wrap").classList.contains("collapsed")));
 try { if (localStorage.getItem(PROFILE_KEY) === "1") setProfileCollapsed(true); } catch { /* privater Modus */ }
+// Handy quer (Prüfung 28.12.2026): bei ~340 px Höhe ließ das Profil kaum Platz für die Karte → dort eingeklappt
+// starten (per Knopf aufklappbar, gespeicherte Wahl bleibt); zurück ins Hochformat: gespeicherte Wahl
+const shortLandscape = window.matchMedia("(max-height: 500px) and (orientation: landscape)");
+const applyLandscape = () => {
+  if (shortLandscape.matches) setProfileCollapsed(true, false);
+  else { let c = false; try { c = localStorage.getItem(PROFILE_KEY) === "1"; } catch { /* privater Modus */ } setProfileCollapsed(c, false); }
+};
+if (shortLandscape.matches) applyLandscape();
+shortLandscape.addEventListener("change", applyLandscape);
 
 // beim Start: gespeicherte Tour wiederherstellen
 // geteilte Tour (Link mit „#t=…“) hat Vorrang vor der gespeicherten
@@ -1436,8 +1455,12 @@ $("search-form").addEventListener("submit", async (e) => {
   const list = $("search-results");
   list.innerHTML = "";
   if (!q) return;
+  // Ladeanzeige + Zeitlimit (Prüfung 28.12.2026: sonst ~30 s nichts, dann nur „Failed to fetch“)
+  list.innerHTML = `<li class="hint loading-inline"><span class="spin"></span> Searching …</li>`;
   try {
-    const res = await geocode(q);
+    const res = await withTimeout(geocode(q), 15000, null);
+    list.innerHTML = "";
+    if (res === null) throw new Error("timeout");
     if (res.length === 0) list.innerHTML = `<li class="hint">Nothing found.</li>`;
     for (const r of res) {
       const li = document.createElement("li");
@@ -1448,8 +1471,8 @@ $("search-form").addEventListener("submit", async (e) => {
       li.appendChild(b);
       list.appendChild(li);
     }
-  } catch (err) {
-    list.innerHTML = `<li class="hint">${(err as Error).message}</li>`;
+  } catch {
+    list.innerHTML = `<li class="hint">Place search not reachable – please try again (or move the map there yourself).</li>`;
   }
 });
 // Export-Optionen merken (nur in diesem Browser)
