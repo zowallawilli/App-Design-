@@ -64,7 +64,7 @@ export async function openSharedTour(): Promise<boolean> {
     return false;
   }
   const n = data.trip.items.length, nl = data.labels?.length ?? 0;
-  const ok = await askConfirm(`Open the shared trip? (${n} section${n === 1 ? "" : "s"}${nl ? `, ${nl} spots` : ""})\nYour current trip will be replaced – can be undone with ↶.`, "Open trip");
+  const ok = await askConfirm(`Open the shared trip? (${n} section${n === 1 ? "" : "s"}${nl ? `, ${nl} spots` : ""})\nYour current trip will be replaced – can be undone.`, "Open trip");
   if (!ok) return false;
   pushUndo();
   resetAll(true);

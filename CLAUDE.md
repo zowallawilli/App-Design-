@@ -245,6 +245,11 @@ nicht zu leicht eingestuft werden – deshalb „kombiniert“ (schwierigere aus
   vergrößert, wenn der Weg in Fließrichtung > 80 m steigt (`maxClimb`, `CLIMB_MAX_M`), Verfeinerungsstücke schließen den groben
   Verlauf ein (vorher schnitten sie den Bogen bei Srpenica ab). **Nebenflüsse und OSM-Stellen standardmäßig aus**: Knöpfe
   `#tribs-btn`/`#osmp-btn` im Block Paddle (localStorage `packraft.showTribs`/`.showOsmPlaces`); der Flussname kommt weiter aus `loadTribs`.
+- Nutzer 28.12.2026 (5): **Feinschliff der Oberfläche** (nur Aussehen, keine Funktion). Skalen als Variablen in `style.css`: Schrift
+  `--fs-xs…xl` (11/12/14/16/18 px), Strichstärken 400/500/600, Radien `--r-s/m/l` (4/8/12 px), Abstände im 4-px-Raster, Knöpfe/Felder
+  `--control` 36 px – neue Regeln darauf aufbauen, keine Einzelwerte. **Symbole statt Schriftzeichen** (★ ✕ ▾ ↶ …): Vorlagen
+  `<symbol id="i-…">` in `index.html`, in TypeScript `uiIcon()` aus `src/icons.ts`; Paddle/On foot tragen Fluss/Berg aus dem Logo.
+  Favoriten-Sterne: Zustand über `aria-pressed`. Stellen-Tour ohne Stellen gesperrt (`renderTourNav`). Kartenfarben unverändert.
 - Schritt 4 (02.12.2026): **feinere Höhenmodelle** je Region (`src/demSources.ts`, `fineSourceFor`): 3DEP, swissALTI3D, ArcticDEM
   (Oberflächenmodell → nur baumlose Gebiete; Oulankajoki/Wald verworfen). Flusslauf-Nachziehen und Zeltplatz-Filter ohne feine
   Modelle (`compositeTileLoader(..., fine=false)`, sonst zu viele Kacheln). Analyse-Zoom 14 in diesen Regionen, Querprofile auf

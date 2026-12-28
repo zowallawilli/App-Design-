@@ -268,7 +268,7 @@ export function renderFlowInfo() {
     el.addEventListener("click", (ev) => {
       ev.stopPropagation();
       new maplibregl.Popup({ closeButton: true }).setLngLat([gm.gauge.lon, gm.gauge.lat])
-        .setHTML(`<strong>Gauge ${esc(gm.gauge.name)}</strong>${gm.gauge.river ? `<br>${esc(gm.gauge.river)}` : ""}<br>${valueText(gm.gauge, gm.latest, true)}<br><a href="${gm.gauge.url}" target="_blank" rel="noopener">view at provider ↗</a>`)
+        .setHTML(`<strong>Gauge ${esc(gm.gauge.name)}</strong>${gm.gauge.river ? `<br>${esc(gm.gauge.river)}` : ""}<br>${valueText(gm.gauge, gm.latest, true)}<br><a href="${gm.gauge.url}" target="_blank" rel="noopener">view at provider</a>`)
         .addTo(map);
     });
     // unterhalb des Punkts, damit Ein-/Ausstieg-Schilder (oberhalb) das Symbol nicht verdecken

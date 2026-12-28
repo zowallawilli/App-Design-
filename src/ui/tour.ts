@@ -11,6 +11,7 @@ import { simplifyLine, simplifyIdx, isQuotaError, usedBytes, QUOTA_BYTES, WARN_S
 import { type HikeResult } from "../hike";
 import { cleanNotes, NOTE_FIELDS, notesText, type Notes } from "../notes";
 import { cacheGet, cacheKey } from "../resultCache";
+import { uiIcon } from "../icons";
 import { $, type CachedCur, type RouteEdit, type TourItem, activate, active, analysisSettings, current, fmtKm, map, pushUndo, removeItem, resetAll, routeEdit, runAnalysis, setRouteEditRaw, setStatus, src, trip } from "../main";
 
 export const TOUR_COLORS = ["#2e7d32", "#8e44ad", "#0097a7", "#6d4c41"];
@@ -92,17 +93,20 @@ export function renderTour() {
     b.innerHTML = `<span><b>${title}</b></span><span class="meta">${meta}</span>`;
     b.addEventListener("click", () => activate(i));
     const del = document.createElement("button");
-    del.className = "ghost tour-del";
+    del.className = "ghost tour-del icon-btn";
     del.title = "Remove from trip";
-    del.textContent = "✕";
+    del.innerHTML = uiIcon("close");
+    del.setAttribute("aria-label", "Remove from trip");
     del.addEventListener("click", () => removeItem(i));
     // ☆/★: Flussabschnitt zu den Favoriten (Verbindungswege nicht)
     const fs = favSource(t);
     const star = document.createElement(fs ? "button" : "span");
     if (fs) {
       const on = !!findFavorite(favs, fs.line);
-      star.className = `ghost fav-star${on ? " on" : ""}`;
-      star.textContent = on ? "★" : "☆";
+      star.className = `ghost fav-star icon-btn${on ? " on" : ""}`;
+      star.innerHTML = uiIcon("star", on ? "full" : "");
+      star.setAttribute("aria-pressed", String(on));
+      star.setAttribute("aria-label", "Favourite");
       star.title = on ? "Remove from favourites" : "Add to favourites";
       star.addEventListener("click", () => toggleFavorite(fs));
     }

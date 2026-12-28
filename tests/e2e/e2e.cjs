@@ -219,7 +219,7 @@ const AUTO_OK = () => setInterval(() => { const b = document.querySelector('dial
     await page.click('#sidebar-toggle'); await page.waitForTimeout(400);
     check('Seitenleiste einklappbar', w1 > w0 + 200 && await page.isVisible('#panel'), `Karte ${Math.round(w0)} → ${Math.round(w1)} px breit`);
     const discH = (await page.locator('footer.disclaimer').boundingBox()).height;
-    check('Hinweise gekürzt (Gaia-/OSM-Hinweis weg, Gefälle-Hinweis kurz)', (await page.getByText('So kommt die Strecke in Gaia').count()) === 0 && (await page.getByText('Hinweis zu OSM').count()) === 0 && discH < 60, `Hinweis ${Math.round(discH)} px hoch`);
+    check('Hinweise gekürzt (Gaia-/OSM-Hinweis weg, Gefälle-Hinweis kurz)', (await page.getByText('So kommt die Strecke in Gaia').count()) === 0 && (await page.getByText('Hinweis zu OSM').count()) === 0 && discH < 72 /* Feinschliff 28.12.2026: 4-px-Raster → ~66 px bei 3 Zeilen */, `Hinweis ${Math.round(discH)} px hoch`);
     check('Höhenprofil einklappbar (mehr Platz für die Karte)', h1 > h0 + 100 && ph < 40 && (await page.locator('#profile svg').count()) > 0, `Karte ${Math.round(h0)} → ${Math.round(h1)} px, Leiste ${Math.round(ph)} px`);
   }
   // Aktuelles Satellitenbild (neueste Sentinel-2-Szene): nur Datum + Bild einblenden, keine Deutung (Schnee/Eis/Wasser)
@@ -601,11 +601,11 @@ const AUTO_OK = () => setInterval(() => { const b = document.querySelector('dial
     if (await page.locator('#fav-list').isHidden()) await page.click('#fav-open'); // Favoriten sind ein Aufklappmenü
     await page.locator('#fav-list .fav-load').first().click(); await waitIdle();
     const t4 = (await page.textContent('#tour-list')).replace(/\s+/g, ' ');
-    const star = await page.textContent('#fav-toggle');
-    check('Favoriten: bleiben nach Neuladen/Zurücksetzen, Abruf analysiert und hängt an die Tour', favKeep && (await page.locator('#tour-list > li').count()) === 1 && /Koritnica/.test(t4) && (await resultsVisible()) && star === '★', `${t4.slice(0, 80)} · ${star}`);
+    const star = await page.getAttribute('#fav-toggle', 'aria-pressed');
+    check('Favoriten: bleiben nach Neuladen/Zurücksetzen, Abruf analysiert und hängt an die Tour', favKeep && (await page.locator('#tour-list > li').count()) === 1 && /Koritnica/.test(t4) && (await resultsVisible()) && star === 'true', `${t4.slice(0, 80)} · ${star}`);
     if (await page.locator('#fav-list').isHidden()) await page.click('#fav-open'); // Favoriten sind ein Aufklappmenü
     await page.locator('#fav-list .fav-del').first().click(); await page.waitForTimeout(300);
-    check('Favoriten: ✕ löscht, ☆ im Ergebnis wieder leer', (await page.locator('#fav-list .fav-load').count()) === 0 && (await page.textContent('#fav-toggle')) === '☆');
+    check('Favoriten: ✕ löscht, ☆ im Ergebnis wieder leer', (await page.locator('#fav-list .fav-load').count()) === 0 && (await page.getAttribute('#fav-toggle', 'aria-pressed')) === 'false');
     await page.click('#reset'); await page.waitForTimeout(400);
   }
 
