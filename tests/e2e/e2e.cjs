@@ -34,6 +34,14 @@ const AUTO_OK = () => setInterval(() => { const b = document.querySelector('dial
   // Hinweis beim ersten Öffnen: Planungshilfe, ersetzt keine Besichtigung
   const hintShown = await page.isVisible('#first-hint') && /scouting/.test(await page.textContent('#first-hint'));
   await page.click('#first-hint-ok').catch(() => {});
+  await page.waitForFunction(() => window.__map && window.__map.getLayer && window.__map.getLayer('tribs'));
+  {
+    const off = await page.evaluate(() => ({ t: window.__map.getLayoutProperty('tribs', 'visibility'), tb: document.querySelector('#tribs-btn').getAttribute('aria-pressed'), ob: document.querySelector('#osmp-btn').getAttribute('aria-pressed'), cb: document.querySelector('#opt-osmplaces').checked }));
+    check('Nebenflüsse + OSM-Stellen standardmäßig aus (eigene Knöpfe)', off.t === 'none' && off.tb === 'false' && off.ob === 'false' && !off.cb, JSON.stringify(off));
+    await page.click('#tribs-btn'); await page.click('#osmp-btn'); // für die folgenden Prüfungen einschalten (gespeichert)
+    const on = await page.evaluate(() => [window.__map.getLayoutProperty('tribs', 'visibility'), localStorage.getItem('packraft.showTribs'), localStorage.getItem('packraft.showOsmPlaces')].join(','));
+    check('Knöpfe schalten ein und merken sich die Wahl', on === 'visible,1,1', on);
+  }
 
   const status = () => page.textContent('#status');
   const stat = async (k) => page.evaluate((k) => { const dts = [...document.querySelectorAll('#results dt')]; const dt = dts.find(d => d.textContent === k); return dt ? dt.nextElementSibling.textContent : null; }, k);
@@ -590,10 +598,12 @@ const AUTO_OK = () => setInterval(() => { const b = document.querySelector('dial
     await page.click('#reset'); await page.waitForTimeout(400);
     // Favorit abrufen → neu analysiert, an die (leere) Tour gehängt; ✕ löscht ihn
     const favKeep = (await page.locator('#fav-list .fav-load').count()) === 1;
+    if (await page.locator('#fav-list').isHidden()) await page.click('#fav-open'); // Favoriten sind ein Aufklappmenü
     await page.locator('#fav-list .fav-load').first().click(); await waitIdle();
     const t4 = (await page.textContent('#tour-list')).replace(/\s+/g, ' ');
     const star = await page.textContent('#fav-toggle');
     check('Favoriten: bleiben nach Neuladen/Zurücksetzen, Abruf analysiert und hängt an die Tour', favKeep && (await page.locator('#tour-list > li').count()) === 1 && /Koritnica/.test(t4) && (await resultsVisible()) && star === '★', `${t4.slice(0, 80)} · ${star}`);
+    if (await page.locator('#fav-list').isHidden()) await page.click('#fav-open'); // Favoriten sind ein Aufklappmenü
     await page.locator('#fav-list .fav-del').first().click(); await page.waitForTimeout(300);
     check('Favoriten: ✕ löscht, ☆ im Ergebnis wieder leer', (await page.locator('#fav-list .fav-load').count()) === 0 && (await page.textContent('#fav-toggle')) === '☆');
     await page.click('#reset'); await page.waitForTimeout(400);

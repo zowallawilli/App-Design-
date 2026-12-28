@@ -53,6 +53,12 @@ export function initMobileBar(getMode: () => string, map: maplibregl.Map) {
       if (el instanceof HTMLInputElement) el.focus({ preventScroll: true });
     }),
   );
+  // „★ Favourites“: zum Menü in der Seitenleiste springen und es aufklappen
+  bar.querySelector<HTMLButtonElement>("button[data-favmenu]")?.addEventListener("click", () => {
+    closeMore();
+    $("fav-menu").scrollIntoView({ behavior: "smooth", block: "start" });
+    if ($("fav-list").hidden) $("fav-open").click(); // kein Import aus favoritesUi (mobile.ts bleibt ohne main.ts testbar)
+  });
   // Knöpfe im Menü nur zeigen, wenn das Original sichtbar ist (z. B. GPX erst mit Tour)
   const sync = () => pairs.forEach(([mb, t]) => {
     mb.classList.toggle("on", t.classList.contains("on"));

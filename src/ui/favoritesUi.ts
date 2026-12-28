@@ -50,9 +50,29 @@ export function updateFavToggle() {
   btn.title = on ? "Remove from favourites" : "Add to favourites";
 }
 
+/** Aufklappmenü der Favoriten öffnen/schließen */
+export function setFavMenu(open: boolean) {
+  $("fav-list").hidden = !open;
+  $("fav-open").setAttribute("aria-expanded", String(open));
+  $("fav-menu").classList.toggle("open", open);
+}
+
+/** Verdrahtung des Menüs (aus main aufgerufen, keine Top-Level-Seiteneffekte) */
+export function initFavMenu() {
+  $("fav-open").addEventListener("click", () => setFavMenu($("fav-list").hidden));
+  // Klick außerhalb oder Esc schließt
+  document.addEventListener("pointerdown", (e) => {
+    const t = e.target as Element;
+    if (!$("fav-menu").contains(t) && !t.closest?.("dialog")) setFavMenu(false); // Rückfrage „löschen?“ lässt das Menü offen
+  });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("fav-list").hidden) setFavMenu(false); });
+}
+
 export function renderFavs() {
   const list = $("fav-list");
   list.innerHTML = "";
+  $("fav-count").textContent = favs.length ? String(favs.length) : "";
+  $("fav-open").title = favs.length ? `${favs.length} favourite${favs.length === 1 ? "" : "s"} – click to choose` : "No favourites yet – add an analysed section with ☆";
   if (!favs.length) {
     list.innerHTML = `<li class="hint">No favourites yet – add an analysed section with ☆.</li>`;
   }
@@ -62,7 +82,7 @@ export function renderFavs() {
     b.className = "ghost fav-load";
     b.title = "Re-analyse the section and append it to the trip";
     b.innerHTML = `<b>${escapeHtml(f.name)}</b><span class="meta">${fmtKm(f.lengthM)}${f.literature ? ` · ${escapeHtml(f.literature)}` : ""} · ▶ analyse</span>`;
-    b.addEventListener("click", () => void loadFavorite(f));
+    b.addEventListener("click", () => { setFavMenu(false); void loadFavorite(f); });
     const ren = document.createElement("button");
     ren.className = "ghost fav-ren";
     ren.title = "Rename";
