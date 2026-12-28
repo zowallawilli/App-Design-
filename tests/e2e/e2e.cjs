@@ -621,6 +621,20 @@ const AUTO_OK = () => setInterval(() => { const b = document.querySelector('dial
     check('Keine Abfragen an Open-Meteo', openMeteo === 0, String(openMeteo));
   }
 
+  // Ländergrenzen über dem Luftbild, geschaltet mit „Names“, unter der Strecke (28.12.2026)
+  {
+    const cam = await page.evaluate(() => { const m = window.__map, c = { center: m.getCenter().toArray(), zoom: m.getZoom() }; m.jumpTo({ center: [13.55, 46.33], zoom: 9 }); return c; });
+    const count = () => page.evaluate(() => window.__map.queryRenderedFeatures({ layers: ['names-border'] }).length);
+    let on = 0;
+    for (let i = 0; i < 20 && !on; i++) { await page.waitForTimeout(500); on = await count(); }
+    await page.click('#names-on'); await page.waitForTimeout(600);
+    const off = await count();
+    await page.click('#names-on');
+    const below = await page.evaluate(() => { const ids = window.__map.getStyle().layers.map((l) => l.id); return ids.indexOf('names-border') < ids.indexOf('river'); });
+    await page.evaluate((c) => window.__map.jumpTo(c), cam); await page.waitForTimeout(600);
+    check('Ländergrenzen sichtbar, mit „Names“ abschaltbar, unter der Strecke', on > 0 && off === 0 && below, `${on} → ${off}`);
+  }
+
   // 17 Kartenwechsel + 3D
   // Sentinel-2 = nur das aktuelle Bild (neueste wolkenarme Szene, 60 Tage), Knopf „Satellite“ = Esri (Nutzer 28.12.2026)
   {
