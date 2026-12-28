@@ -115,3 +115,21 @@ export async function satImage(scene: SatNow["scene"], bbox: [number, number, nu
   ctx.putImageData(im, 0, 0);
   return { url: cv.toDataURL("image/jpeg", 0.85), coordinates: [win.edges.tl, win.edges.tr, win.edges.br, win.edges.bl] };
 }
+
+/**
+ * Hintergrund „Sentinel-2“ (Nutzer 28.12.2026): neueste Szene der letzten 60 Tage, in der der Kartenausschnitt
+ * überwiegend wolkenfrei ist (≥ 50 % mit Daten, davon ≥ 60 % ohne Wolken laut SCL; höchstens 5 Szenen prüfen).
+ * Nur Bild und Datum – keine Deutung.
+ */
+export async function latestViewImage(bbox: [number, number, number, number], maxPx = 2048): Promise<{ date: string; cloud: number; url: string; coordinates: [LngLat, LngLat, LngLat, LngLat] } | null> {
+  const scenes = await latestScenes(bbox);
+  for (const sc of scenes.slice(0, 5)) {
+    const win = await readWindow(sc.scl, sc.epsg, bbox, 300).catch(() => null);
+    if (!win) continue;
+    const st = classStats(win.data[0]);
+    if (st.valid < win.w * win.h * 0.5 || st.clear < 0.6) continue;
+    const img = await satImage({ id: sc.id, visual: sc.visual, epsg: sc.epsg }, bbox, maxPx).catch(() => null);
+    if (img) return { date: sc.date, cloud: sc.cloud, ...img };
+  }
+  return null;
+}

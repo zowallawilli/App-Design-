@@ -250,6 +250,14 @@ nicht zu leicht eingestuft werden – deshalb „kombiniert“ (schwierigere aus
   `--control` 36 px – neue Regeln darauf aufbauen, keine Einzelwerte. **Symbole statt Schriftzeichen** (★ ✕ ▾ ↶ …): Vorlagen
   `<symbol id="i-…">` in `index.html`, in TypeScript `uiIcon()` aus `src/icons.ts`; Paddle/On foot tragen Fluss/Berg aus dem Logo.
   Favoriten-Sterne: Zustand über `aria-pressed`. Stellen-Tour ohne Stellen gesperrt (`renderTourNav`). Kartenfarben unverändert.
+- Nutzer 28.12.2026 (6): Hintergrund **„Sentinel-2“ = nur das aktuelle Bild** (EOX-Mosaik 2023 entfernt): neueste Szene der letzten
+  60 Tage, im Kartenausschnitt ≥ 60 % wolkenfrei laut SCL (`latestViewImage` in `satNow.ts`), als Bild-Ebene `s2-now`
+  (`src/ui/satBase.ts`), lädt erst bei Auswahl und nach Verschieben/Vergrößern neu, unter Zoom 10 nur Hinweis; Datum in `#img-date`.
+  Keine Deutung (Winter: Talnebel erscheint weiß, SCL hält ihn oft für Schnee). Knopf Esri heißt **„Satellite“** (vorher „Aerial“);
+  übrige Texte „aerial image“ bleiben.
+- Nutzer 28.12.2026 (7): **Karte stufenlos drehen** (`src/ui/rotate.ts`): MapLibre dreht schon mit zwei Fingern (Touch),
+  rechter Maustaste/Strg + Ziehen; ergänzt Trackpad-Drehgeste in Safari (GestureEvent, dreht + zoomt um den Fingerpunkt, nur bei
+  `pointer: fine`) und Alt/Option + Scrollen (Chrome/Firefox haben keine Drehgeste). Knöpfe ⟲ ⟳ N bleiben (3D).
 - Schritt 4 (02.12.2026): **feinere Höhenmodelle** je Region (`src/demSources.ts`, `fineSourceFor`): 3DEP, swissALTI3D, ArcticDEM
   (Oberflächenmodell → nur baumlose Gebiete; Oulankajoki/Wald verworfen). Flusslauf-Nachziehen und Zeltplatz-Filter ohne feine
   Modelle (`compositeTileLoader(..., fine=false)`, sonst zu viele Kacheln). Analyse-Zoom 14 in diesen Regionen, Querprofile auf
